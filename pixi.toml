@@ -7,6 +7,7 @@ version = "0.1.0"
 
 [dependencies]
 python = ">=3.12"
+pyserial = ">=3.5,<4"
 
 [pypi-dependencies]
 inav-fit = { path = ".", editable = true }
@@ -22,6 +23,7 @@ lint = "ruff check ."
 fmt = "ruff format ."
 fmt-check = "ruff format --check ."
 typecheck = "mypy"
+spike-timing = "python -m bridge.timing_spike"
 check = { depends-on = ["fmt-check", "lint", "typecheck", "test"] }
 
 [environments]

@@ -35,3 +35,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ANN"]
 [tool.mypy]
 strict = true
 packages = ["bridge", "harness"]
+
+[[tool.mypy.overrides]]
+module = ["serial", "serial.*"]
+ignore_missing_imports = true
