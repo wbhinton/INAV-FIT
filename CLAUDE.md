@@ -95,7 +95,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). First flight on our own bridge done (14 Dec 2026): 15000/15000 frames, hand-flown takeoff and turns. Nav modes and RTH porpoised and circled wide; next: log FC flight mode, nav state and the sensor values sent, then A/B zero vs true NED velocity and against XITL. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). First flight on our own bridge done (14 Dec 2026): 15000/15000 frames, hand-flown takeoff and turns. Nav modes and RTH porpoised and circled wide. The bridge now logs FC flight modes, arming flags, nav state and every sensor value sent (`bridge/fc_status.py`); next: hands-off RTH A/B flights, zero vs true NED velocity and against XITL. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

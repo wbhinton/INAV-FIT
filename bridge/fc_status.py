@@ -1,0 +1,170 @@
+"""The FC's own view of its state: flight modes, arming flags and nav state.
+
+Polled over MSP alongside the simulator frames, so each run's log shows what
+INAV believed it was doing (SYS-GRD-002). Layouts checked against INAV
+``maintenance-10.x``: ``fc_msp.c`` (``MSP2_INAV_STATUS``, ``MSP_NAV_STATUS``,
+``MSP_BOXIDS``), ``fc_msp_box.c`` (box table, ``packBoxModeFlags``) and
+``navigation.h`` (``navSystemStatus_*`` enums).
+
+Mode bits in ``MSP2_INAV_STATUS`` are indexed by position in the FC's
+active-box list, not by box ID, so the list from ``MSP_BOXIDS`` (one
+permanent ID per active box) is needed to name them.
+"""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+__all__ = [
+    "BOX_NAMES",
+    "MSP2_INAV_STATUS",
+    "MSP_BOXIDS",
+    "MSP_NAV_STATUS",
+    "NAV_ERRORS",
+    "NAV_MODES",
+    "NAV_STATES",
+    "FcStatus",
+    "NavStatus",
+    "decode_box_ids",
+    "decode_inav_status",
+    "decode_nav_status",
+]
+
+MSP_BOXIDS = 119
+MSP_NAV_STATUS = 121
+MSP2_INAV_STATUS = 0x2000
+
+ARMED = 1 << 2
+SIMULATOR_MODE_HITL = 1 << 4
+
+# Permanent box IDs (fc_msp_box.c) for the modes a test cares about.
+BOX_NAMES: dict[int, str] = {
+    0: "ARM",
+    1: "ANGLE",
+    2: "HORIZON",
+    3: "NAV ALTHOLD",
+    5: "HEADING HOLD",
+    10: "NAV RTH",
+    11: "NAV POSHOLD",
+    12: "MANUAL",
+    27: "FAILSAFE",
+    28: "NAV WP",
+    29: "AIR MODE",
+    35: "TURN ASSIST",
+    36: "NAV LAUNCH",
+    37: "SERVO AUTOTRIM",
+    45: "NAV COURSE HOLD",
+    51: "PREARM",
+    53: "NAV CRUISE",
+    54: "AUTO LEVEL TRIM",
+    56: "SOARING",
+    64: "ANGLE HOLD",
+}
+
+NAV_MODES = {0: "NONE", 1: "HOLD", 2: "RTH", 3: "NAV", 15: "EMERG"}
+NAV_STATES = (
+    "NONE",
+    "RTH_START",
+    "RTH_ENROUTE",
+    "HOLD_INFINIT",
+    "HOLD_TIMED",
+    "WP_ENROUTE",
+    "PROCESS_NEXT",
+    "DO_JUMP",
+    "LAND_START",
+    "LAND_IN_PROGRESS",
+    "LANDED",
+    "LAND_SETTLE",
+    "LAND_START_DESCENT",
+    "HOVER_ABOVE_HOME",
+    "EMERGENCY_LANDING",
+    "RTH_CLIMB",
+)
+NAV_ERRORS = (
+    "NONE",
+    "TOOFAR",
+    "SPOILED_GPS",
+    "WP_CRC",
+    "FINISH",
+    "TIMEWAIT",
+    "INVALID_JUMP",
+    "INVALID_DATA",
+    "WAIT_FOR_RTH_ALT",
+    "GPS_FIX_LOST",
+    "DISARMED",
+    "LANDING",
+)
+
+_STATUS_HEAD = struct.Struct("<HHHHBI")  # cycle, i2c errors, sensors, load, profiles, arming
+
+
+@dataclass(frozen=True, slots=True)
+class FcStatus:
+    """``MSP2_INAV_STATUS``, decoded."""
+
+    cycle_time_us: int
+    sensors: int
+    cpu_load_pct: int
+    arming_flags: int
+    active_boxes: frozenset[int]  # permanent box IDs; empty if box IDs unknown
+    mode_mask: int  # raw bits, indexed by active-box position
+
+    @property
+    def armed(self) -> bool:
+        return bool(self.arming_flags & ARMED)
+
+    @property
+    def hitl(self) -> bool:
+        return bool(self.arming_flags & SIMULATOR_MODE_HITL)
+
+    def modes(self) -> str:
+        """Active modes as text, e.g. ``"ANGLE+NAV RTH"`` (ARM left out)."""
+        names = sorted(BOX_NAMES.get(b, f"BOX{b}") for b in self.active_boxes if b != 0)
+        return "+".join(names) if names else "-"
+
+
+@dataclass(frozen=True, slots=True)
+class NavStatus:
+    """``MSP_NAV_STATUS``, decoded."""
+
+    mode: int
+    state: int
+    wp_action: int
+    wp_number: int
+    error: int
+    heading_hold_target: int
+    desired_heading_cdeg: int  # guidance course, centidegrees
+
+    def describe(self) -> str:
+        mode = NAV_MODES.get(self.mode, str(self.mode))
+        state = NAV_STATES[self.state] if self.state < len(NAV_STATES) else str(self.state)
+        text = f"{mode}/{state}"
+        if self.error:
+            err = NAV_ERRORS[self.error] if self.error < len(NAV_ERRORS) else str(self.error)
+            text += f" err {err}"
+        return text
+
+
+def decode_box_ids(payload: bytes) -> tuple[int, ...]:
+    """``MSP_BOXIDS``: one permanent ID per active box, in bit order."""
+    return tuple(payload)
+
+
+def decode_inav_status(payload: bytes, box_ids: Sequence[int] = ()) -> FcStatus:
+    """Decode ``MSP2_INAV_STATUS``; name mode bits with ``box_ids`` if given."""
+    if len(payload) < _STATUS_HEAD.size + 1:
+        raise ValueError(f"MSP2_INAV_STATUS payload too short: {len(payload)} bytes")
+    cycle, _i2c, sensors, load, _profiles, arming = _STATUS_HEAD.unpack_from(payload)
+    # The box bitmask runs from the header to the last byte (the mixer profile).
+    mask = int.from_bytes(payload[_STATUS_HEAD.size : -1], "little")
+    active = frozenset(pid for i, pid in enumerate(box_ids) if mask >> i & 1)
+    return FcStatus(cycle, sensors, load, arming, active, mask)
+
+
+def decode_nav_status(payload: bytes) -> NavStatus:
+    """Decode ``MSP_NAV_STATUS`` (9 bytes)."""
+    if len(payload) < 9:
+        raise ValueError(f"MSP_NAV_STATUS payload too short: {len(payload)} bytes")
+    return NavStatus(*struct.unpack_from("<BBBBBHH", payload))

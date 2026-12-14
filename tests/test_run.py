@@ -46,7 +46,13 @@ class StreamingXPlane:
         pass
 
 
-def fly(fc: FakeFc, xp: StreamingXPlane, seconds: float = 0.2, **cfg: float | bool):
+def fly(
+    fc: FakeFc,
+    xp: StreamingXPlane,
+    seconds: float = 0.2,
+    box_ids: tuple[int, ...] = (),
+    **cfg: float | bool,
+):
     config = BridgeConfig(rate_hz=100, duration_s=seconds, status_every_s=100, **cfg)
     rows: list[dict[str, int | float | str]] = []
     result = run_bridge(
@@ -58,6 +64,7 @@ def fly(fc: FakeFc, xp: StreamingXPlane, seconds: float = 0.2, **cfg: float | bo
         config,
         rows,
         log=False,
+        box_ids=box_ids,
     )
     return result, rows
 
@@ -135,3 +142,20 @@ def test_default_skips_stop_frame_but_releases_controls() -> None:
     assert not fc.stopped
     assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
     assert any("left in HITL" in e for e in result.events)
+
+
+def test_loop_logs_fc_modes_nav_state_and_sent_sensors() -> None:
+    fc = FakeFc()
+    fc.nav = struct.pack("<BBBBBHH", 2, 2, 0, 0, 0, 0, 9000)  # RTH enroute
+    xp = StreamingXPlane()
+    result, rows = fly(fc, xp, seconds=0.3, box_ids=(0, 1, 10, 3), fc_poll_hz=20)
+    assert fc.status_requests >= 4
+    last = rows[-1]
+    assert last["fc_modes"] == "ANGLE"
+    assert last["nav_state"] == 2
+    assert last["nav_desired_heading_cdeg"] == 9000
+    assert last["sent_baro_pa"] > 90_000
+    assert "sent_lat_e7" in last
+    assert any("FC modes: ANGLE" in e for e in result.events)
+    assert any("FC nav: RTH/RTH_ENROUTE" in e for e in result.events)
+    assert result.missing == 0

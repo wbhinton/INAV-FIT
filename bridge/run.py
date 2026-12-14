@@ -8,6 +8,10 @@ Each tick (50 Hz by default, D-013):
 4. write the FC's stabilized outputs to X-Plane's controls (UDP DREF),
 5. log the frame against the one host clock.
 
+A few times a second it also asks the FC for its flight modes, arming
+flags and nav state (``bridge.fc_status``), so the log holds the FC's own
+view next to the truth and the sensor values sent (SYS-GRD-002).
+
 Watchdogs stop the run if X-Plane truth or the FC reply goes missing for
 longer than a timeout (SYS-SCN-004). On any exit the controls go back to
 X-Plane. The FC is left in HITL mode (disarm it from the transmitter):
@@ -37,8 +41,18 @@ from bridge.controls import (
     ratios_from_reply,
     release_packets,
 )
+from bridge.fc_status import (
+    MSP2_INAV_STATUS,
+    MSP_BOXIDS,
+    MSP_NAV_STATUS,
+    FcStatus,
+    NavStatus,
+    decode_box_ids,
+    decode_inav_status,
+    decode_nav_status,
+)
 from bridge.link_stats import Summary, summarize
-from bridge.msp import MspDirection
+from bridge.msp import MspDirection, MspFrame
 from bridge.msp_simulator import (
     MSP_SIMULATOR,
     decode_simulator_reply,
@@ -53,6 +67,33 @@ __all__ = ["BridgeConfig", "BridgeResult", "main", "run_bridge"]
 
 Row = dict[str, int | float | str]
 
+# Sensor-frame fields logged per tick, in wire units (bridge.msp_simulator).
+SENT_FIELDS = tuple(
+    [
+        "gps_fix",
+        "gps_sats",
+        "lat_e7",
+        "lon_e7",
+        "alt_cm",
+        "ground_speed_cms",
+        "ground_course_ddeg",
+        "vel_north_cms",
+        "vel_east_cms",
+        "vel_down_cms",
+        "acc_x_mg",
+        "acc_y_mg",
+        "acc_z_mg",
+        "gyro_x",
+        "gyro_y",
+        "gyro_z",
+        "baro_pa",
+        "mag_x",
+        "mag_y",
+        "mag_z",
+        "airspeed_cms",
+    ]
+)
+
 
 @dataclass(frozen=True, slots=True)
 class BridgeConfig:
@@ -61,6 +102,9 @@ class BridgeConfig:
     truth_timeout_s: float = 0.5
     fc_timeout_s: float = 0.5
     status_every_s: float = 5.0
+    # FC status polls per second, alternating MSP2_INAV_STATUS and
+    # MSP_NAV_STATUS; 4 uses a small part of the spare MSP budget (D-013).
+    fc_poll_hz: float = 4.0
     # Default False: end without the HITL stop frame, leaving the FC in HITL
     # mode. After full sensor frames the stop frame hangs the FC until a USB
     # replug (problem report PR-001).
@@ -92,6 +136,7 @@ def run_bridge(
     config: BridgeConfig,
     rows: list[Row] | None = None,
     log: bool = True,
+    box_ids: Sequence[int] = (),
 ) -> BridgeResult:
     """Run the loop for ``config.duration_s``; always releases controls and stops HITL."""
     result = BridgeResult()
@@ -99,6 +144,9 @@ def run_bridge(
     truth_timeout_ns = round(config.truth_timeout_s * 1e9)
     max_missing = max(1, round(config.fc_timeout_s * config.rate_hz))
     status_ticks = max(1, round(config.status_every_s * config.rate_hz))
+    poll_ticks = max(1, round(config.rate_hz / config.fc_poll_hz))
+    fc_status: FcStatus | None = None
+    nav_status: NavStatus | None = None
     # Without USE_IMU the FC copies the attitude we send into its reply,
     # which tells a reply to this frame from a late reply to an earlier one.
     check_echo = not encoder.config.use_imu
@@ -116,6 +164,24 @@ def run_bridge(
         result.events.append(stamp)
         if log:
             print(stamp, flush=True)
+
+    def take_status(frame: MspFrame) -> None:
+        nonlocal fc_status, nav_status
+        if frame.direction is not MspDirection.REPLY:
+            return
+        try:
+            if frame.cmd == MSP2_INAV_STATUS:
+                new = decode_inav_status(frame.payload, box_ids)
+                if fc_status is None or new.modes() != fc_status.modes():
+                    event(f"FC modes: {new.modes()}")
+                fc_status = new
+            elif frame.cmd == MSP_NAV_STATUS:
+                nav = decode_nav_status(frame.payload)
+                if nav_status is None or nav.describe() != nav_status.describe():
+                    event(f"FC nav: {nav.describe()}")
+                nav_status = nav
+        except ValueError:
+            pass
 
     try:
         for tick in range(round(config.duration_s * config.rate_hz)):
@@ -149,6 +215,7 @@ def run_bridge(
             t_reply = 0
             while (timed := link.receive(scheduled + period_ns)) is not None:
                 if timed.frame.cmd != MSP_SIMULATOR:
+                    take_status(timed.frame)
                     continue
                 if timed.frame.direction is MspDirection.ERROR:
                     result.error_replies += 1
@@ -177,6 +244,9 @@ def run_bridge(
             ratios = ratios_from_reply(reply)
             for packet in control_packets(ratios):
                 xplane.sendto(packet, xplane_addr)
+            if tick % poll_ticks == 0:  # reply is read during a later tick
+                poll = tick // poll_ticks
+                link.send(MSP2_INAV_STATUS if poll % 2 == 0 else MSP_NAV_STATUS)
 
             if reply.armed != armed:
                 armed = reply.armed
@@ -190,7 +260,9 @@ def run_bridge(
                     f"{'armed' if armed else 'disarmed'} | AGL {r.agl_m:6.1f} m | "
                     f"TAS {latest.tas_ms:5.1f} m/s | roll {r.roll_deg:6.1f} pitch "
                     f"{r.pitch_deg:5.1f} hdg {r.heading_deg:5.1f} | thr {ratios.throttle:.2f} | "
-                    f"missing {result.missing}"
+                    f"missing {result.missing} | "
+                    f"{fc_status.modes() if fc_status else '?'} "
+                    f"{nav_status.describe() if nav_status else ''}"
                 )
             if rows is not None:
                 rows.append(
@@ -222,6 +294,15 @@ def run_bridge(
                         "yoke_pitch": ratios.pitch,
                         "yoke_yaw": ratios.yaw,
                         "throttle": ratios.throttle,
+                        "fc_modes": fc_status.modes() if fc_status else "",
+                        "fc_arming_flags": fc_status.arming_flags if fc_status else -1,
+                        "nav_mode": nav_status.mode if nav_status else -1,
+                        "nav_state": nav_status.state if nav_status else -1,
+                        "nav_error": nav_status.error if nav_status else -1,
+                        "nav_desired_heading_cdeg": (
+                            nav_status.desired_heading_cdeg if nav_status else -1
+                        ),
+                        **{f"sent_{k}": getattr(frame, k) for k in SENT_FIELDS},
                     }
                 )
     finally:
@@ -277,13 +358,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     with link, TruthReader(sock, xplane_addr) as reader:
         fc = identify_fc(link)
         print(f"FC: {fc}")
+        boxes = link.request(MSP_BOXIDS)
+        box_ids = decode_box_ids(boxes.payload) if boxes is not None else ()
+        if not box_ids:
+            print("FC did not list its modes; mode names will be missing.")
         reader.subscribe()
         if reader.read(2.0) is None:
             print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
             return 2
         print(f"Bridge running at {args.rate:.0f} Hz for {args.seconds:.0f} s. Arm with your TX.")
         result = run_bridge(link, reader, sock, xplane_addr, SensorEncoder(sensor_cfg),
-                            bridge_cfg, rows)  # fmt: skip
+                            bridge_cfg, rows, box_ids=box_ids)  # fmt: skip
 
     rtt, age = result.rtt_us, result.truth_age_us
     print(
@@ -304,6 +389,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary = {
         "note": args.note,
         "fc": fc,
+        "box_ids": list(box_ids),
         "sensor_config": {k: str(v) for k, v in asdict(sensor_cfg).items()},
         "bridge_config": asdict(bridge_cfg),
         "result": asdict(result),
