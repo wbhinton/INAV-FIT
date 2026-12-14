@@ -20,7 +20,7 @@ Every test rig gets the same INAV configuration from two CLI files pasted in ord
 
 1. Back up the current config: in the CLI tab run `diff all` and save the output as `backup-<date>.txt`.
 2. Paste `configs/inav/00-base-hitl.txt` into the CLI and press Enter. It starts with `defaults noreboot`, which wipes all settings, and ends with `save`, which reboots the FC. Reconnect after the reboot.
-3. In the Mixer tab, pick the Flying Wing preset, save, then run `diff all` and copy the `mmix` and `smix` lines into the mixer section of `configs/inav/00-base-hitl.txt`. The bridge does not use these outputs (INAV returns mixer inputs to the simulator), but committing them keeps every rig identical.
+3. Nothing to do for the mixer: `00-base-hitl.txt` already holds the Flying Wing `mmix`/`smix` lines. The bridge does not use these outputs (INAV returns mixer inputs to the simulator), but committing them keeps every rig identical.
 4. Paste `configs/inav/10-nav-default.txt`. It also ends with `save`; reconnect after the reboot.
 5. Wire the ESP32-S3 to UART1: ESP32 TX to FC RX1, ESP32 RX to FC TX1, ground to ground. Power the ESP32-S3 from its own USB cable, since this board's 5 V regulator is dead. If you use a different UART, change the port ID on the `serial` line (UART1 = 0, UART2 = 1, and so on).
 6. Run the checks in "Verification checklist" below.
@@ -53,7 +53,7 @@ The `aux` fields are slot, mode ID, aux channel (0 = CH5), range start and range
 
 ## Default failsafe and navigation parameters
 
-The baseline changes five values from INAV's own defaults, chosen so a failsafe always ends in a predictable loiter over home that the grader can measure. Throttle values are placeholders until Phase 0 nominal flights tune them to the Surfwing model.
+The baseline changes five values from INAV's own defaults, chosen so a failsafe always ends in a predictable loiter over home that the grader can measure. Throttle values come from the owner's working XITL setup for the Surfwing.
 
 | Setting | Baseline | INAV 10 default | Why |
 | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ The baseline changes five values from INAV's own defaults, chosen so a failsafe 
 | `nav_fw_climb_angle` / `nav_fw_dive_angle` (deg) | 20 / 15 | 20 / 15 | Kept at default |
 | `nav_fw_loiter_radius` (cm) | 5000 | 7500 | 50 m loiter suits a small wing |
 | `nav_wp_radius` (cm) | 1500 | 100 | A 1 m radius is too tight for a fixed wing to hit reliably |
-| `nav_fw_cruise_thr` / `min_thr` / `max_thr` | 1400 / 1200 / 1700 | same | Placeholders, tuned in Phase 0 |
+| `nav_fw_cruise_thr` / `min_thr` / `max_thr` | 1600 / 1200 / 2000 | 1400 / 1200 / 1700 | Values the Surfwing already flies well with in XITL |
 
 Sensor settings in the baseline: GPS feature on, barometer on AUTO (the board's own baro, overwritten by the simulator), compass off, pitot `VIRTUAL` so INAV has an airspeed sensor that the simulator can feed and fail.
 

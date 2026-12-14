@@ -34,7 +34,7 @@ Verification and validation, systems engineering, DO-178C-style requirements tra
 | Item | Notes |
 | --- | --- |
 | INAV 10 flight controller | Developed on a Skystars F722 HD Pro; any INAV 10 board with a spare UART should work |
-| ESP32-S3 dev board | Emulates an ELRS/CRSF receiver |
+| ESP32-S3 dev board | Emulates an ELRS/CRSF receiver; developed on an ESP32-S3 SuperMini (native USB) |
 | Windows 11 PC | Runs X-Plane 12 and the harness |
 | X-Plane 12 | With the NK FPV Surfwing V2 model |
 | INAV Configurator 10 | Flashing and CLI |

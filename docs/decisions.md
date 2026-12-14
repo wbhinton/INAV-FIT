@@ -4,6 +4,7 @@ One entry per design decision, newest first. Each entry says what was decided, w
 
 | Date | ID | Decision | Why | Rules out |
 | --- | --- | --- | --- | --- |
+| 2026-12-14 | D-011 | The baseline config carries the owner's XITL-proven Surfwing mixer, PID/filter tune and throttle values; nav and failsafe settings stay as designed | The airframe already flies well in X-Plane with these; `defaults` would otherwise wipe them | Default INAV PIDs and guessed throttle values |
 | 2026-12-14 | D-010 | pixi (conda-forge) manages the environment; `pyproject.toml` holds package metadata and ruff, pytest and mypy config; `bridge` and `harness` are top-level packages of one `inav-fit` distribution | One command (`pixi run check`) sets up and verifies a fresh Windows clone; the lock file pins every version for the configuration index | Bare venv/pip setups, per-package pyproject files |
 | 2026-12-13 | D-009 | Baseline failsafe is RTH, then loiter over home at 50 m (`nav_rth_allow_landing = NEVER`) | Every RTH test ends in the same measurable state | Autoland in baseline tests (kept as a variant) |
 | 2026-12-13 | D-008 | One RC channel per flight mode (CH5-CH13) | The harness can switch any mode without touching others | Multi-position mode switches beyond CH6 |

@@ -2,7 +2,7 @@
 # Baseline INAV 10 configuration for the HITL harness.
 # Board: Skystars F722 HD Pro (target SKYSTARSF722HDPRO), airframe: NK FPV Surfwing V2 in X-Plane 12.
 # Paste into the INAV Configurator CLI tab. WARNING: the first command wipes the FC's settings.
-# Mixer lines (mmix/smix) are added in step 3 of the setup guide.
+# Mixer and control tune come from the owner's working XITL setup (diff all, 14 Dec 2026, INAV 10.0.0 f1cd5c6f).
 
 defaults noreboot
 batch start
@@ -17,6 +17,9 @@ set platform_type = AIRPLANE
 # serial <port id> <function mask> <msp baud> <gps baud> <telemetry baud> <peripheral baud>
 # port id 0 = UART1. Function 64 = serial RX. Change the port id if the ESP32-S3 is wired elsewhere.
 serial 0 64 115200 115200 0 115200
+# GPS needs a serial port even in HITL: with no FUNCTION_GPS port, gpsInit() clears feature GPS at boot
+# and simulated GPS data is ignored. Nothing is wired to UART2; function 2 = GPS.
+serial 1 2 115200 115200 0 115200
 set receiver_type = SERIAL
 set serialrx_provider = CRSF
 feature TELEMETRY
@@ -27,6 +30,45 @@ feature GPS
 set baro_hardware = AUTO
 set mag_hardware = NONE
 set pitot_hardware = VIRTUAL
+
+# --- Mixer: Flying Wing (elevons on servo outputs 1 and 2, motor on output 1) ---
+mmix reset
+mmix 0  1.000  0.000  0.000  0.000
+smix reset
+smix 0 1 0 50 0 -1
+smix 1 1 1 50 0 -1
+smix 2 2 0 -50 0 -1
+smix 3 2 1 50 0 -1
+
+# --- Control tune for the X-Plane Surfwing (control_profile 1, flown with XITL) ---
+set gyro_main_lpf_hz = 25
+set dynamic_gyro_notch_q = 250
+set dynamic_gyro_notch_min_hz = 30
+set gyro_adaptive_filter_min_hz = 20
+set fw_p_pitch = 15
+set fw_i_pitch = 5
+set fw_d_pitch = 5
+set fw_ff_pitch = 255
+set fw_p_roll = 15
+set fw_i_roll = 3
+set fw_d_roll = 7
+set fw_ff_roll = 255
+set fw_p_yaw = 20
+set fw_i_yaw = 0
+set fw_ff_yaw = 100
+set max_angle_inclination_rll = 550
+set dterm_lpf_hz = 10
+set fw_turn_assist_pitch_gain = 0.300
+set nav_fw_pos_z_p = 25
+set nav_fw_pos_z_d = 8
+set d_boost_min = 1.000
+set d_boost_max = 1.000
+set tpa_rate = 80
+set rc_expo = 30
+set rc_yaw_expo = 30
+set roll_rate = 5
+set pitch_rate = 4
+set yaw_rate = 3
 
 # --- Blackbox to onboard SPI flash ---
 set blackbox_device = SPIFLASH

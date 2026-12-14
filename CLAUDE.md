@@ -23,7 +23,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 ## Hardware on the bench
 
 - FC: Skystars F722 HD Pro, INAV target `SKYSTARSF722HDPRO` (STM32F722, 6 UARTs, SPI flash blackbox). Its 5 V regulator is dead: USB power only, no ESC or motor. Never assume motor outputs exist.
-- ESP32-S3 dev board, powered from its own USB, wired to FC UART1 (TX to RX, RX to TX, shared ground).
+- ESP32-S3 SuperMini dev board (native USB-C, no USB-UART bridge chip; the harness link is its USB CDC port), powered from its own USB, wired to FC UART1 (TX to RX, RX to TX, shared ground).
 - X-Plane 12 with the NK FPV Surfwing V2 model. The owner's existing HITL flights show no noticeable lag.
 
 ## Key interface facts (verified against INAV source, Dec 2026)
@@ -33,6 +33,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 - `MSP_SIMULATOR` is 0x201F over MSP v2 (`$X`, CRC-8/DVB-S2 over header and payload). The FC drops requests with payloads over 192 bytes. Byte layout, units and flag values are documented in `bridge/msp_simulator.py` (checked against `maintenance-10.x`).
 - The v3 request layout depends on the flags: the vbat byte is present only with `HITL_EXT_BATTERY_VOLTAGE`, the airspeed u16 only with `HITL_AIRSPEED` or `HITL_EXTENDED_FLAGS`. Every other block is always sent.
 - Flags nonzero without `HITL_ENABLE` make INAV **reboot the FC**; flags of exactly 0 leave HITL mode and disarm. The encoder refuses the reboot case.
+- HITL GPS needs a UART assigned to GPS (nothing wired): without one, `gpsInit()` clears `feature GPS` at boot and simulated GPS is ignored.
 - In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
 - MSP budget is about 100 messages per second on the USB link. Read FC state from CRSF telemetry first, MSP only for gaps.
 - X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
@@ -92,6 +93,4 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 The requirements draft, INAV setup guide, Python project skeleton and MSP v2 / MSP_SIMULATOR v3 codec are done. Next in Phase 0: the loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running; decides D-001), then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
-- Add the Flying Wing `mmix`/`smix` lines from the real board to `configs/inav/00-base-hitl.txt`.
-- Tune `nav_fw_cruise_thr`, `nav_fw_min_thr`, `nav_fw_max_thr` for the Surfwing model.
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

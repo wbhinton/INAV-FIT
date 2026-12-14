@@ -1,6 +1,6 @@
 # 10-nav-default.txt
 # Default failsafe and navigation parameters for the test baseline (INAV 10).
-# Apply after 00-base-hitl.txt. Values marked TUNE get fixed during Phase 0 nominal flights.
+# Apply after 00-base-hitl.txt.
 
 batch start
 
@@ -26,10 +26,10 @@ set nav_fw_climb_angle = 20
 set nav_fw_dive_angle = 15
 set nav_fw_loiter_radius = 5000
 set nav_wp_radius = 1500
-# TUNE: throttle values depend on the X-Plane Surfwing model
-set nav_fw_cruise_thr = 1400
+# Throttle values from the owner's XITL Surfwing setup (min_thr left at its default)
+set nav_fw_cruise_thr = 1600
 set nav_fw_min_thr = 1200
-set nav_fw_max_thr = 1700
+set nav_fw_max_thr = 2000
 
 batch end
 save
