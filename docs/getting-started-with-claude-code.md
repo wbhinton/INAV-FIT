@@ -32,8 +32,8 @@ Each of these is a good single Claude Code session. Paste the prompt, review the
 
 1. **Python project skeleton.** Done (decision D-010).
 2. **MSP v2 framing and the MSP_SIMULATOR codec.** Done: `bridge/msp.py`, `bridge/msp_simulator.py`.
-3. **Timing spike.** "Write a script that opens the FC's COM port, sends MSP_SIMULATOR frames at 50, 75 and 100 Hz for 60 s each with X-Plane running, and reports round-trip latency, jitter and dropped replies." This decides Python versus Rust for the bridge (decision D-001).
-4. **X-Plane UDP reader.** "Read aircraft truth (position, attitude, rates, airspeed, AGL) from X-Plane 12 over UDP RREF at frame rate and log it with host timestamps."
+3. **Timing spike.** Done: `pixi run spike-timing`; results in `docs/spikes/2026-12-14-loop-timing.md` (D-013).
+4. **X-Plane UDP reader.** Done: `bridge/xplane_truth.py` (`pixi run truth-log`).
 5. **Nominal baseline.** Fly the TC-001 mission with the XITL plugin as-is, record blackbox and X-Plane logs, and use them to replace the guessed envelope numbers in `docs/requirements.md`.
 
 ## 4. Keep the context current
