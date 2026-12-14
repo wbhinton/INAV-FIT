@@ -11,7 +11,8 @@ Each tick (50 Hz by default, D-013):
 Watchdogs stop the run if X-Plane truth or the FC reply goes missing for
 longer than a timeout (SYS-SCN-004). On any exit the controls go back to
 X-Plane. The FC is left in HITL mode (disarm it from the transmitter):
-the HITL stop frame hangs it after full sensor frames (PR-001). Supports SYS-BRG-001, SYS-BRG-002 and SYS-BRG-004.
+the HITL stop frame hangs it after full sensor frames (PR-001).
+Supports SYS-BRG-001, SYS-BRG-002 and SYS-BRG-004.
 
 Run: ``pixi run bridge --port COM11 --seconds 120``
 """
