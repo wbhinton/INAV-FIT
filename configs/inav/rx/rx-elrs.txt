@@ -1,0 +1,8 @@
+# rx-elrs.txt
+# Receiver: the real ELRS receiver on UART1, for flying by hand with a transmitter.
+# Apply after 00-base-hitl.txt and 10-nav-default.txt. Ends with save, which reboots the FC.
+# Harness runs need rx-esp32.txt: the config check marks a run INVALID while this file is applied.
+# port id 0 = UART1 (ELRS receiver), 5 = UART6 (ESP32-S3, off). Function 64 = serial RX.
+serial 0 64 115200 115200 0 115200
+serial 5 0 115200 115200 0 115200
+save

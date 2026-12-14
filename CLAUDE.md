@@ -15,7 +15,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | Bridge | Our own bridge process outside X-Plane, not an extension of the XITL plugin. XITL (MIT) is a reference for frame packing only. |
 | Languages | Python for orchestration, grading and reports. Rust for the bridge only if Python cannot hold the loop rate (decided by the Phase 0 timing spike). No C++. |
 | Firmware | Stock INAV 10. No firmware patches. INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
-| RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART1, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. |
+| RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART6, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. A real ELRS receiver on UART1 is for flying by hand; `configs/inav/rx/` files pick which one is active (D-012). |
 | Platform | Everything runs on one Windows 11 PC. No WSL or Linux dependency. Use Windows paths and COM ports; scripts must work in PowerShell. |
 | License | Apache-2.0. |
 | DO-178C | Lightweight, verification-focused: requirements, requirements-based tests, traceability, configuration index, problem reports, and testing the test tool (DO-330 idea). No certification artefacts. |
@@ -23,7 +23,8 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 ## Hardware on the bench
 
 - FC: Skystars F722 HD Pro, INAV target `SKYSTARSF722HDPRO` (STM32F722, 6 UARTs, SPI flash blackbox). Its 5 V regulator is dead: USB power only, no ESC or motor. Never assume motor outputs exist.
-- ESP32-S3 SuperMini dev board (native USB-C, no USB-UART bridge chip; the harness link is its USB CDC port), powered from its own USB, wired to FC UART1 (TX to RX, RX to TX, shared ground).
+- ESP32-S3 SuperMini dev board (native USB-C, no USB-UART bridge chip; the harness link is its USB CDC port), powered from its own USB, wired to FC UART6 (TX to RX, RX to TX, shared ground).
+- ELRS receiver on FC UART1, powered by the FC from USB, bound to a Radiomaster GX12 (EdgeTX). UART2 = GPS (nothing wired, needed for HITL GPS), UART3 = SmartAudio (nothing wired, makes XITL show the OSD).
 - X-Plane 12 with the NK FPV Surfwing V2 model. The owner's existing HITL flights show no noticeable lag.
 
 ## Key interface facts (verified against INAV source, Dec 2026)
@@ -47,7 +48,8 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | `docs/inav-setup-guide.md` | How to configure INAV identically on every rig |
 | `docs/decisions.md` | Decision log; add an entry for every new design decision |
 | `docs/plans/` | Verification Plan and Configuration Management Plan (to write) |
-| `configs/inav/` | CLI files: `00-base-hitl.txt`, `10-nav-default.txt`, `variants/*.txt` |
+| `configs/inav/` | CLI files: `00-base-hitl.txt`, `10-nav-default.txt`, `rx/rx-esp32.txt` or `rx/rx-elrs.txt`, `variants/*.txt` |
+| `configs/reference/` | `diff all` of the owner's pre-baseline XITL setup, the source of the mixer and tune |
 | `configs/applied/` | `diff all` snapshots taken from real boards |
 | `requirements/` | Machine-readable requirements (YAML, planned) |
 | `scenarios/` | Test scenario files: start state, mission, fault schedule, envelopes, requirement IDs |

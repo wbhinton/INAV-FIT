@@ -1,0 +1,8 @@
+# rx-esp32.txt
+# Receiver: the ESP32-S3 CRSF receiver emulator on UART6. Use for every automated test run.
+# Apply after 00-base-hitl.txt and 10-nav-default.txt. Ends with save, which reboots the FC.
+# serial <port id> <function mask> <msp baud> <gps baud> <telemetry baud> <peripheral baud>
+# port id 0 = UART1 (ELRS receiver, off), 5 = UART6 (ESP32-S3). Function 64 = serial RX.
+serial 0 0 115200 115200 0 115200
+serial 5 64 115200 115200 0 115200
+save

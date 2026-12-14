@@ -2,18 +2,20 @@
 
 Draft as of 14 Dec 2026.
 
-Every test rig gets the same INAV configuration from two CLI files pasted in order: a baseline that sets the board, receiver and mode switches, then the default failsafe and navigation parameters. Small variant files change one behaviour at a time for later tests. All setting names, mode IDs and allowed values were checked against the INAV 10 source (`maintenance-10.x`).
+Every test rig gets the same INAV configuration from three CLI files pasted in order: a baseline that sets the board, receiver protocol and mode switches, the default failsafe and navigation parameters, and a receiver file that picks which UART the receiver is on. Small variant files change one behaviour at a time for later tests. All setting names, mode IDs and allowed values were checked against the INAV 10 source (`maintenance-10.x`).
 
 ## What you need
 
 | Item | Used for |
 | --- | --- |
 | Skystars F722 HD Pro, INAV 10 (target `SKYSTARSF722HDPRO`) | Flight controller under test, USB-powered, no ESC or motor |
-| ESP32-S3 dev board | Pretends to be the ELRS receiver: sends CRSF channels, returns FC telemetry |
+| ESP32-S3 dev board (SuperMini) on UART6 | Pretends to be the ELRS receiver for automated tests: sends CRSF channels, returns FC telemetry |
+| ELRS receiver on UART1, with an EdgeTX transmitter (Radiomaster GX12) | Flying by hand with the same channel map |
 | Windows 11 PC with X-Plane 12 and the NK FPV Surfwing V2 | Physics simulator and aircraft model |
 | INAV Configurator 10 | Flashing and the CLI tab |
 | `configs/inav/00-base-hitl.txt` | Baseline: platform, receiver, sensors, blackbox, mode switches |
 | `configs/inav/10-nav-default.txt` | Default failsafe, RTH and fixed-wing navigation values |
+| `configs/inav/rx/rx-esp32.txt`, `rx-elrs.txt` | Receiver on the ESP32-S3 (UART6, automated tests) or the ELRS receiver (UART1, flying by hand) |
 | `configs/inav/variants/*.txt` | One-change files for later configuration tests |
 
 ## Setup steps
@@ -22,9 +24,10 @@ Every test rig gets the same INAV configuration from two CLI files pasted in ord
 2. Paste `configs/inav/00-base-hitl.txt` into the CLI and press Enter. It starts with `defaults noreboot`, which wipes all settings, and ends with `save`, which reboots the FC. Reconnect after the reboot.
 3. Nothing to do for the mixer: `00-base-hitl.txt` already holds the Flying Wing `mmix`/`smix` lines. The bridge does not use these outputs (INAV returns mixer inputs to the simulator), but committing them keeps every rig identical.
 4. Paste `configs/inav/10-nav-default.txt`. It also ends with `save`; reconnect after the reboot.
-5. Wire the ESP32-S3 to UART1: ESP32 TX to FC RX1, ESP32 RX to FC TX1, ground to ground. Power the ESP32-S3 from its own USB cable, since this board's 5 V regulator is dead. If you use a different UART, change the port ID on the `serial` line (UART1 = 0, UART2 = 1, and so on).
-6. Run the checks in "Verification checklist" below.
-7. Run `diff all` again and commit the output to the repository as `configs/applied/<date>-<board>.txt`. This is the configuration index entry each test run points to.
+5. Wiring: the ELRS receiver sits on UART1, powered by the FC from USB. The ESP32-S3 goes to UART6: ESP32 TX to FC RX6, ESP32 RX to FC TX6, ground to ground, powered from its own USB cable. Both stay wired; only one is active at a time. If you use other UARTs, change the port IDs in both receiver files (UART1 = 0, UART2 = 1, and so on).
+6. Paste `configs/inav/rx/rx-esp32.txt` for automated testing, or `configs/inav/rx/rx-elrs.txt` to fly by hand. Each ends with `save`. Switch between them at any time by pasting the other file; nothing else changes.
+7. Run the checks in "Verification checklist" below.
+8. Run `diff all` again and commit the output to the repository as `configs/applied/<date>-<board>.txt`. This is the configuration index entry each test run points to.
 
 The harness will later apply the same files automatically through the CLI over USB, joining them into one batch with a single `save`, so manual and automated setups match line for line.
 
@@ -78,7 +81,7 @@ Sensor settings in the baseline: GPS feature on, barometer on AUTO (the board's 
 
 ## Config variants
 
-A variant file changes one behaviour on top of the baseline, so a test can compare the same fault under two configurations. Apply the baseline and nav defaults first, then one variant. Each test's scenario file will name the variant it needs, and the run's report records it.
+A variant file changes one behaviour on top of the baseline, so a test can compare the same fault under two configurations. Apply the baseline, nav defaults and a receiver file first, then one variant. Each test's scenario file will name the variant it needs, and the run's report records it.
 
 | File | Change | Tests it supports |
 | --- | --- | --- |
@@ -91,7 +94,7 @@ To add a variant, copy one of these files, change one `set` line, and give it a 
 
 ## Verification checklist
 
-Run these before the first harness test and after any config change. Until the ESP32-S3 firmware exists, check the mode switches with your ELRS receiver on the same UART.
+Run these before the first harness test and after any config change. Until the ESP32-S3 firmware exists, check the mode switches with the ELRS receiver (`rx-elrs.txt`), then switch to `rx-esp32.txt`.
 
 - [ ] `get platform_type` returns AIRPLANE and `get serialrx_provider` returns CRSF.
 - [ ] `aux` prints exactly the ten lines in the channel map, with no others.

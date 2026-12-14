@@ -13,17 +13,20 @@ set name = HITL_SURFWING
 # --- Platform ---
 set platform_type = AIRPLANE
 
-# --- Receiver: ESP32-S3 pretending to be an ELRS receiver (CRSF) on UART1 ---
-# serial <port id> <function mask> <msp baud> <gps baud> <telemetry baud> <peripheral baud>
-# port id 0 = UART1. Function 64 = serial RX. Change the port id if the ESP32-S3 is wired elsewhere.
-serial 0 64 115200 115200 0 115200
-# GPS needs a serial port even in HITL: with no FUNCTION_GPS port, gpsInit() clears feature GPS at boot
-# and simulated GPS data is ignored. Nothing is wired to UART2; function 2 = GPS.
-serial 1 2 115200 115200 0 115200
+# --- Receiver: CRSF. Which UART carries it is set by configs/inav/rx/rx-esp32.txt or rx-elrs.txt ---
+# (ELRS receiver on UART1, ESP32-S3 emulator on UART6; see decision D-012.)
 set receiver_type = SERIAL
 set serialrx_provider = CRSF
 feature TELEMETRY
 map AETR
+
+# --- Other serial ports ---
+# serial <port id> <function mask> <msp baud> <gps baud> <telemetry baud> <peripheral baud>
+# GPS needs a serial port even in HITL: with no FUNCTION_GPS port, gpsInit() clears feature GPS at boot
+# and simulated GPS data is ignored. Nothing is wired to UART2; function 2 = GPS.
+serial 1 2 115200 115200 0 115200
+# UART3: TBS SmartAudio (function 2048). Nothing is wired; with it set, XITL shows the INAV OSD in X-Plane.
+serial 2 2048 115200 115200 0 115200
 
 # --- Sensors (the simulator overwrites these readings in HITL mode) ---
 feature GPS

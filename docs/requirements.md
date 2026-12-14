@@ -137,7 +137,7 @@ Configuration requirements, detailed in the [INAV 10 HITL Setup Guide](inav-setu
 
 | ID | Requirement (the harness shall...) | Traces to | Verify |
 | --- | --- | --- | --- |
-| SYS-CFG-001 | Configure the FC only from versioned CLI files: a baseline, the nav defaults and at most one variant per run. | STK-007, STK-009 | I |
+| SYS-CFG-001 | Configure the FC only from versioned CLI files: a baseline, the nav defaults, the ESP32-S3 receiver file and at most one variant per run. | STK-007, STK-009 | I |
 | SYS-CFG-002 | Compare the FC's `diff all` against the expected files before each run and mark the run INVALID on any mismatch. | STK-009 | T |
 | SYS-CFG-003 | Use one fixed RC channel map, with one channel per flight mode, shared by the ESP32-S3 firmware and the scenario files. | STK-001 | I |
 
