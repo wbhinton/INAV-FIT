@@ -95,7 +95,13 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). First flight on our own bridge done (14 Dec 2026): 15000/15000 frames, hand-flown takeoff and turns. The bridge logs FC flight modes, arming flags, nav state and every sensor value sent (`bridge/fc_status.py`; MSP_NAV_STATUS's desired heading is stale in fixed-wing RTH, do not analyse it). A/B RTH flights showed XITL-style zero NED velocity broke INAV's position estimate; true velocity is now the default (D-015). Nav throttle: keep the stick at or below mid, the owner's config lets a high stick raise nav throttle. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Session notes and next steps: `docs/progress-log.md` (newest first; add an entry each session).
+
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, timing spike (D-013), X-Plane UDP truth reader (`pixi run truth-log`), truth-to-sensor encoder, FC-output-to-X-Plane control mapping, and the 50 Hz bridge loop (`pixi run bridge --port COM11`) with FC status logging (`bridge/fc_status.py`). Flown in X-Plane on our own bridge (14 Dec 2026), 0 missing frames. A/B RTH flights showed XITL-style zero NED velocity broke INAV's position estimate, so true velocity is now the default (D-015).
+
+Bench state: the FC still runs the owner's XITL config (RTH may land; a high throttle stick raises nav throttle, so keep it at or below mid). The bridge leaves the FC in HITL mode at the end of a run (PR-001): disarm from the transmitter. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
+
+Next: nominal flights to set real envelopes, apply the INAV-FIT baseline config (owner confirms first), isolate PR-001, ESP32-S3 receiver firmware.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
