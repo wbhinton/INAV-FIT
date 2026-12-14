@@ -94,7 +94,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) and the truth-to-sensor encoder. Next: send the FC's control outputs to X-Plane (UDP DREF) and fly on our own bridge. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). Next: the 50 Hz bridge loop and a first flight on our own bridge. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

@@ -14,6 +14,9 @@ RREF request: ``b"RREF\\0"`` + i32 freq + i32 index + char[400] dataref path.
 A freq of 0 unsubscribes. RREF reply: ``"RREF"`` + 1 byte + repeated
 (i32 index, f32 value). X-Plane sends replies to the request's source port.
 
+DREF (write a dataref): ``b"DREF\\0"`` + f32 value + dataref path, null
+terminated and padded with spaces to 500 bytes (509 bytes in all).
+
 Pure code: no sockets, so it is unit-tested offline. Supports SYS-BRG-004.
 """
 
@@ -28,6 +31,7 @@ __all__ = [
     "Rpos",
     "decode_rpos",
     "decode_rref",
+    "encode_dref",
     "encode_rpos_request",
     "encode_rref_request",
     "packet_kind",
@@ -35,10 +39,12 @@ __all__ = [
 
 XPLANE_PORT = 49000
 RREF_PATH_LEN = 400
+DREF_PATH_LEN = 500
 
 _RPOS = struct.Struct("<dddffffffffff")
 _RREF_REQ = struct.Struct(f"<4sxii{RREF_PATH_LEN}s")
 _RREF_ITEM = struct.Struct("<if")
+_DREF_HEAD = struct.Struct("<4sxf")
 _HEADER_LEN = 5
 
 
@@ -103,3 +109,12 @@ def decode_rref(packet: bytes) -> list[tuple[int, float]]:
         _RREF_ITEM.unpack_from(packet, offset)
         for offset in range(_HEADER_LEN, len(packet), _RREF_ITEM.size)
     ]
+
+
+def encode_dref(dataref: str, value: float) -> bytes:
+    """Set ``dataref`` to ``value`` (X-Plane converts the float for int datarefs)."""
+    path = dataref.encode("ascii")
+    if len(path) >= DREF_PATH_LEN:
+        raise ValueError(f"dataref path longer than {DREF_PATH_LEN - 1} bytes")
+    padded = (path + b"\x00").ljust(DREF_PATH_LEN, b" ")
+    return _DREF_HEAD.pack(b"DREF", value) + padded
