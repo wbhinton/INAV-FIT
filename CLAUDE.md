@@ -38,6 +38,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 - In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
 - Measured (docs/spikes/2026-12-14-loop-timing.md): the FC answers about 100 MSP commands per second on a ~10 ms cycle, with round trips of 0.5 to 10.8 ms. The simulator loop runs lock-step at 50 Hz (D-013), leaving ~50 commands/s. Read FC state from CRSF telemetry first, MSP only for gaps.
 - X-Plane 12 truth comes from UDP RPOS (lat/lon/elevation as doubles, AGL, attitude, world velocity, body rates) plus RREF floats for airspeed, g-loads, pressure, sim time and pause (`bridge/xplane_truth.py`). Both arrive once per rendered frame: about 62 Hz on the bench, so truth rate equals X-Plane's frame rate. Never use RREF for lat/lon: float32 resolves only ~0.4 m. Formats: X-Plane 12 `Instructions/Exchanging Data with X-Plane.rtfd`; dataref names: `Resources/plugins/DataRefs.txt`.
+- Truth-to-sensor conversion lives in `bridge/sensors.py` and follows XITL's conventions (D-014): pitch, gyro y/z and accel x negated; GPS refreshed at 5 Hz; NED velocity zero by default (`VelNedMode.TRUE` sends the real one); no magnetometer.
 - X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
 - X-Plane does not run in lockstep with us. Determinism comes from fixed start state, seeded faults, timestamped logs and an N-of-M pass rule.
 
@@ -93,7 +94,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) and the X-Plane UDP truth reader (`pixi run truth-log`). Next in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) and the truth-to-sensor encoder. Next: send the FC's control outputs to X-Plane (UDP DREF) and fly on our own bridge. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
