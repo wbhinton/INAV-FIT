@@ -15,7 +15,11 @@ from typing import Protocol, Self
 
 from bridge.msp import MspFrame, MspV2Parser, encode_request
 
-__all__ = ["MspSerialLink", "TimedFrame", "Transport", "open_serial_link"]
+__all__ = ["MspSerialLink", "TimedFrame", "Transport", "identify_fc", "open_serial_link"]
+
+MSP_FC_VARIANT = 2
+MSP_FC_VERSION = 3
+MSP_BUILD_INFO = 5
 
 
 class Transport(Protocol):
@@ -94,6 +98,23 @@ class MspSerialLink:
         tb: TracebackType | None,
     ) -> None:
         self.close()
+
+
+def identify_fc(link: MspSerialLink) -> dict[str, str]:
+    """Ask the FC for its firmware variant, version and build; raise if it is silent."""
+    variant = link.request(MSP_FC_VARIANT)
+    if variant is None:
+        raise RuntimeError(
+            "FC did not answer MSP. Is INAV Configurator or XITL connected, or the port wrong?"
+        )
+    info = {"variant": variant.payload.decode("ascii", "replace")}
+    version = link.request(MSP_FC_VERSION)
+    if version is not None and len(version.payload) >= 3:
+        info["version"] = ".".join(str(b) for b in version.payload[:3])
+    build = link.request(MSP_BUILD_INFO)
+    if build is not None:
+        info["build"] = build.payload.decode("ascii", "replace")
+    return info
 
 
 def open_serial_link(port: str, read_timeout_s: float = 0.001) -> MspSerialLink:

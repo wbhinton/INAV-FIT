@@ -29,6 +29,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from bridge.clock import wait_until
 from bridge.link_stats import Summary, summarize
 from bridge.msp import MspDirection
 from bridge.msp_simulator import (
@@ -39,16 +40,11 @@ from bridge.msp_simulator import (
     encode_simulator_request,
     encode_simulator_stop,
 )
-from bridge.serial_link import MspSerialLink, open_serial_link
+from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link
 
 __all__ = ["RateResult", "assess", "main", "run_rate"]
 
-MSP_FC_VARIANT = 2
-MSP_FC_VERSION = 3
-MSP_BUILD_INFO = 5
-
 YAW_MODULO = 3600  # attitude yaw is 0..3599 decidegrees
-SPIN_NS = 1_500_000  # busy-wait the last 1.5 ms before each send
 FLAGS = SimFlag.ENABLE | SimFlag.MUTE_BEEPER
 
 
@@ -74,14 +70,6 @@ class RateResult:
     reasons: list[str] = field(default_factory=list)
 
 
-def _wait_until(target_ns: int) -> None:
-    remaining = target_ns - time.perf_counter_ns()
-    if remaining > SPIN_NS:
-        time.sleep((remaining - SPIN_NS) / 1e9)
-    while time.perf_counter_ns() < target_ns:
-        pass
-
-
 def _frame(seq: int) -> bytes:
     return encode_simulator_request(
         SimulatorInput(flags=FLAGS, yaw_ddeg=seq % YAW_MODULO, acc_z_mg=1000, baro_pa=101_325)
@@ -104,7 +92,7 @@ def run_rate(
     start = time.perf_counter_ns() + 20_000_000
     for seq in range(frames):
         scheduled = start + seq * period_ns
-        _wait_until(scheduled)
+        wait_until(scheduled)
         payload = _frame(seq)
         t_send = link.send(MSP_SIMULATOR, payload)
         late = t_send - scheduled
@@ -180,22 +168,6 @@ def assess(result: RateResult) -> RateResult:
     return result
 
 
-def _identify(link: MspSerialLink) -> dict[str, str]:
-    variant = link.request(MSP_FC_VARIANT)
-    if variant is None:
-        raise RuntimeError(
-            "FC did not answer MSP. Is INAV Configurator still connected, or the port wrong?"
-        )
-    info = {"variant": variant.payload.decode("ascii", "replace")}
-    version = link.request(MSP_FC_VERSION)
-    if version is not None and len(version.payload) >= 3:
-        info["version"] = ".".join(str(b) for b in version.payload[:3])
-    build = link.request(MSP_BUILD_INFO)
-    if build is not None:
-        info["build"] = build.payload.decode("ascii", "replace")
-    return info
-
-
 def _print_table(results: Sequence[RateResult]) -> None:
     head = (
         f"{'rate':>6} {'sent':>6} {'missing':>7} {'stale':>5} {'achieved':>9} "
@@ -236,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("Close INAV Configurator (it holds the port) and try again.", file=sys.stderr)
         return 2
     with link:
-        fc = _identify(link)
+        fc = identify_fc(link)
         print(f"FC: {fc}")
         try:
             run_rate(link, args.rates[0], args.warmup)

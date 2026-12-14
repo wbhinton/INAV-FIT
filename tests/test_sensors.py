@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 
 from bridge.msp_simulator import SimFlag, decode_simulator_request, encode_simulator_request
-from bridge.sensors import SensorConfig, SensorEncoder, VelNedMode, round_half_away
+from bridge.sensors import SensorConfig, SensorEncoder, VelNedMode, mag_body, round_half_away
 from bridge.xplane_truth import TruthSample
 from bridge.xplane_udp import Rpos
 
@@ -70,7 +70,8 @@ def test_encode_hand_worked_frame() -> None:
     assert (frame.gyro_x, frame.gyro_y, frame.gyro_z) == (92, 229, -458)
     assert frame.baro_pa == 92_636
     assert frame.airspeed_cms == 1750
-    assert (frame.mag_x, frame.mag_y, frame.mag_z) == (0, 0, 0)
+    # Heading 270, roll -10, pitch 2: north is off the right wing (y negative).
+    assert frame.mag_y < -15_000
 
 
 def test_true_ned_velocity_from_xplane_axes() -> None:
@@ -133,3 +134,26 @@ def test_frame_encodes_to_valid_wire_payload() -> None:
 def test_bad_gps_rate_is_refused() -> None:
     with pytest.raises(ValueError):
         SensorEncoder(SensorConfig(gps_rate_hz=0))
+
+
+@pytest.mark.parametrize(
+    ("roll", "pitch", "heading", "expected"),
+    [
+        (0, 0, 0, (16000, 0, 0)),  # facing north: north straight ahead
+        (0, 0, 90, (0, 16000, 0)),  # facing east: north off the left wing
+        (0, 0, 180, (-16000, 0, 0)),
+        (0, 0, 270, (0, -16000, 0)),
+        (0, 10, 0, (15757, 0, 2778)),  # cos 10 deg, sin 10 deg
+        (30, 0, 90, (0, 13856, -8000)),  # cos 30 deg, -sin 30 deg
+    ],
+)
+def test_mag_matches_xitl_rotation(
+    roll: float, pitch: float, heading: float, expected: tuple[int, int, int]
+) -> None:
+    x, y, z = mag_body(roll, pitch, heading)
+    assert tuple(round_half_away(v * 16000) for v in (x, y, z)) == expected
+
+
+def test_mag_off_sends_zeros() -> None:
+    frame = SensorEncoder(SensorConfig(mag=False)).encode(TRUTH)
+    assert (frame.mag_x, frame.mag_y, frame.mag_z) == (0, 0, 0)

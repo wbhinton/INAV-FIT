@@ -1,0 +1,116 @@
+"""Offline tests of the bridge loop against a fake FC and a fake X-Plane."""
+
+import struct
+
+from bridge.controls import OVERRIDE_JOYSTICK, PITCH, ROLL, THROTTLE, YAW
+from bridge.run import BridgeConfig, run_bridge
+from bridge.sensors import SensorEncoder
+from bridge.serial_link import MspSerialLink
+from bridge.xplane_truth import DATAREFS, TruthReader
+from tests.fake_fc import FakeFc
+from tests.test_xplane import RPOS_PACKET
+
+RREF_PACKET = b"RREF," + b"".join(
+    struct.pack("<if", i, v)
+    for i, v in enumerate([17.5, 33.0, 1.0, -0.05, 0.02, 92_636.0, 15.0, 270.0, 120.0, 0.0])
+)
+assert len(DATAREFS) == 10
+
+
+class StreamingXPlane:
+    """Sends one RREF + RPOS pair per drain (one X-Plane frame per tick), until
+    ``frames`` run out; records every DREF the bridge writes."""
+
+    def __init__(self, frames: int = 10_000) -> None:
+        self.frames = frames
+        self._queue: list[bytes] = []
+        self.drefs: list[tuple[str, float]] = []
+
+    def sendto(self, data: bytes, address: tuple[str, int], /) -> int:
+        if data[:4] == b"DREF":
+            value = struct.unpack_from("<f", data, 5)[0]
+            self.drefs.append((data[9:].split(b"\x00", 1)[0].decode(), value))
+        return len(data)
+
+    def settimeout(self, value: float | None, /) -> None:
+        if value == 0.0 and self.frames > 0:
+            self.frames -= 1
+            self._queue += [RREF_PACKET, RPOS_PACKET]
+
+    def recvfrom(self, bufsize: int, /) -> tuple[bytes, tuple[str, int]]:
+        if not self._queue:
+            raise TimeoutError
+        return self._queue.pop(0), ("127.0.0.1", 49000)
+
+    def close(self) -> None:
+        pass
+
+
+def fly(fc: FakeFc, xp: StreamingXPlane, seconds: float = 0.2, **cfg: float):
+    config = BridgeConfig(rate_hz=100, duration_s=seconds, status_every_s=100, **cfg)
+    rows: list[dict[str, int | float | str]] = []
+    result = run_bridge(
+        MspSerialLink(fc),
+        TruthReader(xp),
+        xp,
+        ("127.0.0.1", 49000),
+        SensorEncoder(),
+        config,
+        rows,
+        log=False,
+    )
+    return result, rows
+
+
+def test_loop_applies_fc_commands_to_xplane() -> None:
+    fc = FakeFc(commands=(250, 100, -50, 88), armed=True)
+    xp = StreamingXPlane()
+    result, rows = fly(fc, xp)
+    assert result.abort_reason == ""
+    assert result.ticks == 20
+    assert result.replies == 20 == fc.sim_frames
+    assert result.missing == result.late_replies == 0
+    assert result.armed_ticks == 20
+    # One frame's controls: override, roll 0.5, pitch -0.2, yaw 0.1, throttle 0.588
+    first = dict(xp.drefs[:5])
+    assert first[OVERRIDE_JOYSTICK] == 1.0
+    assert abs(first[ROLL] - 0.5) < 1e-6
+    assert abs(first[PITCH] + 0.2) < 1e-6
+    assert abs(first[YAW] - 0.1) < 1e-6
+    assert abs(first[THROTTLE] - 0.588) < 1e-6
+    assert len(rows) == 20 and rows[0]["fc_throttle_cmd"] == 88
+
+
+def test_loop_releases_controls_and_stops_hitl_at_end() -> None:
+    fc = FakeFc()
+    xp = StreamingXPlane()
+    fly(fc, xp, seconds=0.05)
+    assert xp.drefs[-5:] == [
+        (ROLL, 0.0),
+        (PITCH, 0.0),
+        (YAW, 0.0),
+        (THROTTLE, 0.0),
+        (OVERRIDE_JOYSTICK, 0.0),
+    ]
+    assert fc.stopped
+
+
+def test_loop_aborts_when_fc_goes_silent() -> None:
+    fc = FakeFc(silent_after=5)
+    xp = StreamingXPlane()
+    result, _ = fly(fc, xp, seconds=1.0, fc_timeout_s=0.1)
+    assert "did not reply" in result.abort_reason
+    assert result.replies == 5
+    assert result.ticks < 100
+    assert fc.stopped
+    assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
+
+
+def test_loop_aborts_when_xplane_goes_silent() -> None:
+    fc = FakeFc()
+    xp = StreamingXPlane(frames=5)
+    result, _ = fly(fc, xp, seconds=1.0, truth_timeout_s=0.1)
+    assert "X-Plane" in result.abort_reason
+    assert result.ticks < 100
+    assert fc.stopped
+    assert result.repeated_truth_ticks > 0  # held the last sample until the timeout

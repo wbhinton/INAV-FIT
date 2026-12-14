@@ -22,9 +22,11 @@ airspeed        ``position/true_airspeed`` (m/s)           cm/s
 ==============  =========================================  ======================
 
 Like XITL, GPS fields refresh at 5 Hz and ``HAS_NEW_GPS_DATA`` is set only
-on those frames; everything else is sent every frame. The magnetometer is
-left at zero (the baseline has no compass), and battery, current,
-rangefinder and RC input are not simulated.
+on those frames; everything else is sent every frame. The magnetometer
+reports magnetic north as a unit vector rotated into the body frame by the
+aircraft attitude, scaled by 16000, exactly as XITL computes it (yaw
+negated, conj(q) * v * q; INAV ignores it unless ``mag_hardware`` is set).
+Battery, current, rangefinder and RC input are not simulated.
 
 Pure code: it is tested offline and fault transforms (SYS-FLT-002) will sit
 between this encoder and the MSP link.
@@ -40,7 +42,14 @@ from typing import NamedTuple
 from bridge.msp_simulator import SimFlag, SimulatorInput
 from bridge.xplane_truth import TruthSample
 
-__all__ = ["GPS_FIX_3D", "SensorConfig", "SensorEncoder", "VelNedMode", "round_half_away"]
+__all__ = [
+    "GPS_FIX_3D",
+    "SensorConfig",
+    "SensorEncoder",
+    "VelNedMode",
+    "mag_body",
+    "round_half_away",
+]
 
 GPS_FIX_3D = 2
 INT16_MIN, INT16_MAX = -32768, 32767
@@ -62,6 +71,7 @@ class SensorConfig:
     gps_rate_hz: float = 5.0
     gps_sats: int = 12
     vel_ned: VelNedMode = VelNedMode.ZERO
+    mag: bool = True  # False sends zeros, which INAV reads as a compass failure
     mute_beeper: bool = True
 
 
@@ -85,6 +95,40 @@ def round_half_away(x: float) -> int:
 
 def _int16(x: float) -> int:
     return max(INT16_MIN, min(INT16_MAX, round_half_away(x)))
+
+
+def _quat_from_euler_deg(roll: float, pitch: float, yaw: float) -> tuple[float, ...]:
+    """XITL ``computeQuaternionFromEuler``: roll-pitch-yaw in degrees, yaw negated."""
+    hr, hp, hy = (math.radians(a) * 0.5 for a in (roll, pitch, -yaw))
+    cr, sr = math.cos(hr), math.sin(hr)
+    cp, sp = math.cos(hp), math.sin(hp)
+    cy, sy = math.cos(hy), math.sin(hy)
+    return (
+        cr * cp * cy + sr * sp * sy,
+        sr * cp * cy - cr * sp * sy,
+        cr * sp * cy + sr * cp * sy,
+        cr * cp * sy - sr * sp * cy,
+    )
+
+
+def _qmul(a: tuple[float, ...], b: tuple[float, ...]) -> tuple[float, float, float, float]:
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return (
+        aw * bw - ax * bx - ay * by - az * bz,
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+    )
+
+
+def mag_body(roll_deg: float, pitch_deg: float, heading_deg: float) -> tuple[float, float, float]:
+    """North unit vector in the body frame, as XITL's ``transformVectorEarthToBody``."""
+    q = _quat_from_euler_deg(roll_deg, pitch_deg, heading_deg)
+    conj = (q[0], -q[1], -q[2], -q[3])
+    north = (0.0, 1.0, -0.0, 0.0)  # pure quaternion of (1, 0, 0) with y negated (NED to NEU)
+    _, x, y, z = _qmul(_qmul(conj, north), q)
+    return x, y, z
 
 
 def _decideg_0_3599(deg: float) -> int:
@@ -137,6 +181,9 @@ class SensorEncoder:
 
         r = truth.rpos
         deg_s = math.degrees
+        mx, my, mz = (
+            mag_body(r.roll_deg, r.pitch_deg, r.heading_deg) if cfg.mag else (0.0, 0.0, 0.0)
+        )
         return SimulatorInput(
             flags=flags,
             gps_fix=gps.gps_fix,
@@ -159,6 +206,9 @@ class SensorEncoder:
             gyro_y=_int16(-deg_s(r.q_rad_s) * 16),
             gyro_z=_int16(-deg_s(r.r_rad_s) * 16),
             baro_pa=round_half_away(truth.baro_pa),
+            mag_x=_int16(mx * 16000),
+            mag_y=_int16(my * 16000),
+            mag_z=_int16(mz * 16000),
             airspeed_cms=max(0, min(0xFFFF, round_half_away(truth.tas_ms * 100))),
         )
 

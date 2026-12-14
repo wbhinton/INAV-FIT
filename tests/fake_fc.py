@@ -13,11 +13,21 @@ from bridge.msp_simulator import MSP_SIMULATOR, decode_simulator_request
 
 
 class FakeFc:
-    def __init__(self, drop_every: int = 0, osd: bytes = b"") -> None:
+    def __init__(
+        self,
+        drop_every: int = 0,
+        osd: bytes = b"",
+        commands: tuple[int, int, int, int] = (0, 0, 0, -500),
+        armed: bool = False,
+        silent_after: int = 0,
+    ) -> None:
         self._parser = MspV2Parser()
         self._out = bytearray()
         self._drop_every = drop_every
         self._osd = osd
+        self._commands = commands
+        self._info = 0x80 | (0x40 if armed else 0)
+        self._silent_after = silent_after
         self.sim_frames = 0
         self.stopped = False
         self.closed = False
@@ -50,9 +60,17 @@ class FakeFc:
         self.sim_frames += 1
         if self._drop_every and self.sim_frames % self._drop_every == 0:
             return
+        if self._silent_after and self.sim_frames > self._silent_after:
+            return
         req = decode_simulator_request(payload)
         reply = struct.pack(
-            "<hhhhBihhh", 0, 0, 0, -500, 0x80, 0, req.roll_ddeg, req.pitch_ddeg, req.yaw_ddeg
+            "<hhhhBihhh",
+            *self._commands,
+            self._info,
+            0,
+            req.roll_ddeg,
+            req.pitch_ddeg,
+            req.yaw_ddeg,
         )
         self._reply(MSP_SIMULATOR, reply + self._osd)
 

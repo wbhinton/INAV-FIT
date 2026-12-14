@@ -140,6 +140,24 @@ class TruthReader:
                 return sample
         return None
 
+    def drain(self) -> TruthSample | None:
+        """Read every packet already queued, without waiting; return the newest
+        sample among them, or ``None`` if no RPOS was waiting."""
+        newest: TruthSample | None = None
+        self._sock.settimeout(0.0)
+        while True:
+            try:
+                packet, _ = self._sock.recvfrom(2048)
+            except (BlockingIOError, TimeoutError):
+                return newest
+            except ConnectionResetError:
+                self.unreachable += 1
+                continue
+            self.packets += 1
+            sample = self._handle(packet, time.perf_counter_ns())
+            if sample is not None:
+                newest = sample
+
     def _handle(self, packet: bytes, now: int) -> TruthSample | None:
         try:
             kind = packet_kind(packet)

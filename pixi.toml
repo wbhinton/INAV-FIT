@@ -25,6 +25,7 @@ fmt-check = "ruff format --check ."
 typecheck = "mypy"
 spike-timing = "python -m bridge.timing_spike"
 truth-log = "python -m bridge.xplane_truth"
+bridge = "python -m bridge.run"
 check = { depends-on = ["fmt-check", "lint", "typecheck", "test"] }
 
 [environments]
