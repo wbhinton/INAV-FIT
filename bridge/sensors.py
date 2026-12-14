@@ -2,7 +2,8 @@
 
 Axis, sign and scale conventions follow the INAV-X-Plane-XITL plugin
 (MIT, Scavanger/INAV-X-Plane-XITL commit 26fa5a7, ``SimData::sendToINAV_HITL``),
-so the FC sees the same data it already flies with under XITL (decision D-014):
+so the FC sees the same data it already flies with under XITL (decision D-014),
+except NED velocity, which is the real one by default (D-015):
 
 ==============  =========================================  ======================
 Field           Source                                     Wire value
@@ -11,7 +12,7 @@ lat, lon        RPOS (double, deg)                         deg * 1e7
 alt             RPOS elevation MSL (m)                     cm
 ground speed    ``position/groundspeed`` (m/s)             cm/s
 ground course   ``position/hpath`` (deg)                   0.1 deg, 0..3599
-vel N, E, D     zero (XITL) or RPOS world velocity         cm/s
+vel N, E, D     RPOS world velocity, or zero (XITL)        cm/s
 roll            RPOS roll (deg, right wing down +)         0.1 deg
 pitch           RPOS pitch (deg, nose up +)                -0.1 deg (nose up -)
 yaw             RPOS true heading (deg)                    0.1 deg, 0..3599
@@ -58,8 +59,9 @@ INT16_MIN, INT16_MAX = -32768, 32767
 class VelNedMode(enum.Enum):
     """What to send in the GPS NED velocity fields."""
 
-    ZERO = "zero"  # XITL behaviour: INAV derives velocity from position
-    TRUE = "true"  # X-Plane world velocity rotated to north/east/down
+    TRUE = "true"  # X-Plane world velocity rotated to north/east/down (D-015)
+    ZERO = "zero"  # XITL behaviour; INAV's position estimate drifts by
+    # hundreds of metres in nav modes (flight A, 14 Dec 2026)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +72,7 @@ class SensorConfig:
     airspeed: bool = True  # report airspeed (pitot_hardware = VIRTUAL)
     gps_rate_hz: float = 5.0
     gps_sats: int = 12
-    vel_ned: VelNedMode = VelNedMode.ZERO
+    vel_ned: VelNedMode = VelNedMode.TRUE
     mag: bool = True  # False sends zeros, which INAV reads as a compass failure
     mute_beeper: bool = True
 

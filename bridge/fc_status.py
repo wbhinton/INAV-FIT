@@ -143,7 +143,9 @@ class NavStatus:
     wp_number: int
     error: int
     heading_hold_target: int
-    desired_heading_cdeg: int  # guidance course, centidegrees
+    # navDesiredHeading, centidegrees. Not a live guidance course in
+    # fixed-wing RTH: it held the same values across two different flights.
+    desired_heading_cdeg: int
 
     def describe(self) -> str:
         mode = NAV_MODES.get(self.mode, str(self.mode))

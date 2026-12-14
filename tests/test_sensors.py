@@ -60,7 +60,8 @@ def test_encode_hand_worked_frame() -> None:
     assert (frame.lat_e7, frame.lon_e7, frame.alt_cm) == (349_154_256, -834_581_860, 61_225)
     assert frame.ground_speed_cms == 1500  # 15.004 m/s
     assert frame.ground_course_ddeg == 0  # 359.96 deg rounds to 3600, wraps to 0
-    assert (frame.vel_north_cms, frame.vel_east_cms, frame.vel_down_cms) == (0, 0, 0)
+    # Velocity, D-015 default: X-Plane x east, y up, z south; NED = (-south, east, -up)
+    assert (frame.vel_north_cms, frame.vel_east_cms, frame.vel_down_cms) == (-25, -1500, -50)
     # Attitude: roll as is, pitch negated, yaw 0..3599
     assert (frame.roll_ddeg, frame.pitch_ddeg, frame.yaw_ddeg) == (-100, -20, 2700)
     # Accelerometer: x negated, milli-g
@@ -74,11 +75,11 @@ def test_encode_hand_worked_frame() -> None:
     assert frame.mag_y < -15_000
 
 
-def test_true_ned_velocity_from_xplane_axes() -> None:
-    # X-Plane world velocity: x east, y up, z south. NED = (-south, east, -up).
-    enc = SensorEncoder(SensorConfig(vel_ned=VelNedMode.TRUE))
+def test_zero_ned_velocity_option_reproduces_xitl() -> None:
+    # The default sends real velocity (hand-worked above); ZERO sends what XITL does.
+    enc = SensorEncoder(SensorConfig(vel_ned=VelNedMode.ZERO))
     frame = enc.encode(TRUTH)
-    assert (frame.vel_north_cms, frame.vel_east_cms, frame.vel_down_cms) == (-25, -1500, -50)
+    assert (frame.vel_north_cms, frame.vel_east_cms, frame.vel_down_cms) == (0, 0, 0)
 
 
 def test_flags_follow_config() -> None:

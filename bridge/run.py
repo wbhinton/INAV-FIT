@@ -329,7 +329,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--rate", type=float, default=50.0)
     parser.add_argument("--xplane-host", default="127.0.0.1")
-    parser.add_argument("--vel-ned", choices=[m.value for m in VelNedMode], default="zero")
+    parser.add_argument("--vel-ned", choices=[m.value for m in VelNedMode], default="true")
     parser.add_argument("--use-imu", action="store_true", help="INAV computes its own attitude")
     parser.add_argument("--no-mag", action="store_true", help="send zero magnetometer")
     parser.add_argument(
