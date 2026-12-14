@@ -1,0 +1,3 @@
+# Variant: allow INAV to keep navigating on dead reckoning when GPS is lost.
+set inav_allow_dead_reckoning = ON
+save

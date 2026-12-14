@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inav-fit"
+version = "0.1.0"
+description = "INAV Fault Injection Testbed: HITL fault-injection V&V harness for INAV fixed-wing autopilots"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Weston Hinton" }]
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["bridge", "harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "hardware: needs the FC, ESP32-S3 or X-Plane attached (skipped by default)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.mypy]
+strict = true
+packages = ["bridge", "harness"]

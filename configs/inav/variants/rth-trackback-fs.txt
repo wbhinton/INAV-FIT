@@ -1,0 +1,3 @@
+# Variant: on failsafe, RTH first retraces the path flown (trackback) before heading home.
+set nav_rth_trackback_mode = FS
+save

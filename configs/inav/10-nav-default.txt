@@ -1,0 +1,35 @@
+# 10-nav-default.txt
+# Default failsafe and navigation parameters for the test baseline (INAV 10).
+# Apply after 00-base-hitl.txt. Values marked TUNE get fixed during Phase 0 nominal flights.
+
+batch start
+
+# --- Failsafe ---
+set failsafe_procedure = RTH
+set failsafe_delay = 5
+set failsafe_recovery_delay = 5
+set failsafe_off_delay = 200
+set failsafe_min_distance = 0
+set failsafe_gps_fix_estimation_delay = 7
+
+# --- Return to home ---
+set nav_rth_altitude = 5000
+set nav_rth_alt_mode = AT_LEAST
+set nav_rth_climb_first = ON
+set nav_rth_allow_landing = NEVER
+set nav_rth_trackback_mode = OFF
+set inav_allow_dead_reckoning = OFF
+
+# --- Fixed-wing navigation ---
+set nav_fw_bank_angle = 35
+set nav_fw_climb_angle = 20
+set nav_fw_dive_angle = 15
+set nav_fw_loiter_radius = 5000
+set nav_wp_radius = 1500
+# TUNE: throttle values depend on the X-Plane Surfwing model
+set nav_fw_cruise_thr = 1400
+set nav_fw_min_thr = 1200
+set nav_fw_max_thr = 1700
+
+batch end
+save

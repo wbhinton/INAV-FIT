@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+Context for Claude Code working in this repository. Read this first, then `docs/requirements.md` and `docs/decisions.md`.
+
+## What this project is
+
+INAV-FIT (INAV Fault Injection Testbed). A headless hardware-in-the-loop (HITL) verification rig for INAV fixed-wing autopilots. A real flight controller flies inside X-Plane 12 through a bridge we write. A Python orchestrator runs scripted missions, injects faults (GPS loss and jumps, pitot failure, IMU drift, RC link loss, jammed elevon) and grades the failsafe response against pass/fail envelopes. Every test traces to a requirement, DO-178C style.
+
+It is also a public portfolio project. Code, docs and commit history must be clean enough that a stranger with similar hardware can reproduce a green test run from the README.
+
+## Decisions already made (do not reopen without asking)
+
+| Topic | Decision |
+| --- | --- |
+| Bridge | Our own bridge process outside X-Plane, not an extension of the XITL plugin. XITL (MIT) is a reference for frame packing only. |
+| Languages | Python for orchestration, grading and reports. Rust for the bridge only if Python cannot hold the loop rate (decided by the Phase 0 timing spike). No C++. |
+| Firmware | Stock INAV 10. No firmware patches. INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
+| RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART1, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. |
+| Platform | Everything runs on one Windows 11 PC. No WSL or Linux dependency. Use Windows paths and COM ports; scripts must work in PowerShell. |
+| License | Apache-2.0. |
+| DO-178C | Lightweight, verification-focused: requirements, requirements-based tests, traceability, configuration index, problem reports, and testing the test tool (DO-330 idea). No certification artefacts. |
+
+## Hardware on the bench
+
+- FC: Skystars F722 HD Pro, INAV target `SKYSTARSF722HDPRO` (STM32F722, 6 UARTs, SPI flash blackbox). Its 5 V regulator is dead: USB power only, no ESC or motor. Never assume motor outputs exist.
+- ESP32-S3 dev board, powered from its own USB, wired to FC UART1 (TX to RX, RX to TX, shared ground).
+- X-Plane 12 with the NK FPV Surfwing V2 model. The owner's existing HITL flights show no noticeable lag.
+
+## Key interface facts (verified against INAV source, Dec 2026)
+
+- `MSP_SIMULATOR`: host sends GPS (fix, sats, lat/lon/alt, speed, course, NED velocity), attitude, accel (/1000 g), gyro (/16 deg/s), baro (Pa), mag, battery, airspeed; v3 adds rangefinder, current, 8 RC channels and RSSI. FC replies with stabilized roll, pitch, yaw, throttle (mixer inputs, not servo outputs), attitude and one rotating `debug[]` slot. Source: `src/main/fc/fc_msp.c`, `mspProcessSimulatorCommand`.
+- Simulator flags (`src/main/fc/runtime_config.h`): `HITL_ENABLE`, `HITL_USE_IMU` (FC runs its own AHRS from accel and gyro; required for any IMU fault to matter), `HITL_HAS_NEW_GPS_DATA`, `HITL_AIRSPEED`, `HITL_GPS_TIMEOUT`, `HITL_PITOT_FAILURE`, `HITL_FAILSAFE_TRIGGERED`, `HITL_SIM_RC_INPUT` (not used: RC comes from the ESP32-S3).
+- In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
+- MSP budget is about 100 messages per second on the USB link. Read FC state from CRSF telemetry first, MSP only for gaps.
+- X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
+- X-Plane does not run in lockstep with us. Determinism comes from fixed start state, seeded faults, timestamped logs and an N-of-M pass rule.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `docs/requirements.md` | Stakeholder (STK) and system (SYS) requirements, fault catalog, test cases, roadmap, risks |
+| `docs/inav-setup-guide.md` | How to configure INAV identically on every rig |
+| `docs/decisions.md` | Decision log; add an entry for every new design decision |
+| `docs/plans/` | Verification Plan and Configuration Management Plan (to write) |
+| `configs/inav/` | CLI files: `00-base-hitl.txt`, `10-nav-default.txt`, `variants/*.txt` |
+| `configs/applied/` | `diff all` snapshots taken from real boards |
+| `requirements/` | Machine-readable requirements (YAML, planned) |
+| `scenarios/` | Test scenario files: start state, mission, fault schedule, envelopes, requirement IDs |
+| `bridge/` | X-Plane <-> FC bridge (Python first, Rust if needed) |
+| `harness/` | Orchestrator, grader, report and trace-matrix generator |
+| `esp32-rx/` | ESP32-S3 CRSF receiver emulator firmware |
+| `tests/` | Unit tests and tool-qualification tests for the harness itself |
+
+## Development commands
+
+The environment is managed by pixi (decision D-010). From PowerShell at the repo root:
+
+| Command | Does |
+| --- | --- |
+| `pixi run check` | Format check, lint, type check and tests; run before every commit |
+| `pixi run test` | `pytest` (tests marked `hardware` need the bench attached) |
+| `pixi run lint` / `pixi run fmt` | `ruff check` / `ruff format` |
+| `pixi run typecheck` | `mypy --strict` over `bridge` and `harness` |
+
+There is no system Python: always go through `pixi run`. Add dependencies with `pixi add <pkg>` (conda-forge) and commit `pixi.lock`.
+
+## ID conventions
+
+- Stakeholder needs `STK-nnn`; system requirements `SYS-<AREA>-nnn` with areas BRG, FLT, SCN, GRD, LOG, TRC, RPT, SAF, DOC, ENV, CFG.
+- Faults `F-<GPS|PIT|IMU|RC|ACT|PWR|ENV|MAG>-nn`; test cases `TC-nnn` (TC-0xx rig checks, 1xx RC, 2xx GPS, 3xx pitot, 4xx IMU, 5xx actuator).
+- Every scenario file lists the SYS IDs it verifies. Never add a test without a requirement, or a requirement without a planned test.
+
+## RC channel map (fixed, shared by ESP32 firmware and scenarios)
+
+CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH; CH8 NAV WP; CH9 NAV POSHOLD; CH10 NAV CRUISE; CH11 NAV ALTHOLD; CH12 FAILSAFE; CH13 NAV LAUNCH; CH14-16 spare. "On" is 1700-2100 us, "off" 1000 us.
+
+## Working rules
+
+- Never send `defaults`, `save` or any CLI write to the FC without the owner confirming in this session; it wipes or reboots the board.
+- Keep docs in step with code: when behaviour changes, update `docs/requirements.md` or `docs/decisions.md` in the same commit.
+- Fault injection lives in the bridge as pure, unit-tested transforms on the sensor stream. Never edit X-Plane truth to fake a sensor fault.
+- Log every run: scenario, seed, INAV version and `diff all`, harness commit, per-frame bridge log, truth log, verdicts.
+- Prefer small, reviewable commits with messages that reference requirement or test IDs.
+- Python: type hints (mypy strict), `pytest`, `ruff`; keep the bridge free of X-Plane or hardware calls in its core so it can be tested offline with recorded data.
+
+## Where we are
+
+Requirements draft, INAV setup guide and the Python project skeleton are done. Next in Phase 0: MSP v2 framing and the MSP_SIMULATOR codec, then fly XITL missions for a nominal baseline, read INAV failsafe and nav code, and run a loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running).
+
+Open items:
+- Add the Flying Wing `mmix`/`smix` lines from the real board to `configs/inav/00-base-hitl.txt`.
+- Tune `nav_fw_cruise_thr`, `nav_fw_min_thr`, `nav_fw_max_thr` for the Surfwing model.
+- Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

@@ -1,0 +1,3 @@
+# Variant: failsafe lands in place instead of returning home.
+set failsafe_procedure = LAND
+save

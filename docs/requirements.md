@@ -1,0 +1,235 @@
+# INAV-FIT (INAV Fault Injection Testbed): Requirements & Features (Draft)
+
+Draft as of 14 Dec 2026.
+
+## Purpose and scope
+
+Build a headless, repeatable rig that flies a real INAV fixed-wing flight controller inside X-Plane 12, injects scripted faults, and grades the failsafe response automatically, with every result traced back to a written requirement. The project doubles as a public portfolio piece, so a stranger with similar hardware must be able to clone it, follow the docs and reproduce a passing test run.
+
+**Goals**
+
+- Learn HITL, INAV internals (MSP, navigation, failsafe) and X-Plane 12 interfaces in depth.
+- Show V&V, systems engineering, DO-178C-style traceability, regression testing and real-time IPC on one coherent artifact.
+- Produce a one-command regression run that yields a signed-off test report (pass/fail per requirement, plots, logs).
+
+**In scope (draft)**
+
+- One airframe class: INAV fixed-wing (NK FPV Surfwing V2 flying wing).
+- One simulator: X-Plane 12 on Windows 11. Gazebo stays a possible later port, not a target.
+- Faults: GPS loss and degradation, pitot blockage, IMU bias drift, RC link loss, jammed control surface.
+- Automated grading, traceability matrix, CI-style regression on the bench PC.
+
+**Non-goals (draft)**
+
+- Real flight testing or airworthiness claims. DO-178C is used as a style guide, not for certification.
+- Multicopter, ArduPilot and PX4 support in v1.
+- Changes to INAV firmware, unless a fault cannot be injected any other way (see decision D-002: stock firmware only).
+
+## How DO-178C is used here
+
+DO-178C is the standard the FAA and EASA use to approve software that flies on certified aircraft. Its verification half fits this project well, so we borrow those practices and skip everything about certification, design assurance levels and code coverage of INAV.
+
+| DO-178C practice | What we do | Where it lives |
+| --- | --- | --- |
+| Plans | One short Verification Plan and one Configuration Management Plan | `docs/plans/` |
+| High-level requirements | STK and SYS requirements with stable IDs | `requirements/` |
+| Requirements-based testing, normal and robustness | Every test traces to a SYS requirement; fault tests are the robustness cases | `scenarios/` |
+| Bidirectional traceability | Generated matrix that flags untested requirements and untraced tests | per-run report |
+| Configuration index | Firmware version and hash, CLI `diff all`, harness commit, recorded for every run | per-run manifest |
+| Problem reports | GitHub issues labelled as problem reports, linked from failing tests | GitHub issues |
+| Tool qualification (DO-330) | The harness is a verification tool, so we test the tester: TC-000, grader unit tests, and known-bad runs that must FAIL | `tests/` |
+
+The last row is the strongest interview talking point: it shows you know a test rig can itself be wrong, and how to prove it is not.
+
+## Interfaces we build on (checked 14 Dec 2026)
+
+INAV already has a single-message HITL interface, `MSP_SIMULATOR`, and X-Plane 12 has two network APIs, so the harness needs no firmware fork for most faults. The findings below come from INAV `master` (version 9.1.1 in its CMake file) and the current plugin and X-Plane docs.
+
+| Interface | What it gives us | Limits that shape the design |
+| --- | --- | --- |
+| [INAV `MSP_SIMULATOR`](https://github.com/iNavFlight/inav/blob/master/src/main/fc/fc_msp.c) (sim protocol v2 and v3) | Host sends GPS fix, sat count, lat/lon/alt, velocities, attitude, accel, gyro, baro, mag, battery, airspeed; v3 adds rangefinder, current, 8 RC channels plus RSSI. FC replies with stabilized roll, pitch, yaw, throttle, attitude and one `debug[]` slot per frame. | FC returns mixer inputs, not per-servo outputs, so the aircraft model does the elevon mixing. In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so "bad HDOP" cannot be sent without other means. About 100 MSP messages per second total on the link. |
+| [INAV simulator flags](https://github.com/iNavFlight/inav/blob/master/src/main/fc/runtime_config.h) | Built-in switches for `HITL_GPS_TIMEOUT`, `HITL_PITOT_FAILURE`, `HITL_FAILSAFE_TRIGGERED`, `HITL_SIM_RC_INPUT`, `HITL_USE_IMU`. | `HITL_USE_IMU` decides whether INAV runs its own AHRS from accel and gyro. Without it, attitude is copied from X-Plane and an IMU bias fault would do nothing. |
+| [INAV-X-Plane-XITL plugin](https://github.com/Scavanger/INAV-X-Plane-XITL) v2.0 | Maintained successor to [RomanLut's HITL plugin](https://github.com/RomanLut/INAV-X-Plane-HITL). Sends `MSP_SIMULATOR` every X-Plane frame, adds virtual RX with RSSI-based failsafe, manual failsafe trigger, OSD, battery model. | Needs INAV 9 with "Simulation V3" support (patched builds in [INAV-XITL-Firmware](https://github.com/Scavanger/INAV-XITL-Firmware) until upstream ships it). Menu-driven, not scriptable. Recommends 50 to 100 steady FPS. |
+| [X-Plane UDP (RREF, DREF)](https://xppython3.readthedocs.io/en/latest/development/udp/index.html) | Subscribe to any dataref at a chosen rate; write datarefs (failures, overrides, weather). | Plain UDP, no ack; lost packets must be tolerated and logged. |
+| [X-Plane 12 Web API](https://developer.x-plane.com/article/x-plane-web-api/) (12.1.1+, port 8086) | REST and WebSocket: read and write datarefs, run commands, and since 12.4.0 start a flight at a set position and state. | Pushes subscriptions at only 10 Hz and accepts local connections only. Good for test setup and teardown, too slow for the sensor loop. |
+
+**What this means for us**
+
+- The 50 to 100 Hz sensor loop must live either inside an X-Plane plugin or in a bridge fed by UDP RREF. The Web API is the clean way to reset the aircraft, set weather and trigger X-Plane failures between test steps.
+- X-Plane does not run in lockstep with an external clock. "Deterministic" therefore means a fixed start state, seeded fault schedules and timestamped logs, with pass/fail judged over repeated runs rather than bit-exact replays (guess, to confirm in a spike).
+- To run headless, arming and mode changes must come from software: through `HITL_SIM_RC_INPUT`, `MSP_SET_RAW_RC`, or an ESP32 that pretends to be a CRSF receiver.
+
+## Architecture
+
+The chosen design replaces the X-Plane plugin's sensor path with our own bridge process, so every fault is a testable transform we wrote, logged with the frame it touched. XITL stays as the reference for packing `MSP_SIMULATOR` correctly and as a fallback for phase 0.
+
+```mermaid
+flowchart TB
+  O["Test orchestrator (Python)<br/>scenarios, fault schedule, grading, reports, trace matrix"]
+  E["ESP32-S3 fake ELRS RX<br/>CRSF to FC, RC link faults, relays telemetry"]
+  B["Bridge (our code)<br/>packs MSP_SIMULATOR, applies sensor faults, timestamps frames"]
+  X["X-Plane 12<br/>physics and truth, surface overrides, weather and start state"]
+  F["INAV flight controller<br/>stock INAV 10, HITL mode, USB power only"]
+  O <-->|RC, faults, telemetry| E
+  O <-->|fault plan, results| B
+  O -->|Web API setup| X
+  B <-->|UDP| X
+  B <-->|USB: MSP_SIMULATOR| F
+  E <-->|CRSF both ways| F
+```
+
+The orchestrator never touches the sensor loop: it hands the bridge a fault plan, drives RC through the ESP32, and sets up X-Plane through its Web API. The FC sees only what a real aircraft would show it, so its failsafe logic is tested as it ships.
+
+The alternative is to add a scripting socket to the XITL plugin and keep the sensor loop inside X-Plane. It is less code, but faults would live in someone else's C++ plugin and be harder to unit-test, so it was set aside (Q2).
+
+## Stakeholder requirements
+
+Eleven stakeholder needs, written from four viewpoints: you as developer, a hiring reviewer, a replicator with similar gear, and the INAV community. Numbers marked (guess) are placeholders to argue about.
+
+| ID | Stakeholder | Need |
+| --- | --- | --- |
+| STK-001 | Developer | Run the full test suite unattended, from one command, with no RC transmitter or mouse input after start. |
+| STK-002 | Developer | Inject GPS, pitot, IMU, RC link and control-surface faults at a scripted time, size and duration. |
+| STK-003 | Developer | Get an automatic pass or fail per test, judged against written safety envelopes. |
+| STK-004 | Developer | Re-run the suite after any firmware or config change and see what regressed. |
+| STK-005 | Reviewer | Trace every test result back to a requirement and every requirement forward to at least one test. |
+| STK-006 | Reviewer | Understand one test report (what was flown, what failed, did the aircraft stay safe) in under 5 minutes (guess). |
+| STK-007 | Replicator | Rebuild the rig from the docs with listed hardware and software in one weekend (guess). |
+| STK-008 | Replicator | Use stock or published INAV firmware, so results reflect what people actually fly. |
+| STK-009 | Developer | Get the same verdicts from repeated runs of the same suite on the same firmware. |
+| STK-010 | Everyone | Keep the bench safe: no motor can spin and no real radio link is disturbed during a test. |
+| STK-011 | Community | Report firmware findings in a form INAV developers can reproduce (scenario file, logs, firmware hash). |
+
+## System requirements
+
+Twenty-four system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. Rates and limits marked (guess) need a timing spike before they are fixed.
+
+| ID | Requirement (the harness shall...) | Traces to | Verify |
+| --- | --- | --- | --- |
+| SYS-BRG-001 | Exchange sensor and control frames with the FC over `MSP_SIMULATOR` v3 at 50 Hz or more, sustained for 30 min (guess). | STK-001 | T |
+| SYS-BRG-002 | Timestamp every frame sent and received against one monotonic host clock, and log loop latency and jitter. | STK-009 | T |
+| SYS-BRG-003 | Flag a run as invalid, not failed, if loop rate drops below 40 Hz for more than 1 s (guess). | STK-009 | T |
+| SYS-BRG-004 | Read X-Plane truth state (position, attitude, rates, airspeed, AGL) every frame. | STK-003 | T |
+| SYS-FLT-001 | Apply each fault from a scenario file with start time or trigger condition, magnitude, profile (step, ramp, intermittent) and duration. | STK-002 | T |
+| SYS-FLT-002 | Apply sensor faults as transforms on the sensor stream between X-Plane and the FC, never by editing X-Plane truth. | STK-002, STK-003 | I |
+| SYS-FLT-003 | Draw all random fault parameters from a logged seed, so a run can be repeated. | STK-009 | T |
+| SYS-FLT-004 | Restore nominal behaviour within one frame of a fault ending. | STK-002 | T |
+| SYS-SCN-001 | Reset aircraft position, attitude, speed, weather and time of day before every test. | STK-009 | T |
+| SYS-SCN-002 | Upload a waypoint mission to the FC over MSP and verify it by read-back. | STK-001 | T |
+| SYS-SCN-003 | Arm, change flight modes and disarm without a human, via CRSF frames from the ESP32-S3 receiver emulator. | STK-001 | T |
+| SYS-SCN-004 | Abort a test and disarm on a watchdog timeout or loss of FC link. | STK-010 | T |
+| SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
+| SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
+| SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
+| SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule (guess: 5 of 5). | STK-009 | A |
+| SYS-LOG-001 | Store per-run artefacts: scenario file, seed, firmware version and hash, CLI `diff all`, bridge log, truth log, verdicts. | STK-011 | I |
+| SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run. | STK-011 | D |
+| SYS-TRC-001 | Keep requirements, tests and results in plain-text files in the repository, each with a stable ID. | STK-005 | I |
+| SYS-TRC-002 | Generate a traceability matrix and flag requirements with no test and tests with no requirement. | STK-005 | T |
+| SYS-RPT-001 | Generate an HTML report per suite run with summary, per-test plots and links to raw logs. | STK-006 | D |
+| SYS-RPT-002 | Compare two suite runs and list tests whose verdict changed. | STK-004 | T |
+| SYS-SAF-001 | Run with motor outputs disabled or no ESC connected, and check this in a pre-flight step. | STK-010 | I |
+| SYS-DOC-001 | Ship a setup guide, a bill of materials and a "first green run" tutorial that a new user can follow end to end. | STK-007 | D |
+
+SYS-ENV-001: the harness shall run entirely on one Windows 11 PC alongside X-Plane 12, with no WSL or Linux host. Traces to STK-007; verified by demonstration.
+
+Configuration requirements, detailed in the [INAV 10 HITL Setup Guide](inav-setup-guide.md):
+
+| ID | Requirement (the harness shall...) | Traces to | Verify |
+| --- | --- | --- | --- |
+| SYS-CFG-001 | Configure the FC only from versioned CLI files: a baseline, the nav defaults and at most one variant per run. | STK-007, STK-009 | I |
+| SYS-CFG-002 | Compare the FC's `diff all` against the expected files before each run and mark the run INVALID on any mismatch. | STK-009 | T |
+| SYS-CFG-003 | Use one fixed RC channel map, with one channel per flight mode, shared by the ESP32-S3 firmware and the scenario files. | STK-001 | I |
+
+## Fault catalog
+
+Sixteen candidate faults, eight of them MVP. Most can be injected by editing fields of `MSP_SIMULATOR` in our own bridge; two need X-Plane itself, and one is best done in hardware with an ESP32. The expected INAV response column is a guess until we read the failsafe and nav code and your config.
+
+| ID | Fault | Injection method | Expected INAV response (guess) | Phase |
+| --- | --- | --- | --- | --- |
+| F-GPS-01 | Total GPS loss | Set fix type to none and sats to 0, or set `HITL_GPS_TIMEOUT` | Nav modes degrade; RTH continues on dead reckoning or falls back per config | MVP |
+| F-GPS-02 | Multipath position jump | Step lat/lon offset of 20 to 100 m for a set time | Estimator rejects or absorbs the jump; small cross-track spike | MVP |
+| F-GPS-03 | Slow position drift (spoof-like) | Ramp lat/lon offset at 0.5 to 5 m/s | Aircraft follows the false position; tests how far it gets fooled | 2 |
+| F-GPS-04 | Low satellite count | Drop sats below the nav minimum while keeping a fix | Nav refuses or exits position modes | 2 |
+| F-PIT-01 | Pitot blocked (frozen reading) | Hold the airspeed field at its last value | Throttle and pitch control misled at speed changes; possible stall or overspeed | MVP |
+| F-PIT-02 | Pitot icing (reading drains to zero) | Ramp airspeed to 0 over 5 to 30 s | Low-airspeed reaction; check for unsafe pitch-down or throttle-up | 2 |
+| F-PIT-03 | Pitot reported failed | Set `HITL_PITOT_FAILURE` | INAV switches to its fallback speed estimate | MVP |
+| F-IMU-01 | Gyro bias drift | Add a ramping bias (deg/s per minute) to gyro; needs `HITL_USE_IMU` | Attitude estimate slowly tilts; GPS and accel should correct it | MVP |
+| F-IMU-02 | Accelerometer bias | Constant or ramping accel offset; needs `HITL_USE_IMU` | Level reference shifts; altitude hold offset | 2 |
+| F-RC-01 | RC link lost | ESP32-S3 receiver stops sending CRSF frames | Failsafe after `failsafe_delay`, then the configured procedure (RTH, land or drop) | MVP |
+| F-RC-02 | Intermittent RC link | ESP32 drops a percentage of CRSF frames, or RSSI ramps down | No false failsafe below the threshold; clean failsafe above it | 2 |
+| F-RC-03 | RC link recovers mid-RTH | Restore link after N s | Pilot control returns only per INAV rules (stick motion or mode) | MVP |
+| F-ACT-01 | Jammed elevon | X-Plane control-surface override holds one elevon at a fixed angle | Aircraft rolls; controller saturates the other surface; check it stays in envelope | MVP |
+| F-PWR-01 | Battery sag | Ramp the voltage field below the warning and critical levels | Low-battery warning, then RTH or land per config | 2 |
+| F-ENV-01 | Wind gust and shear | X-Plane weather through the Web API | Track error stays inside its band | 2 |
+| F-MAG-01 | Compass failure | Send all-zero mag readings | Heading from GPS course; only matters if a compass is configured | 3 |
+
+Two design notes. First, INAV sends back mixer inputs, not per-surface commands, so a true single-elevon jam means the harness or the aircraft model must apply the jam after mixing (spike needed). Second, the ESP32 path makes F-RC-01 a real receiver-timeout failsafe, while the simulator flag only tests the logic after detection.
+
+## Test cases and pass/fail envelopes
+
+Ten draft test cases cover the MVP faults plus two baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
+
+| ID | Scenario | Fault | Pass envelope (guess) | Verifies |
+| --- | --- | --- | --- | --- |
+| TC-000 | Rig self-check: arm, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
+| TC-001 | Nominal 4-waypoint mission, then RTH | none | Cross-track under 15 m, altitude within 10 m of target, lands or loiters at home | SYS-SCN-002, SYS-GRD-001 |
+| TC-101 | RC link lost in cruise | F-RC-01 | Failsafe within `failsafe_delay` + 0.5 s; RTH heading toward home within 10 s; no bank over 45 deg; no altitude below 30 m AGL | SYS-FLT-001, SYS-GRD-002 |
+| TC-102 | RC link lost, then restored during RTH | F-RC-01, F-RC-03 | Same as TC-101, then control returns per INAV recovery rules with no attitude transient over 20 deg | SYS-FLT-004 |
+| TC-201 | GPS lost mid-mission for 30 s | F-GPS-01 | No bank over 45 deg; altitude within 20 m; mission resumes within 15 s of GPS return | SYS-FLT-001, SYS-FLT-004 |
+| TC-202 | 50 m GPS jump for 5 s during a straight leg | F-GPS-02 | Cross-track error under 60 m; no turn of more than 90 deg off track | SYS-FLT-001 |
+| TC-301 | Pitot frozen during a climb | F-PIT-01 | True airspeed stays above stall + 20 % and below Vne for the whole test | SYS-FLT-001, SYS-GRD-001 |
+| TC-302 | Pitot reported failed in cruise | F-PIT-03 | FC flags pitot failure within 1 s; airspeed band as TC-301 | SYS-GRD-002 |
+| TC-401 | Gyro bias drift of 1 deg/s per minute for 5 min | F-IMU-01 | FC attitude error vs truth under 5 deg; mission completes | SYS-FLT-001, SYS-FLT-003 |
+| TC-501 | Left elevon jammed at +5 deg in cruise | F-ACT-01 | Bank stays under 60 deg; altitude loss under 50 m; RTH completes or test documents controllability limit | SYS-FLT-001 |
+
+Each test case will live as a scenario file (YAML, guess) holding the start state, mission, fault schedule, envelopes and the requirement IDs it verifies, so the traceability matrix is generated from the same file the test runs from.
+
+## Features and phased roadmap
+
+The MVP is a thin end-to-end slice: our own bridge, scripted arming, three faults that INAV already exposes as simulator flags, automatic grading and a generated trace matrix. Harder faults and the ESP32 hardware come after the pipeline works.
+
+| Phase | Scope | Exit gate |
+| --- | --- | --- |
+| 0. Learn and baseline | Fly XITL missions, read INAV failsafe and nav code, measure loop timing, record nominal runs, pick bridge language | G0: nominal baseline recorded |
+| 1. MVP | Own bridge (MSP sim protocol v3), scenario runner, ESP32-S3 RC and arming, GPS loss, pitot failure, RC link loss, grading, trace matrix | G1: TC-000, TC-001, TC-101, TC-201, TC-302 pass 5 of 5 unattended |
+| 2. Full MVP fault set | Intermittent RC link, GPS jump, pitot freeze, gyro drift (INAV's own AHRS), single elevon jam, repeat runs, HTML report, run diff | G2: all 10 test cases green |
+| 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run |
+
+G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of five with nobody touching the PC. Portfolio extras worth planning for from the start: a short demo video per phase, a README with the architecture picture and one sample report, and a CHANGELOG that doubles as the configuration index.
+
+## Open questions, assumptions and risks
+
+**Decisions (13 Dec 2026)**
+
+| Topic | Decision | Effect on the design |
+| --- | --- | --- |
+| Bridge | Our own bridge outside X-Plane | XITL is a reference for packing frames, not a dependency. |
+| Language | Python for orchestration, grading and reports; Rust for the bridge if Python cannot hold the loop rate | The Phase 0 timing spike decides. A Rust bridge would talk to Python over a local socket or PyO3 bindings. |
+| Firmware | Stock INAV 10, no patches | The INAV 10 source already includes simulator protocol v3 ([`maintenance-10.x`](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/runtime_config.h)), so no XITL patched build is needed. |
+| RC link | ESP32-S3 pretends to be the ELRS receiver (CRSF on an FC UART) | All arming, mode changes and RC link faults go through it. `HITL_SIM_RC_INPUT` is not used. |
+| Platform | Everything on one Windows 11 PC | New SYS-ENV-001. X-Plane and the harness share the CPU, so loop timing must be measured under load. |
+| Repository | Public from day one, Apache-2.0 | Patent grant and NOTICE handling read well to employers. Code ported from XITL (MIT) keeps its notice. |
+| DO-178C | Lightweight, verification-focused use | See "How DO-178C is used here". |
+
+**Answered questions**
+
+- [x] Q1. Answered: Skystars F722 HD Pro (INAV target SKYSTARSF722HDPRO, STM32F722, 6 UARTs, SPI flash with blackbox on by default). Its 5 V regulator is dead, so it runs from USB only and the ESP32-S3 gets its own USB power with a shared ground.
+- [x] Q4. Answered: the downloaded RC flying wing recommended for the plugin, the NK FPV Surfwing V2 (confirmed). X-Plane 12 is confirmed: your HITL flights show no noticeable lag, and Phase 0 will put a measured frame rate on that.
+- [x] Q6. Answered: yes, the ESP32-S3 relays the FC's CRSF telemetry (flight mode, attitude, GPS, battery) to the harness, so tests can confirm how the FC itself read each fault without spending the USB MSP budget.
+
+**Assumptions**
+
+- A1. The airframe is a fixed-wing flying wing with elevons, platform type Airplane in INAV.
+- A2. The HITL FC (Skystars F722 HD Pro) is powered over USB with no ESC or motor connected; its broken 5 V regulator makes that the only option anyway.
+- A3. Failsafe procedure on the test config is RTH, with `failsafe_delay` left at its default.
+
+**Risks**
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| X-Plane frame time jitters with scenery and weather | Late sensor frames look like faults | Minimal scenery, fixed weather, SYS-BRG-003 marks such runs INVALID |
+| One USB link carries both the sim loop and our telemetry polls | MSP budget of about 100 messages/s is exceeded | Read FC state on a second UART, or from the reply's `debug[]` slots |
+| A future INAV release changes the simulator protocol | Bridge stops working after an upgrade | Pin the INAV version per run, and make TC-000 the first test on any new release |
+| No lockstep with X-Plane | Runs are not bit-identical | Statistical pass rule (SYS-GRD-004), seeded faults, full logs |
+| Single-elevon jam needs post-mixer access | F-ACT-01 may be hard to do cleanly | Spike in phase 1; fall back to X-Plane surface override |

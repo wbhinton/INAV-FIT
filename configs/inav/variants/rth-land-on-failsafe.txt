@@ -1,0 +1,3 @@
+# Variant: RTH lands at home, but only when triggered by failsafe.
+set nav_rth_allow_landing = FS_ONLY
+save

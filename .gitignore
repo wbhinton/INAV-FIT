@@ -1,0 +1,23 @@
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# Rust
+target/
+# Run output
+runs/
+*.bbl
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+# Brainstorm archive (contents already unpacked into the repo)
+inav-hitl-fault-injection.zip

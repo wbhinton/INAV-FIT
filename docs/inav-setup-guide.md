@@ -1,0 +1,113 @@
+# INAV 10 HITL Setup Guide
+
+Draft as of 14 Dec 2026.
+
+Every test rig gets the same INAV configuration from two CLI files pasted in order: a baseline that sets the board, receiver and mode switches, then the default failsafe and navigation parameters. Small variant files change one behaviour at a time for later tests. All setting names, mode IDs and allowed values were checked against the INAV 10 source (`maintenance-10.x`).
+
+## What you need
+
+| Item | Used for |
+| --- | --- |
+| Skystars F722 HD Pro, INAV 10 (target `SKYSTARSF722HDPRO`) | Flight controller under test, USB-powered, no ESC or motor |
+| ESP32-S3 dev board | Pretends to be the ELRS receiver: sends CRSF channels, returns FC telemetry |
+| Windows 11 PC with X-Plane 12 and the NK FPV Surfwing V2 | Physics simulator and aircraft model |
+| INAV Configurator 10 | Flashing and the CLI tab |
+| `configs/inav/00-base-hitl.txt` | Baseline: platform, receiver, sensors, blackbox, mode switches |
+| `configs/inav/10-nav-default.txt` | Default failsafe, RTH and fixed-wing navigation values |
+| `configs/inav/variants/*.txt` | One-change files for later configuration tests |
+
+## Setup steps
+
+1. Back up the current config: in the CLI tab run `diff all` and save the output as `backup-<date>.txt`.
+2. Paste `configs/inav/00-base-hitl.txt` into the CLI and press Enter. It starts with `defaults noreboot`, which wipes all settings, and ends with `save`, which reboots the FC. Reconnect after the reboot.
+3. In the Mixer tab, pick the Flying Wing preset, save, then run `diff all` and copy the `mmix` and `smix` lines into the mixer section of `configs/inav/00-base-hitl.txt`. The bridge does not use these outputs (INAV returns mixer inputs to the simulator), but committing them keeps every rig identical.
+4. Paste `configs/inav/10-nav-default.txt`. It also ends with `save`; reconnect after the reboot.
+5. Wire the ESP32-S3 to UART1: ESP32 TX to FC RX1, ESP32 RX to FC TX1, ground to ground. Power the ESP32-S3 from its own USB cable, since this board's 5 V regulator is dead. If you use a different UART, change the port ID on the `serial` line (UART1 = 0, UART2 = 1, and so on).
+6. Run the checks in "Verification checklist" below.
+7. Run `diff all` again and commit the output to the repository as `configs/applied/<date>-<board>.txt`. This is the configuration index entry each test run points to.
+
+The harness will later apply the same files automatically through the CLI over USB, joining them into one batch with a single `save`, so manual and automated setups match line for line.
+
+## RC channel map
+
+Each flight mode has its own channel, so the harness can switch any mode on or off without changing the others. A channel counts as "on" between 1700 and 2100 µs and "off" at 1000 µs. Sticks follow the default `map AETR` order.
+
+| Channel | Function | On range (µs) | INAV mode ID | `aux` line |
+| --- | --- | --- | --- | --- |
+| CH1 | Roll (aileron) | 1000 to 2000 | - | - |
+| CH2 | Pitch (elevator) | 1000 to 2000 | - | - |
+| CH3 | Throttle | 1000 to 2000 | - | - |
+| CH4 | Yaw (rudder) | 1000 to 2000 | - | - |
+| CH5 | ARM | 1700 to 2100 | 0 | `aux 0 0 0 1700 2100` |
+| CH6 | ANGLE (low), ACRO (middle, no mode), MANUAL (high) | 900 to 1300 / 1700 to 2100 | 1 / 12 | `aux 1 1 1 900 1300`, `aux 2 12 1 1700 2100` |
+| CH7 | NAV RTH | 1700 to 2100 | 10 | `aux 3 10 2 1700 2100` |
+| CH8 | NAV WP (mission) | 1700 to 2100 | 28 | `aux 4 28 3 1700 2100` |
+| CH9 | NAV POSHOLD (loiter on fixed wing) | 1700 to 2100 | 11 | `aux 5 11 4 1700 2100` |
+| CH10 | NAV CRUISE | 1700 to 2100 | 53 | `aux 6 53 5 1700 2100` |
+| CH11 | NAV ALTHOLD | 1700 to 2100 | 3 | `aux 7 3 6 1700 2100` |
+| CH12 | FAILSAFE (switch-triggered failsafe) | 1700 to 2100 | 27 | `aux 8 27 7 1700 2100` |
+| CH13 | NAV LAUNCH | 1700 to 2100 | 36 | `aux 9 36 8 1700 2100` |
+| CH14 to CH16 | Spare | - | - | - |
+
+The `aux` fields are slot, mode ID, aux channel (0 = CH5), range start and range end. When several nav modes are on at once, INAV picks one by its own priority (RTH first), so tests should switch only one nav channel at a time. To fly this setup by hand with your ELRS transmitter, choose a 16-channel full-resolution switch mode so CH13 and above arrive intact (guess: check your ELRS version).
+
+## Default failsafe and navigation parameters
+
+The baseline changes five values from INAV's own defaults, chosen so a failsafe always ends in a predictable loiter over home that the grader can measure. Throttle values are placeholders until Phase 0 nominal flights tune them to the Surfwing model.
+
+| Setting | Baseline | INAV 10 default | Why |
+| --- | --- | --- | --- |
+| `failsafe_procedure` | RTH | LAND | RTH is the behaviour most tests grade |
+| `failsafe_delay` (0.1 s) | 5 | 5 | 0.5 s from link loss to failsafe; the timing envelope builds on it |
+| `failsafe_recovery_delay` (0.1 s) | 5 | 5 | Kept at default |
+| `failsafe_off_delay` (0.1 s) | 200 | 200 | Kept at default |
+| `failsafe_gps_fix_estimation_delay` (s) | 7 | 7 | Kept at default; varied in GPS-loss tests |
+| `nav_rth_altitude` (cm) | 5000 | 1000 | 50 m clears X-Plane terrain and gives room to recover |
+| `nav_rth_alt_mode` | AT\_LEAST | AT\_LEAST | Climb to RTH altitude only if below it |
+| `nav_rth_climb_first` | ON | ON | Kept at default |
+| `nav_rth_allow_landing` | NEVER | ALWAYS | Loiter over home, so every RTH test ends in the same state |
+| `nav_rth_trackback_mode` | OFF | OFF | Varied in a later test |
+| `inav_allow_dead_reckoning` | OFF | OFF | Varied in GPS-loss tests |
+| `nav_fw_bank_angle` (deg) | 35 | 35 | Bank envelopes are set relative to this |
+| `nav_fw_climb_angle` / `nav_fw_dive_angle` (deg) | 20 / 15 | 20 / 15 | Kept at default |
+| `nav_fw_loiter_radius` (cm) | 5000 | 7500 | 50 m loiter suits a small wing |
+| `nav_wp_radius` (cm) | 1500 | 100 | A 1 m radius is too tight for a fixed wing to hit reliably |
+| `nav_fw_cruise_thr` / `min_thr` / `max_thr` | 1400 / 1200 / 1700 | same | Placeholders, tuned in Phase 0 |
+
+Sensor settings in the baseline: GPS feature on, barometer on AUTO (the board's own baro, overwritten by the simulator), compass off, pitot `VIRTUAL` so INAV has an airspeed sensor that the simulator can feed and fail.
+
+## Config variants
+
+A variant file changes one behaviour on top of the baseline, so a test can compare the same fault under two configurations. Apply the baseline and nav defaults first, then one variant. Each test's scenario file will name the variant it needs, and the run's report records it.
+
+| File | Change | Tests it supports |
+| --- | --- | --- |
+| `variants/fs-procedure-land.txt` | `failsafe_procedure = LAND` | RC loss with land-in-place instead of RTH |
+| `variants/dead-reckoning-on.txt` | `inav_allow_dead_reckoning = ON` | GPS loss: does navigation continue on estimates? |
+| `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
+| `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
+
+To add a variant, copy one of these files, change one `set` line, and give it a name that says what it changes.
+
+## Verification checklist
+
+Run these before the first harness test and after any config change. Until the ESP32-S3 firmware exists, check the mode switches with your ELRS receiver on the same UART.
+
+- [ ] `get platform_type` returns AIRPLANE and `get serialrx_provider` returns CRSF.
+- [ ] `aux` prints exactly the ten lines in the channel map, with no others.
+- [ ] Receiver tab: all 16 channels move, and sticks follow roll, pitch, throttle, yaw on CH1 to CH4.
+- [ ] Modes tab: each of CH5 and CH7 to CH13 lights only its own mode; CH6 low lights ANGLE and high lights MANUAL.
+- [ ] Stopping the receiver's frames shows FAILSAFE in the Setup tab after about 0.5 s.
+- [ ] With X-Plane and the HITL link running, the GPS tab shows a 3D fix at the aircraft's position and the Sensors tab shows baro and airspeed changing.
+- [ ] `diff all` is saved under `configs/applied/` and matches the files with nothing extra.
+
+## Sources
+
+All checked on the INAV `maintenance-10.x` branch (version 10.0.0).
+
+- [Mode names and permanent IDs](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/fc_msp_box.c)
+- [Setting names, defaults and allowed values](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/settings.yaml)
+- [CLI commands (`aux`, `serial`, `defaults noreboot`, `batch`, comment handling)](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/cli.c)
+- [Serial port function masks](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/io/serial.h)
+- [Skystars F722 HD Pro target](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/target/SKYSTARSF722HD/target.h)
+- [INAV-X-Plane-XITL setup notes on GPS and virtual pitot](https://github.com/Scavanger/INAV-X-Plane-XITL)

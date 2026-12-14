@@ -1,0 +1,51 @@
+# 00-base-hitl.txt
+# Baseline INAV 10 configuration for the HITL harness.
+# Board: Skystars F722 HD Pro (target SKYSTARSF722HDPRO), airframe: NK FPV Surfwing V2 in X-Plane 12.
+# Paste into the INAV Configurator CLI tab. WARNING: the first command wipes the FC's settings.
+# Mixer lines (mmix/smix) are added in step 3 of the setup guide.
+
+defaults noreboot
+batch start
+
+# --- Identity ---
+set name = HITL_SURFWING
+
+# --- Platform ---
+set platform_type = AIRPLANE
+
+# --- Receiver: ESP32-S3 pretending to be an ELRS receiver (CRSF) on UART1 ---
+# serial <port id> <function mask> <msp baud> <gps baud> <telemetry baud> <peripheral baud>
+# port id 0 = UART1. Function 64 = serial RX. Change the port id if the ESP32-S3 is wired elsewhere.
+serial 0 64 115200 115200 0 115200
+set receiver_type = SERIAL
+set serialrx_provider = CRSF
+feature TELEMETRY
+map AETR
+
+# --- Sensors (the simulator overwrites these readings in HITL mode) ---
+feature GPS
+set baro_hardware = AUTO
+set mag_hardware = NONE
+set pitot_hardware = VIRTUAL
+
+# --- Blackbox to onboard SPI flash ---
+set blackbox_device = SPIFLASH
+set debug_mode = NONE
+
+# --- Modes: one switch per mode so the harness can drive each independently ---
+# aux <slot> <mode permanent id> <aux channel, 0 = CH5> <range start> <range end>
+aux 0 0 0 1700 2100
+aux 1 1 1 900 1300
+aux 2 12 1 1700 2100
+aux 3 10 2 1700 2100
+aux 4 28 3 1700 2100
+aux 5 11 4 1700 2100
+aux 6 53 5 1700 2100
+aux 7 3 6 1700 2100
+aux 8 27 7 1700 2100
+aux 9 36 8 1700 2100
+# CH5 ARM | CH6 low ANGLE, mid ACRO, high MANUAL | CH7 NAV RTH | CH8 NAV WP | CH9 NAV POSHOLD
+# CH10 NAV CRUISE | CH11 NAV ALTHOLD | CH12 FAILSAFE | CH13 NAV LAUNCH | CH14-16 spare
+
+batch end
+save
