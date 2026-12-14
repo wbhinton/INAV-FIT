@@ -97,6 +97,7 @@ NAV_ERRORS = (
     "LANDING",
 )
 
+_STABILISATION_BOXES = frozenset({1, 2, 12, 64})  # ANGLE, HORIZON, MANUAL, ANGLE HOLD
 _STATUS_HEAD = struct.Struct("<HHHHBI")  # cycle, i2c errors, sensors, load, profiles, arming
 
 
@@ -110,6 +111,7 @@ class FcStatus:
     arming_flags: int
     active_boxes: frozenset[int]  # permanent box IDs; empty if box IDs unknown
     mode_mask: int  # raw bits, indexed by active-box position
+    boxes_known: bool = False  # box IDs were given, so modes can be named
 
     @property
     def armed(self) -> bool:
@@ -120,8 +122,14 @@ class FcStatus:
         return bool(self.arming_flags & SIMULATOR_MODE_HITL)
 
     def modes(self) -> str:
-        """Active modes as text, e.g. ``"ANGLE+NAV RTH"`` (ARM left out)."""
+        """Active modes as text, e.g. ``"ANGLE+NAV RTH"`` (ARM left out).
+
+        INAV has no ACRO box: with mode names known and none of ANGLE,
+        HORIZON, MANUAL or ANGLE HOLD active, the FC is in ACRO.
+        """
         names = sorted(BOX_NAMES.get(b, f"BOX{b}") for b in self.active_boxes if b != 0)
+        if self.boxes_known and not self.active_boxes & _STABILISATION_BOXES:
+            names.insert(0, "ACRO")
         return "+".join(names) if names else "-"
 
 
@@ -160,7 +168,7 @@ def decode_inav_status(payload: bytes, box_ids: Sequence[int] = ()) -> FcStatus:
     # The box bitmask runs from the header to the last byte (the mixer profile).
     mask = int.from_bytes(payload[_STATUS_HEAD.size : -1], "little")
     active = frozenset(pid for i, pid in enumerate(box_ids) if mask >> i & 1)
-    return FcStatus(cycle, sensors, load, arming, active, mask)
+    return FcStatus(cycle, sensors, load, arming, active, mask, bool(box_ids))
 
 
 def decode_nav_status(payload: bytes) -> NavStatus:
