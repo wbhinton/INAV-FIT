@@ -38,9 +38,8 @@ from bridge.msp_simulator import (
     SimulatorInput,
     decode_simulator_reply,
     encode_simulator_request,
-    encode_simulator_stop,
 )
-from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link
+from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link, stop_hitl
 
 __all__ = ["RateResult", "assess", "main", "run_rate"]
 
@@ -216,8 +215,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"Running {rate:.0f} Hz for {args.duration:.0f} s ...", flush=True)
                 results.append(run_rate(link, rate, args.duration, rows))
         finally:
-            link.send(MSP_SIMULATOR, encode_simulator_stop())
-            time.sleep(0.1)
+            stop_hitl(link)
             print("Sent the HITL stop frame.")
 
     _print_table(results)

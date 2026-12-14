@@ -8,14 +8,24 @@ the single monotonic host clock of SYS-BRG-002.
 
 from __future__ import annotations
 
+import sys
+import threading
 import time
 from collections import deque
 from types import TracebackType
 from typing import Protocol, Self
 
 from bridge.msp import MspFrame, MspV2Parser, encode_request
+from bridge.msp_simulator import MSP_SIMULATOR, encode_simulator_stop
 
-__all__ = ["MspSerialLink", "TimedFrame", "Transport", "identify_fc", "open_serial_link"]
+__all__ = [
+    "MspSerialLink",
+    "TimedFrame",
+    "Transport",
+    "identify_fc",
+    "open_serial_link",
+    "stop_hitl",
+]
 
 MSP_FC_VARIANT = 2
 MSP_FC_VERSION = 3
@@ -85,6 +95,20 @@ class MspSerialLink:
                 return timed.frame
         return None
 
+    def drain_input(self, quiet_s: float = 0.05, limit_s: float = 0.5) -> int:
+        """Read and discard input until the line is quiet; return bytes dropped."""
+        dropped = 0
+        end = time.perf_counter() + limit_s
+        last_data = time.perf_counter()
+        while (now := time.perf_counter()) < end and now - last_data < quiet_s:
+            waiting = self._transport.in_waiting
+            data = self._transport.read(waiting if waiting > 0 else 1)
+            if data:
+                dropped += len(data)
+                last_data = time.perf_counter()
+        self._pending.clear()
+        return dropped
+
     def close(self) -> None:
         self._transport.close()
 
@@ -117,10 +141,47 @@ def identify_fc(link: MspSerialLink) -> dict[str, str]:
     return info
 
 
+def stop_hitl(link: MspSerialLink, timeout_s: float = 0.3) -> bool:
+    """Send the HITL stop frame, wait for its reply, then drain the line.
+
+    Closing the port while the FC is still sending is suspected of wedging
+    the FC's USB port (seen twice on the bench, 14 Dec 2026), so the bridge
+    lets the FC finish before it closes. Returns whether the FC replied.
+    """
+    link.send(MSP_SIMULATOR, encode_simulator_stop())
+    deadline = time.perf_counter_ns() + int(timeout_s * 1e9)
+    replied = False
+    while (timed := link.receive(deadline)) is not None:
+        if timed.frame.cmd == MSP_SIMULATOR:
+            replied = True
+            break
+    link.drain_input()
+    return replied
+
+
 def open_serial_link(port: str, read_timeout_s: float = 0.001) -> MspSerialLink:
-    """Open a COM port; the short read timeout keeps ``receive`` responsive."""
+    """Open a COM port; the short read timeout keeps ``receive`` responsive.
+
+    Warns on stderr if opening takes over 5 s: Windows blocks inside the open
+    call when the FC's USB port has stopped responding, and only unplugging
+    and replugging the FC clears it.
+    """
     import serial  # imported here so the offline core does not need pyserial
 
-    transport = serial.Serial(port, 115200, timeout=read_timeout_s, write_timeout=0.5)
+    warn = threading.Timer(
+        5.0,
+        lambda: print(
+            f"Opening {port} is taking over 5 s: the FC's USB port looks stuck. "
+            "Unplug and replug the FC.",
+            file=sys.stderr,
+            flush=True,
+        ),
+    )
+    warn.daemon = True
+    warn.start()
+    try:
+        transport = serial.Serial(port, 115200, timeout=read_timeout_s, write_timeout=0.5)
+    finally:
+        warn.cancel()
     transport.reset_input_buffer()
     return MspSerialLink(transport)

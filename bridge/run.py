@@ -30,19 +30,23 @@ from datetime import datetime
 from pathlib import Path
 
 from bridge.clock import wait_until
-from bridge.controls import control_packets, ratios_from_reply, release_packets
+from bridge.controls import (
+    PARKING_BRAKE,
+    control_packets,
+    ratios_from_reply,
+    release_packets,
+)
 from bridge.link_stats import Summary, summarize
 from bridge.msp import MspDirection
 from bridge.msp_simulator import (
     MSP_SIMULATOR,
     decode_simulator_reply,
     encode_simulator_request,
-    encode_simulator_stop,
 )
 from bridge.sensors import SensorConfig, SensorEncoder, VelNedMode
-from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link
+from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link, stop_hitl
 from bridge.xplane_truth import DatagramSocket, TruthReader, TruthSample
-from bridge.xplane_udp import XPLANE_PORT
+from bridge.xplane_udp import XPLANE_PORT, encode_dref
 
 __all__ = ["BridgeConfig", "BridgeResult", "main", "run_bridge"]
 
@@ -172,6 +176,8 @@ def run_bridge(
             if reply.armed != armed:
                 armed = reply.armed
                 event("FC ARMED" if armed else "FC disarmed")
+                if armed:  # as XITL: release the parking brake on arming
+                    xplane.sendto(encode_dref(PARKING_BRAKE, 0.0), xplane_addr)
             result.armed_ticks += reply.armed
             r = latest.rpos
             if tick % status_ticks == 0:
@@ -216,8 +222,11 @@ def run_bridge(
     finally:
         for packet in release_packets():
             xplane.sendto(packet, xplane_addr)
-        link.send(MSP_SIMULATOR, encode_simulator_stop())
-        event("controls released to X-Plane; HITL stop frame sent")
+        replied = stop_hitl(link)
+        event(
+            "controls released to X-Plane; HITL stop frame sent"
+            + ("" if replied else " (FC did not answer it)")
+        )
 
     result.rtt_us = summarize(rtts) if rtts else None
     result.truth_age_us = summarize(ages) if ages else None

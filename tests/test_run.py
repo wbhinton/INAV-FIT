@@ -114,3 +114,16 @@ def test_loop_aborts_when_xplane_goes_silent() -> None:
     assert result.ticks < 100
     assert fc.stopped
     assert result.repeated_truth_ticks > 0  # held the last sample until the timeout
+
+
+def test_arming_releases_parking_brake() -> None:
+    xp = StreamingXPlane()
+    result, _ = fly(FakeFc(armed=True), xp, seconds=0.05)
+    assert any("ARMED" in e for e in result.events)
+    assert ("sim/flightmodel/controls/parkbrake", 0.0) in xp.drefs
+
+
+def test_brake_untouched_while_disarmed() -> None:
+    xp = StreamingXPlane()
+    fly(FakeFc(armed=False), xp, seconds=0.05)
+    assert all(path != "sim/flightmodel/controls/parkbrake" for path, _ in xp.drefs)

@@ -29,6 +29,7 @@ from bridge.xplane_udp import encode_dref
 
 __all__ = [
     "OVERRIDE_JOYSTICK",
+    "PARKING_BRAKE",
     "PITCH",
     "ROLL",
     "THROTTLE",
@@ -44,6 +45,7 @@ ROLL = "sim/joystick/yoke_roll_ratio"
 PITCH = "sim/joystick/yoke_pitch_ratio"
 YAW = "sim/joystick/yoke_heading_ratio"
 THROTTLE = "sim/cockpit2/engine/actuators/throttle_ratio_all"
+PARKING_BRAKE = "sim/flightmodel/controls/parkbrake"
 
 FC_INPUT_RANGE = 500.0
 
