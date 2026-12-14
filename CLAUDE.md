@@ -92,7 +92,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link and the FC-only timing spike (Python holds 50 and 75 Hz; D-013). Next in Phase 0: repeat the spike with X-Plane running, the X-Plane UDP truth reader, then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link and the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013). Next in Phase 0: the X-Plane UDP truth reader, then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
