@@ -49,6 +49,8 @@ DATAREFS: tuple[tuple[str, str], ...] = (
     ("g_axial", "sim/flightmodel/forces/g_axil"),
     ("g_side", "sim/flightmodel/forces/g_side"),
     ("baro_pa", "sim/weather/aircraft/barometer_current_pas"),
+    ("groundspeed_ms", "sim/flightmodel/position/groundspeed"),
+    ("track_deg", "sim/flightmodel/position/hpath"),
     ("sim_time_s", "sim/time/total_running_time_sec"),
     ("paused", "sim/time/paused"),
 )
@@ -82,6 +84,8 @@ class TruthSample:
     g_axial: float
     g_side: float
     baro_pa: float
+    groundspeed_ms: float
+    track_deg: float
     sim_time_s: float
     paused: float
 
