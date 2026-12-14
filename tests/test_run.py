@@ -81,10 +81,10 @@ def test_loop_applies_fc_commands_to_xplane() -> None:
     assert len(rows) == 20 and rows[0]["fc_throttle_cmd"] == 88
 
 
-def test_loop_releases_controls_and_stops_hitl_at_end() -> None:
+def test_loop_releases_controls_and_stops_hitl_when_asked() -> None:
     fc = FakeFc()
     xp = StreamingXPlane()
-    fly(fc, xp, seconds=0.05)
+    fly(fc, xp, seconds=0.05, stop_hitl=True)
     assert xp.drefs[-5:] == [
         (ROLL, 0.0),
         (PITCH, 0.0),
@@ -102,7 +102,7 @@ def test_loop_aborts_when_fc_goes_silent() -> None:
     assert "did not reply" in result.abort_reason
     assert result.replies == 5
     assert result.ticks < 100
-    assert fc.stopped
+    assert not fc.stopped  # default leaves HITL (PR-001)
     assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
 
 
@@ -112,7 +112,6 @@ def test_loop_aborts_when_xplane_goes_silent() -> None:
     result, _ = fly(fc, xp, seconds=1.0, truth_timeout_s=0.1)
     assert "X-Plane" in result.abort_reason
     assert result.ticks < 100
-    assert fc.stopped
     assert result.repeated_truth_ticks > 0  # held the last sample until the timeout
 
 
@@ -129,10 +128,10 @@ def test_brake_untouched_while_disarmed() -> None:
     assert all(path != "sim/flightmodel/controls/parkbrake" for path, _ in xp.drefs)
 
 
-def test_leave_hitl_skips_stop_frame_but_releases_controls() -> None:
+def test_default_skips_stop_frame_but_releases_controls() -> None:
     fc = FakeFc()
     xp = StreamingXPlane()
-    result, _ = fly(fc, xp, seconds=0.05, stop_hitl=False)
+    result, _ = fly(fc, xp, seconds=0.05)
     assert not fc.stopped
     assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
     assert any("left in HITL" in e for e in result.events)

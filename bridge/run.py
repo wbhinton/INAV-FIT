@@ -10,8 +10,8 @@ Each tick (50 Hz by default, D-013):
 
 Watchdogs stop the run if X-Plane truth or the FC reply goes missing for
 longer than a timeout (SYS-SCN-004). On any exit the controls go back to
-X-Plane and the FC gets the HITL stop frame, which leaves HITL mode and
-disarms. Supports SYS-BRG-001, SYS-BRG-002 and SYS-BRG-004.
+X-Plane. The FC is left in HITL mode (disarm it from the transmitter):
+the HITL stop frame hangs it after full sensor frames (PR-001). Supports SYS-BRG-001, SYS-BRG-002 and SYS-BRG-004.
 
 Run: ``pixi run bridge --port COM11 --seconds 120``
 """
@@ -60,10 +60,10 @@ class BridgeConfig:
     truth_timeout_s: float = 0.5
     fc_timeout_s: float = 0.5
     status_every_s: float = 5.0
-    # False: end without the HITL stop frame, leaving the FC in HITL mode.
-    # Under investigation: after full sensor frames, stopping HITL is followed
-    # by the FC's USB port hanging until a replug (bench, 14 Dec 2026).
-    stop_hitl: bool = True
+    # Default False: end without the HITL stop frame, leaving the FC in HITL
+    # mode. After full sensor frames the stop frame hangs the FC until a USB
+    # replug (problem report PR-001).
+    stop_hitl: bool = False
 
 
 @dataclass
@@ -251,9 +251,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--use-imu", action="store_true", help="INAV computes its own attitude")
     parser.add_argument("--no-mag", action="store_true", help="send zero magnetometer")
     parser.add_argument(
-        "--leave-hitl",
+        "--stop-hitl",
         action="store_true",
-        help="end without the HITL stop frame (FC stays in HITL mode)",
+        help="end with the HITL stop frame (hangs the FC, see PR-001)",
     )
     parser.add_argument("--note", default="")
     parser.add_argument("--out", type=Path, default=Path("runs"))
@@ -262,9 +262,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sensor_cfg = SensorConfig(
         use_imu=args.use_imu, vel_ned=VelNedMode(args.vel_ned), mag=not args.no_mag
     )
-    bridge_cfg = BridgeConfig(
-        rate_hz=args.rate, duration_s=args.seconds, stop_hitl=not args.leave_hitl
-    )
+    bridge_cfg = BridgeConfig(rate_hz=args.rate, duration_s=args.seconds, stop_hitl=args.stop_hitl)
     xplane_addr = (args.xplane_host, XPLANE_PORT)
     try:
         link = open_serial_link(args.port)

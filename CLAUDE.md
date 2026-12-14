@@ -34,6 +34,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 - `MSP_SIMULATOR` is 0x201F over MSP v2 (`$X`, CRC-8/DVB-S2 over header and payload). The FC drops requests with payloads over 192 bytes. Byte layout, units and flag values are documented in `bridge/msp_simulator.py` (checked against `maintenance-10.x`).
 - The v3 request layout depends on the flags: the vbat byte is present only with `HITL_EXT_BATTERY_VOLTAGE`, the airspeed u16 only with `HITL_AIRSPEED` or `HITL_EXTENDED_FLAGS`. Every other block is always sent.
 - Flags nonzero without `HITL_ENABLE` make INAV **reboot the FC**; flags of exactly 0 leave HITL mode and disarm. The encoder refuses the reboot case.
+- After full sensor frames (GPS, airspeed, mag), the flags-0 stop frame **hangs the FC** until a USB replug (PR-001, `docs/problem-reports/`). The bridge therefore ends runs without it; the timing spike's attitude-only frames are not affected.
 - HITL GPS needs a UART assigned to GPS (nothing wired): without one, `gpsInit()` clears `feature GPS` at boot and simulated GPS is ignored.
 - In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
 - Measured (docs/spikes/2026-12-14-loop-timing.md): the FC answers about 100 MSP commands per second on a ~10 ms cycle, with round trips of 0.5 to 10.8 ms. The simulator loop runs lock-step at 50 Hz (D-013), leaving ~50 commands/s. Read FC state from CRSF telemetry first, MSP only for gaps.
@@ -94,7 +95,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). The 50 Hz bridge loop (pixi run bridge --port COM11) is built and tested offline. Next: first flight on our own bridge. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, the timing spike with and without X-Plane (Python holds 50 and 75 Hz; D-013) the X-Plane UDP truth reader (`pixi run truth-log`) the truth-to-sensor encoder and the FC-output-to-X-Plane control mapping (UDP DREF, checked against XITL in flight). First flight on our own bridge done (14 Dec 2026): 15000/15000 frames, hand-flown takeoff and turns. Nav modes and RTH porpoised and circled wide; next: log FC flight mode, nav state and the sensor values sent, then A/B zero vs true NED velocity and against XITL. Also in Phase 0: fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
