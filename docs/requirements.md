@@ -229,7 +229,7 @@ G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of fi
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | X-Plane frame time jitters with scenery and weather | Late sensor frames look like faults | Minimal scenery, fixed weather, SYS-BRG-003 marks such runs INVALID |
-| One USB link carries both the sim loop and our telemetry polls | MSP budget of about 100 messages/s is exceeded | Read FC state on a second UART, or from the reply's `debug[]` slots |
+| One USB link carries both the sim loop and our telemetry polls | MSP budget (measured: about 100 commands/s, ~10 ms cycle) is exceeded | Read FC state on a second UART, or from the reply's `debug[]` slots |
 | A future INAV release changes the simulator protocol | Bridge stops working after an upgrade | Pin the INAV version per run, and make TC-000 the first test on any new release |
 | No lockstep with X-Plane | Runs are not bit-identical | Statistical pass rule (SYS-GRD-004), seeded faults, full logs |
 | Single-elevon jam needs post-mixer access | F-ACT-01 may be hard to do cleanly | Spike in phase 1; fall back to X-Plane surface override |

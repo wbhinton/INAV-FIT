@@ -13,7 +13,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | Topic | Decision |
 | --- | --- |
 | Bridge | Our own bridge process outside X-Plane, not an extension of the XITL plugin. XITL (MIT) is a reference for frame packing only. |
-| Languages | Python for orchestration, grading and reports. Rust for the bridge only if Python cannot hold the loop rate (decided by the Phase 0 timing spike). No C++. |
+| Languages | Python everywhere, including the bridge (D-013: the timing spike showed the FC, not Python, limits the loop rate). No C++. |
 | Firmware | Stock INAV 10. No firmware patches. INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
 | RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART6, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. A real ELRS receiver on UART1 is for flying by hand; `configs/inav/rx/` files pick which one is active (D-012). |
 | Platform | Everything runs on one Windows 11 PC. No WSL or Linux dependency. Use Windows paths and COM ports; scripts must work in PowerShell. |
@@ -36,7 +36,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 - Flags nonzero without `HITL_ENABLE` make INAV **reboot the FC**; flags of exactly 0 leave HITL mode and disarm. The encoder refuses the reboot case.
 - HITL GPS needs a UART assigned to GPS (nothing wired): without one, `gpsInit()` clears `feature GPS` at boot and simulated GPS is ignored.
 - In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
-- MSP budget is about 100 messages per second on the USB link. Read FC state from CRSF telemetry first, MSP only for gaps.
+- Measured (docs/spikes/2026-12-14-loop-timing.md): the FC answers about 100 MSP commands per second on a ~10 ms cycle, with round trips of 0.5 to 10.8 ms. The simulator loop runs lock-step at 50 Hz (D-013), leaving ~50 commands/s. Read FC state from CRSF telemetry first, MSP only for gaps.
 - X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
 - X-Plane does not run in lockstep with us. Determinism comes from fixed start state, seeded faults, timestamped logs and an N-of-M pass rule.
 
@@ -92,7 +92,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-The requirements draft, INAV setup guide, Python project skeleton and MSP v2 / MSP_SIMULATOR v3 codec are done. Next in Phase 0: the loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running; decides D-001), then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
+Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link and the FC-only timing spike (Python holds 50 and 75 Hz; D-013). Next in Phase 0: repeat the spike with X-Plane running, the X-Plane UDP truth reader, then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
