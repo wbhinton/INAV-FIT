@@ -31,7 +31,7 @@ Ask it something like "Summarize CLAUDE.md and tell me what Phase 0 needs" to co
 Each of these is a good single Claude Code session. Paste the prompt, review the plan it proposes, then let it work.
 
 1. **Python project skeleton.** Done (decision D-010).
-2. **MSP v2 framing and the MSP_SIMULATOR codec.** "Implement MSP v2 framing and an encoder/decoder for MSP_SIMULATOR sim protocol v3, matching INAV 10's `mspProcessSimulatorCommand` and `readMspSimulatorValues`. Unit-test it against hand-built byte strings."
+2. **MSP v2 framing and the MSP_SIMULATOR codec.** Done: `bridge/msp.py`, `bridge/msp_simulator.py`.
 3. **Timing spike.** "Write a script that opens the FC's COM port, sends MSP_SIMULATOR frames at 50, 75 and 100 Hz for 60 s each with X-Plane running, and reports round-trip latency, jitter and dropped replies." This decides Python versus Rust for the bridge (decision D-001).
 4. **X-Plane UDP reader.** "Read aircraft truth (position, attitude, rates, airspeed, AGL) from X-Plane 12 over UDP RREF at frame rate and log it with host timestamps."
 5. **Nominal baseline.** Fly the TC-001 mission with the XITL plugin as-is, record blackbox and X-Plane logs, and use them to replace the guessed envelope numbers in `docs/requirements.md`.

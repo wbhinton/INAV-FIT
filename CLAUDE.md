@@ -30,6 +30,9 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 
 - `MSP_SIMULATOR`: host sends GPS (fix, sats, lat/lon/alt, speed, course, NED velocity), attitude, accel (/1000 g), gyro (/16 deg/s), baro (Pa), mag, battery, airspeed; v3 adds rangefinder, current, 8 RC channels and RSSI. FC replies with stabilized roll, pitch, yaw, throttle (mixer inputs, not servo outputs), attitude and one rotating `debug[]` slot. Source: `src/main/fc/fc_msp.c`, `mspProcessSimulatorCommand`.
 - Simulator flags (`src/main/fc/runtime_config.h`): `HITL_ENABLE`, `HITL_USE_IMU` (FC runs its own AHRS from accel and gyro; required for any IMU fault to matter), `HITL_HAS_NEW_GPS_DATA`, `HITL_AIRSPEED`, `HITL_GPS_TIMEOUT`, `HITL_PITOT_FAILURE`, `HITL_FAILSAFE_TRIGGERED`, `HITL_SIM_RC_INPUT` (not used: RC comes from the ESP32-S3).
+- `MSP_SIMULATOR` is 0x201F over MSP v2 (`$X`, CRC-8/DVB-S2 over header and payload). The FC drops requests with payloads over 192 bytes. Byte layout, units and flag values are documented in `bridge/msp_simulator.py` (checked against `maintenance-10.x`).
+- The v3 request layout depends on the flags: the vbat byte is present only with `HITL_EXT_BATTERY_VOLTAGE`, the airspeed u16 only with `HITL_AIRSPEED` or `HITL_EXTENDED_FLAGS`. Every other block is always sent.
+- Flags nonzero without `HITL_ENABLE` make INAV **reboot the FC**; flags of exactly 0 leave HITL mode and disarm. The encoder refuses the reboot case.
 - In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so degraded-HDOP faults are not possible through `MSP_SIMULATOR`.
 - MSP budget is about 100 messages per second on the USB link. Read FC state from CRSF telemetry first, MSP only for gaps.
 - X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
@@ -86,7 +89,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Requirements draft, INAV setup guide and the Python project skeleton are done. Next in Phase 0: MSP v2 framing and the MSP_SIMULATOR codec, then fly XITL missions for a nominal baseline, read INAV failsafe and nav code, and run a loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running).
+Requirements draft, INAV setup guide and the Python project skeleton and the MSP v2 / MSP_SIMULATOR v3 codec are done. Next in Phase 0: the loop-timing spike, then fly XITL missions for a nominal baseline, read INAV failsafe and nav code, and run a loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running).
 
 Open items:
 - Add the Flying Wing `mmix`/`smix` lines from the real board to `configs/inav/00-base-hitl.txt`.
