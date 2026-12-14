@@ -89,7 +89,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 
 ## Where we are
 
-Requirements draft, INAV setup guide and the Python project skeleton and the MSP v2 / MSP_SIMULATOR v3 codec are done. Next in Phase 0: the loop-timing spike, then fly XITL missions for a nominal baseline, read INAV failsafe and nav code, and run a loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running).
+The requirements draft, INAV setup guide, Python project skeleton and MSP v2 / MSP_SIMULATOR v3 codec are done. Next in Phase 0: the loop-timing spike (Python MSP_SIMULATOR round trip at 50-100 Hz on Windows with X-Plane running; decides D-001), then fly XITL missions for a nominal baseline and read the INAV failsafe and nav code.
 
 Open items:
 - Add the Flying Wing `mmix`/`smix` lines from the real board to `configs/inav/00-base-hitl.txt`.
