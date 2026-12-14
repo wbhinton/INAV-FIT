@@ -46,7 +46,7 @@ class StreamingXPlane:
         pass
 
 
-def fly(fc: FakeFc, xp: StreamingXPlane, seconds: float = 0.2, **cfg: float):
+def fly(fc: FakeFc, xp: StreamingXPlane, seconds: float = 0.2, **cfg: float | bool):
     config = BridgeConfig(rate_hz=100, duration_s=seconds, status_every_s=100, **cfg)
     rows: list[dict[str, int | float | str]] = []
     result = run_bridge(
@@ -127,3 +127,12 @@ def test_brake_untouched_while_disarmed() -> None:
     xp = StreamingXPlane()
     fly(FakeFc(armed=False), xp, seconds=0.05)
     assert all(path != "sim/flightmodel/controls/parkbrake" for path, _ in xp.drefs)
+
+
+def test_leave_hitl_skips_stop_frame_but_releases_controls() -> None:
+    fc = FakeFc()
+    xp = StreamingXPlane()
+    result, _ = fly(fc, xp, seconds=0.05, stop_hitl=False)
+    assert not fc.stopped
+    assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
+    assert any("left in HITL" in e for e in result.events)
