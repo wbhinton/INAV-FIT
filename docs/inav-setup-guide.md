@@ -29,7 +29,9 @@ Every test rig gets the same INAV configuration from three CLI files pasted in o
 7. Run the checks in "Verification checklist" below.
 8. Run `diff all` again and commit the output to the repository as `configs/applied/<date>-<board>.txt`. This is the configuration index entry each test run points to.
 
-The harness will later apply the same files automatically through the CLI over USB, joining them into one batch with a single `save`, so manual and automated setups match line for line.
+Or let the harness do steps 2, 4, 6 and 8 in one go: `pixi run apply-config --port COM11 --rx esp32` (add `--variant <name>` for variant files). It joins the files into one CLI session with a single `save`, so manual and automated setups match line for line. It asks before sending anything, reads every `set`, `aux`, `serial`, `feature`, `map`, `mmix` and `smix` line back before saving (and leaves without saving if any differs), and after the reboot stores `diff all` as `configs/applied/<date>-<target>.txt`. Take the step 1 backup first.
+
+No accelerometer calibration is needed after `defaults`: INAV marks the accelerometer calibrated when HITL starts (`fc_msp.c`, `readMspSimulatorValues`).
 
 ## RC channel map
 

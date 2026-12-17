@@ -3,7 +3,9 @@
 It mimics what INAV does on the USB port: ``#`` enters CLI mode with a
 banner and prompt, typed commands are echoed and answered, ``serial`` lists
 the port settings, ``serial <id> ...`` changes one, ``save`` and ``exit``
-reboot (the fake just records which one happened).
+reboot (the fake just records which one happened). It also keeps settings
+(``set``/``get``), the ``aux``, ``mmix`` and ``smix`` tables, features and the
+channel map, and ``defaults noreboot`` clears them, for the config tool.
 """
 
 from __future__ import annotations
@@ -13,10 +15,18 @@ PROMPT = "\r\n# "
 
 class FakeCli:
     def __init__(
-        self, ports: dict[int, str] | None = None, ignore_serial_writes: bool = False
+        self,
+        ports: dict[int, str] | None = None,
+        ignore_serial_writes: bool = False,
+        frozen_settings: dict[str, str] | None = None,
     ) -> None:
         self.ports = dict(ports or {})
         self.ignore_serial_writes = ignore_serial_writes
+        self.frozen_settings = dict(frozen_settings or {})  # "set" accepted, value stuck
+        self.settings: dict[str, str] = dict(self.frozen_settings)
+        self.tables: dict[str, dict[int, str]] = {"aux": {}, "mmix": {}, "smix": {}}
+        self.features: set[str] = set()
+        self.map = "TAER"
         self.cli_mode = False
         self.commands: list[str] = []
         self.saved = False
@@ -73,5 +83,46 @@ class FakeCli:
             if not self.ignore_serial_writes:
                 self.ports[int(words[1])] = " ".join(words)
             self._send(PROMPT)
+        elif command in ("defaults noreboot", "batch start", "batch end"):
+            if command.startswith("defaults"):
+                self.settings = dict(self.frozen_settings)
+                self.tables = {"aux": {}, "mmix": {}, "smix": {}}
+                self.features.clear()
+            self._send(PROMPT)
+        elif words[0] == "set" and "=" in command:
+            name, _, value = command[4:].partition("=")
+            if name.strip() not in self.frozen_settings:
+                self.settings[name.strip()] = value.strip()
+            self._send(PROMPT)
+        elif words[0] == "get" and len(words) == 2:
+            if words[1] in self.settings:
+                self._send(
+                    f"\r\n{words[1]} = {self.settings[words[1]]}\r\nAllowed range: x" + PROMPT
+                )
+            else:
+                self._send("\r\nInvalid name" + PROMPT)
+        elif words[0] in self.tables:
+            table = self.tables[words[0]]
+            if len(words) == 1:
+                rows = "".join(f"\r\n{line}" for _, line in sorted(table.items()))
+                self._send(rows + PROMPT)
+            elif words[1] == "reset":
+                table.clear()
+                self._send(PROMPT)
+            else:
+                table[int(words[1])] = "  ".join(words)  # INAV pads its columns
+                self._send(PROMPT)
+        elif words[0] == "feature":
+            if len(words) == 2:
+                self.features.add(words[1])
+                self._send(PROMPT)
+            else:
+                self._send("\r\nEnabled: " + " ".join(sorted(self.features)) + PROMPT)
+        elif words[0] == "map":
+            if len(words) == 2:
+                self.map = words[1]
+            self._send(f"\r\nmap {self.map}" + PROMPT)
+        elif command == "diff all":
+            self._send("\r\n# INAV/FAKETARGET 10.0.0\r\nset name = X" + PROMPT)
         else:
             self._send("\r\nUnknown command, try 'help'" + PROMPT)

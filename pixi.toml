@@ -31,6 +31,7 @@ spike-timing = "python -m bridge.timing_spike"
 truth-log = "python -m bridge.xplane_truth"
 bridge = "python -m bridge.run"
 set-rx = "python -m harness.set_rx"
+apply-config = "python -m harness.apply_config"
 # ESP32-S3 firmware (esp32-rx/). fw-test compiles the pure logic (lib/rxcore) with the
 # host g++ and runs its unit tests; fw-build and fw-flash need PlatformIO (see the README).
 fw-test = { cmd = "mkdir -p esp32-rx/.pio/host && x86_64-w64-mingw32-g++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Wshadow -Werror -static -I esp32-rx/lib/rxcore/src -I esp32-rx/test/host esp32-rx/lib/rxcore/src/*.cpp esp32-rx/test/host/*.cpp -o esp32-rx/.pio/host/rxcore-tests.exe && esp32-rx/.pio/host/rxcore-tests.exe" }

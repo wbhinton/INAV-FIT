@@ -1,0 +1,125 @@
+"""Offline tests of the baseline config tool (SYS-CFG-001, SYS-CFG-002)."""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from harness.apply_config import (
+    APPLIED_DIR,
+    apply_session,
+    build_session,
+    check_readback,
+    config_files,
+    load_cli_file,
+    snapshot_path,
+    target_name,
+)
+from harness.fc_cli import CliSession
+from tests.fake_cli import FakeCli
+
+
+def session(fake: FakeCli) -> CliSession:
+    cli = CliSession(fake, timeout_s=0.5, quiet_s=0.0)
+    cli.enter()
+    return cli
+
+
+def test_repository_files_build_one_session() -> None:
+    commands = build_session(config_files("esp32"))
+    assert commands[:2] == ["defaults noreboot", "batch start"]
+    assert commands[-1] == "batch end"
+    assert "save" not in commands
+    assert commands.count("defaults noreboot") == 1
+    # The receiver file comes after the base file, so its serial lines win.
+    assert commands.index("serial 5 64 115200 115200 0 115200") > commands.index("map AETR")
+    assert "aux 0 0 0 1700 2100" in commands
+
+
+def test_every_variant_file_loads() -> None:
+    names = [p.stem for p in (config_files("elrs")[0].parent / "variants").glob("*.txt")]
+    assert names
+    assert len(config_files("elrs", names)) == 3 + len(names)
+    for name in names:
+        build_session(config_files("elrs", [name]))
+
+
+def test_unknown_commands_are_refused(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.txt"
+    bad.write_text("# comment\nset a = 1\nresource MOTOR 1 B06\n")
+    with pytest.raises(ValueError, match="unsupported command 'resource MOTOR 1 B06'"):
+        load_cli_file(bad)
+
+
+def test_defaults_must_come_first_and_only_once(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.txt", tmp_path / "b.txt"
+    first.write_text("set a = 1\n")
+    second.write_text("defaults noreboot\nset b = 2\n")
+    with pytest.raises(ValueError, match="must start with"):
+        build_session([first])
+    first.write_text("defaults noreboot\nset a = 1\n")
+    with pytest.raises(ValueError, match="only once"):
+        build_session([first, second])
+
+
+def test_missing_variant_is_reported() -> None:
+    with pytest.raises(ValueError, match="missing config files"):
+        config_files("esp32", ["no-such-variant"])
+
+
+COMMANDS = [
+    "defaults noreboot",
+    "batch start",
+    "set name = HITL_SURFWING",
+    "set fw_turn_assist_pitch_gain = 0.300",
+    "feature GPS",
+    "map AETR",
+    "serial 5 64 115200 115200 0 115200",
+    "aux 0 0 0 1700 2100",
+    "mmix reset",
+    "mmix 0 1.000 0.000 0.000 0.000",
+    "smix reset",
+    "smix 0 1 0 50 0 -1",
+    "batch end",
+]
+
+
+def test_apply_reads_everything_back_then_saves() -> None:
+    fake = FakeCli()
+    assert apply_session(session(fake), COMMANDS, report=lambda _: None)
+    assert fake.saved and not fake.exited
+    assert fake.settings["name"] == "HITL_SURFWING"
+    assert fake.tables["mmix"][0] == "mmix  0  1.000  0.000  0.000  0.000"
+    assert "get fw_turn_assist_pitch_gain" in fake.commands
+
+
+def test_value_that_does_not_stick_blocks_the_save() -> None:
+    fake = FakeCli(frozen_settings={"name": "OLD"})
+    messages: list[str] = []
+    assert not apply_session(session(fake), COMMANDS, report=messages.append)
+    assert fake.exited and not fake.saved
+    assert any("name: wrote 'HITL_SURFWING'" in m for m in messages)
+
+
+def test_readback_reports_table_and_feature_mismatches() -> None:
+    fake = FakeCli()
+    cli = session(fake)
+    for cmd in ("aux 0 0 0 1700 2000", "feature OSD", "map TAER"):
+        cli.run(cmd)
+    problems = check_readback(cli, ["aux 0 0 0 1700 2100", "feature GPS", "map AETR"])
+    assert len(problems) == 3
+    assert "reads back as 'aux 0 0 0 1700 2000'" in problems[0]
+
+
+def test_numbers_compare_by_value() -> None:
+    fake = FakeCli()
+    cli = session(fake)
+    cli.run("set fw_turn_assist_pitch_gain = 0.3")
+    assert check_readback(cli, ["set fw_turn_assist_pitch_gain = 0.300"]) == []
+
+
+def test_snapshot_named_after_target_and_date() -> None:
+    assert target_name("# INAV/SKYSTARSF722HDPRO 10.0.0 Sep 28 2026") == "SKYSTARSF722HDPRO"
+    assert target_name("garbage") == "fc"
+    path = snapshot_path("FAKETARGET", date(2000, 1, 2))
+    assert path == APPLIED_DIR / "2000-01-02-faketarget.txt"
