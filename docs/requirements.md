@@ -120,10 +120,12 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-SCN-004 | Abort a test and disarm on a watchdog timeout or loss of FC link. | STK-010 | T |
 | SYS-SCN-005 | Arm on the runway and take off through the RC link only, following the [standard run sequence](#standard-run-sequence), with no NAV LAUNCH and no air start. | STK-001, STK-009 | T |
 | SYS-SCN-006 | Start every fault schedule at T0, the moment the aircraft is established (start mode active, altitude and airspeed in band for a set time), and mark a run INVALID, not FAIL, if it is never established. | STK-003, STK-009 | T |
+| SYS-SCN-007 | End a scenario with RTH and INAV's fixed-wing autoland at a safehome on the test runway ([autoland.md](autoland.md)): the harness holds RTH with centred sticks and leaves the disarm to INAV's landing detection. | STK-001, STK-009 | T |
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
 | SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
 | SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
 | SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule (guess: 5 of 5). | STK-009 | A |
+| SYS-GRD-005 | Grade a landing from truth: final approach direction, touchdown point along and across the runway, sink rate, bank and heading at touchdown, bounce, rollout on the runway, and disarm by INAV's landing detection. | STK-003 | T |
 | SYS-LOG-001 | Store per-run artefacts: scenario file, seed, firmware version and hash, CLI `diff all`, bridge log, truth log, verdicts. | STK-011 | I |
 | SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run. | STK-011 | D |
 | SYS-TRC-001 | Keep requirements, tests and results in plain-text files in the repository, each with a stable ID. | STK-005 | I |
@@ -179,6 +181,7 @@ Eleven draft test cases cover the MVP faults plus three baseline checks that pro
 | TC-000 | Rig self-check: standard takeoff, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
 | TC-001 | Nominal 4-waypoint mission, then RTH | none | Cross-track under 15 m, altitude within 10 m of target, lands or loiters at home | SYS-SCN-002, SYS-GRD-001 |
 | TC-002 | Standard takeoff and climb-out, repeated | none | Armed within 1 s of the ARM command; airborne within 300 m of the brake release point (guess); established at the test altitude within 90 s of arming (guess); bank under 30 deg and no ground contact after liftoff | SYS-SCN-003, SYS-SCN-005, SYS-SCN-006 |
+| TC-003 | RTH and autoland on GE99 runway 05/23 in calm air, repeated | none | Final approach within 15 deg of 39.6 or 219.6 deg; touchdown from 100 m before to 300 m past the aim point and within 5 m of the centreline; sink under 2 m/s, bank under 10 deg at touchdown; no bounce above 1 m; stops on the runway; disarmed by INAV within 15 s of stopping (all guesses, [autoland.md](autoland.md)) | SYS-SCN-001, SYS-SCN-007, SYS-GRD-005 |
 | TC-101 | RC link lost in cruise | F-RC-01 | Failsafe within `failsafe_delay` + 0.5 s; RTH heading toward home within 10 s; no bank over 45 deg; no altitude below 30 m AGL | SYS-FLT-001, SYS-GRD-002 |
 | TC-102 | RC link lost, then restored during RTH | F-RC-01, F-RC-03 | Same as TC-101, then control returns per INAV recovery rules with no attitude transient over 20 deg | SYS-FLT-004 |
 | TC-201 | GPS lost mid-mission for 30 s | F-GPS-01 | No bank over 45 deg; altitude within 20 m; mission resumes within 15 s of GPS return | SYS-FLT-001, SYS-FLT-004 |
@@ -207,7 +210,7 @@ X-Plane has no catapult or hand launch, so every flight test starts on the runwa
 | 8. Test | Run the fault schedule, timed from T0; grade against the envelopes | Scenario end time or an end condition |
 | 9. End | Disarm (CH5 low), stop the bridge, save the logs | |
 
-`pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 2 to 9 with no fault schedule yet. Not yet automated: the reset (the aircraft is placed on the runway by hand), the attitude check in step 1, the mission upload, and logging `diff all` with the run.
+`pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 1 to 9 with no fault schedule yet. Step 1 sends X-Plane's `reset_flight` and waits for the aircraft to be at rest on the ground (D-022); weather and time of day are whatever the loaded flight sets. Not yet automated: setting weather and time of day, the attitude check in step 1, the mission upload, and logging `diff all` with the run.
 
 The harness steers steps 4 and 5 from X-Plane truth (airspeed, heading, AGL), as a pilot watching the aircraft would. Truth reaches the FC only through the normal sensor path; the harness only moves sticks and switches. Takeoff details such as the takeoff throttle, rotation speed and runway heading control depend on the Surfwing model and are tuned on the first flights (TC-002).
 

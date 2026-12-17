@@ -15,6 +15,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Standard run sequence** (`harness/runway.py`, `harness/takeoff.py`, D-021): `pixi run takeoff --port COM11 --rx-port COM3`. Pre-arm gate, arm, control check, takeoff roll, climb, handover, establish, test, disarm. Steps into the bridge loop through a new `TickObserver` hook. Tested offline against a toy aircraft.
 - **First scripted takeoff** (`runs/takeoff-20261217-103352`): armed in 0.04 s; control check pitch +1.00, roll +1.00, yaw +0.15; rotation speed (14 m/s) after 16 m; liftoff after 31 m; 30 m AGL 4.5 s later, max bank 10°; NAV POSHOLD within 0.24 s, then a steady loiter at 29-31 m AGL. Marked INVALID because the guessed airspeed band (10-30 m/s) was below the loiter speed (30-33 m/s TAS at `nav_fw_cruise_thr = 1600`). Band widened to 12-40 m/s; the yaw control-check limit lowered to 0.05 (direction check).
 - **Second scripted takeoff: COMPLETE** (`runs/takeoff-20261217-103708`). Nearly identical to the first: armed in 0.04 s, rotation speed after 16 m, liftoff after 32 m, max bank 10°, POSHOLD, T0 20.5 s after arming at 28 m AGL and 31 m/s, 30 s of test time, disarmed.
+- **TC-002 repeated: 6 of 6 COMPLETE** (run 3 plus a 5-run batch, `runs/takeoff-20261217-1040*` to `-1049*`). Liftoff after 30-33 m, max bank after liftoff 8-15°, T0 20.0-20.5 s after arming at 25-31 m AGL.
+- **Runway reset automated** (D-022, `harness/xplane_reset.py`): every `pixi run takeoff` starts with X-Plane's `sim/operation/reset_flight` over UDP and waits for the aircraft at rest. Two runs back to back, the second started while the first aircraft was still in the air: both COMPLETE, 22 s per reset.
+- **Autoland defined** ([autoland.md](autoland.md)): RTH to a safehome with an `fwapproach`, 50 m approach, left pattern, landing on 05 (40°) or 23 (220°) by wind, aiming 600 m down GE99's 1534 m runway. New SYS-SCN-007, SYS-GRD-005 and TC-003.
 
 ### Learned
 
@@ -26,8 +29,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 ### Next
 
-- Repeat the sequence for TC-002 (N of M), waiting out the crash reset between runs.
-- Automate step 1, the reset onto the runway (X-Plane Web API flight init), so runs no longer depend on the crash reset.
+- Autoland (TC-003): teach `apply-config` the `safehome` and `fwapproach` lines, write the `autoland-ge99` variant, fly a slow-flight test for the stall speed, then add the landing step and grader.
 - Log `diff all` and the harness commit with every run (SYS-CFG-002).
 - Tune the takeoff guesses from the logs: rotate speed, climb angle, handover height.
 
