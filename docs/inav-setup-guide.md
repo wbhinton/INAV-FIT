@@ -25,7 +25,7 @@ Every test rig gets the same INAV configuration from three CLI files pasted in o
 3. Nothing to do for the mixer: `00-base-hitl.txt` already holds the Flying Wing `mmix`/`smix` lines. The bridge does not use these outputs (INAV returns mixer inputs to the simulator), but committing them keeps every rig identical.
 4. Paste `configs/inav/10-nav-default.txt`. It also ends with `save`; reconnect after the reboot.
 5. Wiring: the ELRS receiver sits on UART1, powered by the FC from USB. The ESP32-S3 goes to UART6: ESP32 TX to FC RX6, ESP32 RX to FC TX6, ground to ground, powered from its own USB cable. Both stay wired; only one is active at a time. If you use other UARTs, change the port IDs in both receiver files (UART1 = 0, UART2 = 1, and so on).
-6. Paste `configs/inav/rx/rx-esp32.txt` for automated testing, or `configs/inav/rx/rx-elrs.txt` to fly by hand. Each ends with `save`. Switch between them at any time by pasting the other file; nothing else changes.
+6. Paste `configs/inav/rx/rx-esp32.txt` for automated testing, or `configs/inav/rx/rx-elrs.txt` to fly by hand. Each ends with `save`. Switch between them at any time by pasting the other file; nothing else changes. Or run `pixi run set-rx esp32 --port COM11` (or `elrs`): it applies the same file through the CLI, reads the settings back, asks before saving and checks them again after the reboot.
 7. Run the checks in "Verification checklist" below.
 8. Run `diff all` again and commit the output to the repository as `configs/applied/<date>-<board>.txt`. This is the configuration index entry each test run points to.
 
@@ -49,10 +49,9 @@ Each flight mode has its own channel, so the harness can switch any mode on or o
 | CH10 | NAV CRUISE | 1700 to 2100 | 53 | `aux 6 53 5 1700 2100` |
 | CH11 | NAV ALTHOLD | 1700 to 2100 | 3 | `aux 7 3 6 1700 2100` |
 | CH12 | FAILSAFE (switch-triggered failsafe) | 1700 to 2100 | 27 | `aux 8 27 7 1700 2100` |
-| CH13 | NAV LAUNCH | 1700 to 2100 | 36 | `aux 9 36 8 1700 2100` |
-| CH14 to CH16 | Spare | - | - | - |
+| CH13 to CH16 | Spare | - | - | - |
 
-The `aux` fields are slot, mode ID, aux channel (0 = CH5), range start and range end. When several nav modes are on at once, INAV picks one by its own priority (RTH first), so tests should switch only one nav channel at a time. To fly this setup by hand with your ELRS transmitter, choose a 16-channel full-resolution switch mode so CH13 and above arrive intact (guess: check your ELRS version).
+The `aux` fields are slot, mode ID, aux channel (0 = CH5), range start and range end. When several nav modes are on at once, INAV picks one by its own priority (RTH first), so tests should switch only one nav channel at a time. There is no NAV LAUNCH: every test takes off from the runway under a scripted sequence (D-020, [requirements](requirements.md#standard-run-sequence)). Keeping every mode on CH5 to CH12 means any ELRS switch mode carries them, so you can fly this setup by hand with your ELRS transmitter in Hybrid or Wide (a switch at its high end sends 2000 µs). ELRS never sends CH13 in those modes and uses CH14 to CH16 for its arm copy, LQ and RSSI.
 
 ## Default failsafe and navigation parameters
 
@@ -97,9 +96,9 @@ To add a variant, copy one of these files, change one `set` line, and give it a 
 Run these before the first harness test and after any config change. Until the ESP32-S3 firmware exists, check the mode switches with the ELRS receiver (`rx-elrs.txt`), then switch to `rx-esp32.txt`.
 
 - [ ] `get platform_type` returns AIRPLANE and `get serialrx_provider` returns CRSF.
-- [ ] `aux` prints exactly the ten lines in the channel map, with no others.
+- [ ] `aux` prints exactly the nine lines in the channel map, with no others.
 - [ ] Receiver tab: all 16 channels move, and sticks follow roll, pitch, throttle, yaw on CH1 to CH4.
-- [ ] Modes tab: each of CH5 and CH7 to CH13 lights only its own mode; CH6 low lights ANGLE and high lights MANUAL.
+- [ ] Modes tab: each of CH5 and CH7 to CH12 lights only its own mode; NAV LAUNCH never lights; CH6 low lights ANGLE and high lights MANUAL.
 - [ ] Stopping the receiver's frames shows FAILSAFE in the Setup tab after about 0.5 s.
 - [ ] With X-Plane and the HITL link running, the GPS tab shows a 3D fix at the aircraft's position and the Sensors tab shows baro and airspeed changing.
 - [ ] `diff all` is saved under `configs/applied/` and matches the files with nothing extra.

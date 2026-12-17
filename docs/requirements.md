@@ -102,7 +102,7 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 
 ## System requirements
 
-Twenty-four system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. Rates and limits marked (guess) need a timing spike before they are fixed.
+Twenty-six system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. Rates and limits marked (guess) need a timing spike before they are fixed.
 
 | ID | Requirement (the harness shall...) | Traces to | Verify |
 | --- | --- | --- | --- |
@@ -118,6 +118,8 @@ Twenty-four system requirements, grouped by subsystem, each tracing up to a stak
 | SYS-SCN-002 | Upload a waypoint mission to the FC over MSP and verify it by read-back. | STK-001 | T |
 | SYS-SCN-003 | Arm, change flight modes and disarm without a human, via CRSF frames from the ESP32-S3 receiver emulator. | STK-001 | T |
 | SYS-SCN-004 | Abort a test and disarm on a watchdog timeout or loss of FC link. | STK-010 | T |
+| SYS-SCN-005 | Arm on the runway and take off through the RC link only, following the [standard run sequence](#standard-run-sequence), with no NAV LAUNCH and no air start. | STK-001, STK-009 | T |
+| SYS-SCN-006 | Start every fault schedule at T0, the moment the aircraft is established (start mode active, altitude and airspeed in band for a set time), and mark a run INVALID, not FAIL, if it is never established. | STK-003, STK-009 | T |
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
 | SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
 | SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
@@ -164,16 +166,19 @@ Sixteen candidate faults, eight of them MVP. Most can be injected by editing fie
 | F-ENV-01 | Wind gust and shear | X-Plane weather through the Web API | Track error stays inside its band | 2 |
 | F-MAG-01 | Compass failure | Send all-zero mag readings | Heading from GPS course; only matters if a compass is configured | 3 |
 
+Every RC-side test the ESP32-S3 makes possible, including proposed faults F-RC-04 to F-RC-12, is listed in the [ESP32-S3 test catalog](esp32-rx-test-catalog.md). Candidates move into this table when chosen.
+
 Two design notes. First, INAV sends back mixer inputs, not per-surface commands, so a true single-elevon jam means the harness or the aircraft model must apply the jam after mixing (spike needed). Second, the ESP32 path makes F-RC-01 a real receiver-timeout failsafe, while the simulator flag only tests the logic after detection.
 
 ## Test cases and pass/fail envelopes
 
-Ten draft test cases cover the MVP faults plus two baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
+Eleven draft test cases cover the MVP faults plus three baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
 
 | ID | Scenario | Fault | Pass envelope (guess) | Verifies |
 | --- | --- | --- | --- | --- |
-| TC-000 | Rig self-check: arm, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
+| TC-000 | Rig self-check: standard takeoff, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
 | TC-001 | Nominal 4-waypoint mission, then RTH | none | Cross-track under 15 m, altitude within 10 m of target, lands or loiters at home | SYS-SCN-002, SYS-GRD-001 |
+| TC-002 | Standard takeoff and climb-out, repeated | none | Armed within 1 s of the ARM command; airborne within 300 m of the brake release point (guess); established at the test altitude within 90 s of arming (guess); bank under 30 deg and no ground contact after liftoff | SYS-SCN-003, SYS-SCN-005, SYS-SCN-006 |
 | TC-101 | RC link lost in cruise | F-RC-01 | Failsafe within `failsafe_delay` + 0.5 s; RTH heading toward home within 10 s; no bank over 45 deg; no altitude below 30 m AGL | SYS-FLT-001, SYS-GRD-002 |
 | TC-102 | RC link lost, then restored during RTH | F-RC-01, F-RC-03 | Same as TC-101, then control returns per INAV recovery rules with no attitude transient over 20 deg | SYS-FLT-004 |
 | TC-201 | GPS lost mid-mission for 30 s | F-GPS-01 | No bank over 45 deg; altitude within 20 m; mission resumes within 15 s of GPS return | SYS-FLT-001, SYS-FLT-004 |
@@ -185,6 +190,24 @@ Ten draft test cases cover the MVP faults plus two baseline checks that prove th
 
 Each test case will live as a scenario file (YAML, guess) holding the start state, mission, fault schedule, envelopes and the requirement IDs it verifies, so the traceability matrix is generated from the same file the test runs from.
 
+### Standard run sequence
+
+X-Plane has no catapult or hand launch, so every flight test starts on the runway (D-020). The harness flies the takeoff through the ESP32-S3 receiver like a pilot would, then hands over to INAV and waits until the aircraft is established before any fault starts. Numbers marked (guess) come from nominal flights later. A step that misses its gate ends the run as INVALID, because the test never started (SYS-SCN-006).
+
+| Step | Harness does | Gate to go on |
+| --- | --- | --- |
+| 1. Reset | Place the aircraft at the runway threshold, at rest, with the scenario's weather and time of day (SYS-SCN-001). Bridge running; ESP32-S3 transmitting its safe defaults: ARM off, throttle low, ANGLE, every nav switch off | Bridge loop at rate; RC link up; FC attitude within 2 deg of truth |
+| 2. Pre-arm | Upload the mission if the scenario has one (SYS-SCN-002); log `diff all` (SYS-CFG-002) | GPS 3D fix with enough satellites; the only arming blocker left is the ARM switch; no nav mode active, NAV LAUNCH never active |
+| 3. Arm | CH5 high | ARMED within 1 s. INAV sets home here, so RTH tests return to the runway |
+| 4. Takeoff roll | ANGLE; throttle up to the takeoff value; roll stick holds wings level on the runway heading | Rotation airspeed reached within a distance limit (guess: 300 m) |
+| 5. Rotate and climb | Pitch stick for the climb angle (guess: 15 deg); roll stick holds the runway heading | Climbing through the handover height (guess: 30 m AGL) |
+| 6. Handover | Throttle stick to the scenario's nav value (at or below mid, see `nav_fw_allow_manual_thr_increase`); sticks centred; switch on the start mode (WP mission, CRUISE, POSHOLD loiter or ALTHOLD) | FC reports the start mode |
+| 7. Establish | Wait while INAV climbs or settles | Start mode active, altitude within 10 m of the test altitude and airspeed in band for 10 s (guess), within 90 s of arming (guess). The time this holds is T0 |
+| 8. Test | Run the fault schedule, timed from T0; grade against the envelopes | Scenario end time or an end condition |
+| 9. End | Disarm (CH5 low), stop the bridge, save the logs | |
+
+The harness steers steps 4 and 5 from X-Plane truth (airspeed, heading, AGL), as a pilot watching the aircraft would. Truth reaches the FC only through the normal sensor path; the harness only moves sticks and switches. Takeoff details such as the takeoff throttle, rotation speed and runway heading control depend on the Surfwing model and are tuned on the first flights (TC-002).
+
 ## Features and phased roadmap
 
 The MVP is a thin end-to-end slice: our own bridge, scripted arming, three faults that INAV already exposes as simulator flags, automatic grading and a generated trace matrix. Harder faults and the ESP32 hardware come after the pipeline works.
@@ -192,7 +215,7 @@ The MVP is a thin end-to-end slice: our own bridge, scripted arming, three fault
 | Phase | Scope | Exit gate |
 | --- | --- | --- |
 | 0. Learn and baseline | Fly XITL missions, read INAV failsafe and nav code, measure loop timing, record nominal runs, pick bridge language | G0: nominal baseline recorded |
-| 1. MVP | Own bridge (MSP sim protocol v3), scenario runner, ESP32-S3 RC and arming, GPS loss, pitot failure, RC link loss, grading, trace matrix | G1: TC-000, TC-001, TC-101, TC-201, TC-302 pass 5 of 5 unattended |
+| 1. MVP | Own bridge (MSP sim protocol v3), scenario runner, ESP32-S3 RC and arming, GPS loss, pitot failure, RC link loss, grading, trace matrix | G1: TC-000, TC-001, TC-002, TC-101, TC-201, TC-302 pass 5 of 5 unattended |
 | 2. Full MVP fault set | Intermittent RC link, GPS jump, pitot freeze, gyro drift (INAV's own AHRS), single elevon jam, repeat runs, HTML report, run diff | G2: all 10 test cases green |
 | 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run |
 

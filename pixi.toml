@@ -16,6 +16,10 @@ inav-fit = { path = ".", editable = true }
 pytest = "*"
 ruff = "*"
 mypy = "*"
+# PlatformIO builds and flashes the ESP32-S3 firmware (esp32-rx/). It is expected system-wide
+# (`pixi global install platformio`). If it is not installed system-wide, uncomment this line.
+# platformio = ">=6.2.0,<7"
+gxx_win-64 = ">=16.2.0,<17"
 
 [feature.dev.tasks]
 test = "pytest"
@@ -26,7 +30,13 @@ typecheck = "mypy"
 spike-timing = "python -m bridge.timing_spike"
 truth-log = "python -m bridge.xplane_truth"
 bridge = "python -m bridge.run"
-check = { depends-on = ["fmt-check", "lint", "typecheck", "test"] }
+set-rx = "python -m harness.set_rx"
+# ESP32-S3 firmware (esp32-rx/). fw-test compiles the pure logic (lib/rxcore) with the
+# host g++ and runs its unit tests; fw-build and fw-flash need PlatformIO (see the README).
+fw-test = { cmd = "mkdir -p esp32-rx/.pio/host && x86_64-w64-mingw32-g++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Wshadow -Werror -static -I esp32-rx/lib/rxcore/src -I esp32-rx/test/host esp32-rx/lib/rxcore/src/*.cpp esp32-rx/test/host/*.cpp -o esp32-rx/.pio/host/rxcore-tests.exe && esp32-rx/.pio/host/rxcore-tests.exe" }
+fw-build = "pio run -d esp32-rx"
+fw-flash = "pio run -d esp32-rx -t upload"
+check = { depends-on = ["fmt-check", "lint", "typecheck", "test", "fw-test"] }
 
 [environments]
 default = { features = ["dev"], solve-group = "default" }

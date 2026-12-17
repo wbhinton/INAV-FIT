@@ -9,6 +9,8 @@ venv/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+# PlatformIO build output (also holds the host test binary)
+.pio/
 # Rust
 target/
 # Run output

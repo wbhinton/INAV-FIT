@@ -2,15 +2,29 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
-## 2026-12-16: Bench stand
+## 2026-12-16: Bench stand, ESP32-S3 groundwork
 
 ### Done
+
+- **ESP32-S3 test catalog** ([esp32-rx-test-catalog.md](esp32-rx-test-catalog.md)): an exhaustive list of about 70 candidate tests in eight groups (rig checks, arming, modes, link loss, degraded link, corrupt frames, wrong channel values, telemetry). Each has a priority and a mapping to requirements, plus proposed faults F-RC-04 to F-RC-12 and the minimum firmware feature set.
+- **Wiring** ([hardware/wiring.md](../hardware/wiring.md), D-016): GPIO5/GPIO6 to UART6 (PC7/PC6 per INAV's target file), 470 Ω series resistors, a ground wire, no power wire.
+- **`pixi run set-rx esp32|elrs --port COM11`** (`harness/set_rx.py`, `harness/fc_cli.py`, D-017): switches the receiver UART from the `configs/inav/rx/` files through the CLI, with a read-back and the owner's confirmation before `save`. Tested offline against a fake CLI; not yet run on the FC.
+- **ESP32-S3 firmware, first draft** (`esp32-rx/`, D-018): C++17 on PlatformIO + Arduino. The pure core `lib/rxcore` covers CRSF encoding (checked against INAV's `crsfReadRawRC` for every µs value), the seeded fault engine (outage, drop, burst, corrupt), the harness watchdog, the telemetry relay and a text command protocol. 48 host unit tests (`pixi run fw-test`, now part of `check`). Not yet flashed.
+- **ELRS receiver model** (firmware 0.2.0, D-019): the ESP32-S3 now behaves like an ExpressLRS 4.1 receiver at any of 24 packet rates (2.4 GHz, 900 MHz, dual band), with telemetry ratio (Std, Off, Race, 1:2 to 1:128) and switch mode (Hybrid, Wide, 8ch, 16ch, 12ch). Faults act on the air link. 66 host tests; builds for the board (25 % flash). New catalog group P (packet-rate tests) and RX-A12 (model against the real receiver).
+- **Found and settled:** under ELRS Hybrid/Wide, CH13 is never sent (INAV reads 2159 µs) and CH14 to CH16 carry the arm copy, LQ and RSSI. X-Plane has no catapult or hand launch anyway, so NAV LAUNCH is dropped and every test takes off from the runway under a scripted sequence (D-020): new SYS-SCN-005 and SYS-SCN-006, TC-002, and a standard run sequence in `requirements.md`. The baseline config loses its LAUNCH `aux` line.
+- **Docs:** the README, the wiring doc and the firmware README now say that any INAV 10 FC and any ESP32 board should work, and what to change.
+- **Checked in INAV source:** on a full-duplex link the FC keeps sending CRSF telemetry when RC frames stop (`rx/crsf.c`). The grader can use telemetry during RC-loss tests.
 
 - **Bench stand** (`hardware/bench-stand/`): a parametric FreeCAD script (`bench_stand.py`, also writes STEP, STL and an `.FCStd`) for a compact 68 x 47 mm stand. The FC sits on standoffs (30.5 x 30.5 mm pattern) with the ELRS receiver (23 x 13 mm) under it, the ESP32-S3 SuperMini sits beside it with its USB-C off the plate edge, and the 53 mm u.FL dipole snaps into clips along the front edge. Both USB-C ports stay reachable. Zip ties run through tunnels in the plate top, so nothing passes underneath and the stand sits flat.
 
 ### Next
 
 - Print it and check the ESP32-S3 fit, the receiver pocket size and the FC USB-C clearance; update the defaults in the README to measured values.
+- Run `pixi run set-rx` on the FC (the owner confirms the save), and record whether INAV's CLI accepts the commands exactly as the fake does.
+- Choose which catalog candidates become test cases, then write their requirements.
+- Wire and flash the ESP32-S3; check frames and channel values on the FC (RX-A1, RX-A6) and compare the ELRS model with the real receiver (RX-A12).
+- Python driver for the ESP32-S3 protocol in `harness/`, then the standard run sequence (SYS-SCN-005, SYS-SCN-006): reset on the runway, arm, ANGLE takeoff, handover, established gate. Tune takeoff throttle, rotation speed and climb angle for the Surfwing on the first flights (TC-002).
+- Owner to give the GX12 link settings (packet rate, telemetry ratio, switch mode, ELRS version) to make them the firmware default.
 
 ## 2026-12-14: Phase 0, first flights on our own bridge
 

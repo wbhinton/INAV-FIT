@@ -13,7 +13,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | Topic | Decision |
 | --- | --- |
 | Bridge | Our own bridge process outside X-Plane, not an extension of the XITL plugin. XITL (MIT) is a reference for frame packing only. |
-| Languages | Python everywhere, including the bridge (D-013: the timing spike showed the FC, not Python, limits the loop rate). No C++. |
+| Languages | Python everywhere, including the bridge (D-013: the timing spike showed the FC, not Python, limits the loop rate). The one exception is the ESP32-S3 firmware: C++17 on PlatformIO + Arduino, with all logic in `esp32-rx/lib/rxcore`, free of Arduino calls and unit-tested on the PC (D-018). |
 | Firmware | Stock INAV 10. No firmware patches. INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
 | RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART6, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. A real ELRS receiver on UART1 is for flying by hand; `configs/inav/rx/` files pick which one is active (D-012). |
 | Platform | Everything runs on one Windows 11 PC. No WSL or Linux dependency. Use Windows paths and COM ports; scripts must work in PowerShell. |
@@ -41,6 +41,8 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 - X-Plane 12 truth comes from UDP RPOS (lat/lon/elevation as doubles, AGL, attitude, world velocity, body rates) plus RREF floats for airspeed, g-loads, pressure, sim time and pause (`bridge/xplane_truth.py`). Both arrive once per rendered frame: about 62 Hz on the bench, so truth rate equals X-Plane's frame rate. Never use RREF for lat/lon: float32 resolves only ~0.4 m. Formats: X-Plane 12 `Instructions/Exchanging Data with X-Plane.rtfd`; dataref names: `Resources/plugins/DataRefs.txt`.
 - Truth-to-sensor conversion lives in `bridge/sensors.py` and follows XITL's conventions (D-014): pitch, gyro y/z and accel x negated; GPS refreshed at 5 Hz; magnetometer computed from attitude as XITL does. Exception (D-015): NED velocity is the real one by default, because XITL's zeros throw INAV's position estimate off by hundreds of metres in nav modes; `--vel-ned zero` reproduces XITL.
 - X-Plane 12: UDP RREF/DREF for per-frame data and overrides; Web API on port 8086 (REST and WebSocket, 10 Hz subscriptions, flight init since 12.4.0) for test setup only.
+- INAV RC signal timing (INAV 10 `rx/rx.c`, `flight/failsafe.c`): only RC_CHANNELS_PACKED frames count as signal; it goes stale 100 ms after the last frame; the failsafe link goes DOWN at 200 ms + `failsafe_delay` x 100 ms (about 800 ms at 5); LQ and RSSI never trigger failsafe.
+- A real ELRS 4.1 receiver sends one CRSF RC frame per received RC packet only (telemetry, SYNC and lost slots leave gaps), quantises aux channels by switch mode, never sends CH13 in Hybrid/Wide (raw 2047), and puts the arm copy, LQ and RSSI in CH14-CH16. The ESP32-S3 firmware models this (`esp32-rx/lib/rxcore/src/elrs.*`, D-019).
 - X-Plane does not run in lockstep with us. Determinism comes from fixed start state, seeded faults, timestamped logs and an N-of-M pass rule.
 
 ## Repository layout
@@ -72,6 +74,9 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run test` | `pytest` (tests marked `hardware` need the bench attached) |
 | `pixi run lint` / `pixi run fmt` | `ruff check` / `ruff format` |
 | `pixi run typecheck` | `mypy --strict` over `bridge` and `harness` |
+| `pixi run set-rx esp32 --port COM11` | Switch the receiver UART (`esp32` or `elrs`) through the CLI; asks before `save` (D-017) |
+
+Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 
 There is no system Python: always go through `pixi run`. Add dependencies with `pixi add <pkg>` (conda-forge) and commit `pixi.lock`.
 
@@ -83,7 +88,7 @@ There is no system Python: always go through `pixi run`. Add dependencies with `
 
 ## RC channel map (fixed, shared by ESP32 firmware and scenarios)
 
-CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH; CH8 NAV WP; CH9 NAV POSHOLD; CH10 NAV CRUISE; CH11 NAV ALTHOLD; CH12 FAILSAFE; CH13 NAV LAUNCH; CH14-16 spare. "On" is 1700-2100 us, "off" 1000 us.
+CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH; CH8 NAV WP; CH9 NAV POSHOLD; CH10 NAV CRUISE; CH11 NAV ALTHOLD; CH12 FAILSAFE; CH13-16 spare. No NAV LAUNCH: every test takes off from the runway (D-020). Under ELRS Hybrid/Wide CH13 never arrives and CH14-16 carry the arm copy, LQ and RSSI, so keep modes on CH5-CH12. "On" is 1700-2100 us, "off" 1000 us.
 
 ## Working rules
 

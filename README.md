@@ -2,7 +2,7 @@
 
 An automated hardware-in-the-loop test rig that flies a real INAV flight controller inside X-Plane 12, injects scripted sensor and link faults, and grades the autopilot's failsafe response against written safety envelopes. Every result traces back to a requirement.
 
-**Status:** requirements and setup guide drafted; Phase 0 (baseline and timing spike) next.
+**Status:** Phase 0. Our own 50 Hz bridge flies INAV in X-Plane 12 with no missed frames. ESP32-S3 receiver firmware is in progress. Session notes are in the [progress log](docs/progress-log.md).
 
 ## Why
 
@@ -33,17 +33,52 @@ Verification and validation, systems engineering, DO-178C-style requirements tra
 
 | Item | Notes |
 | --- | --- |
-| INAV 10 flight controller | Developed on a Skystars F722 HD Pro; any INAV 10 board with a spare UART should work |
-| ESP32-S3 dev board | Emulates an ELRS/CRSF receiver; developed on an ESP32-S3 SuperMini (native USB) |
+| INAV 10 flight controller | Developed on a Skystars F722 HD Pro; any INAV 10 board with a spare UART should work (see "Other hardware") |
+| ESP32 dev board | Emulates an ELRS/CRSF receiver; developed on an ESP32-S3 SuperMini (native USB); other ESP32 boards work with pin and board changes |
 | Windows 11 PC | Runs X-Plane 12 and the harness |
 | X-Plane 12 | With the NK FPV Surfwing V2 model |
 | INAV Configurator 10 | Flashing and CLI |
+| [pixi](https://pixi.sh) | Manages the Python environment and the host compiler for firmware unit tests |
+| [PlatformIO](https://platformio.org) | Builds and flashes the ESP32-S3 firmware; installed system-wide |
+
+### Other hardware
+
+The Skystars F722 HD Pro and the ESP32-S3 SuperMini are simply what this rig was built with; nothing depends on them in particular.
+
+- **Flight controller:** any board that runs INAV 10 should work, as long as it has one free UART for the ESP32-S3 and USB for the bridge. Change the UART numbers in `configs/inav/rx/` (`serial <port id> ...`: port id 0 = UART1, 5 = UART6) and in `configs/inav/00-base-hitl.txt` (GPS and SmartAudio ports), and wire to your board's pads. Your board's INAV `target.h` lists its UART pins.
+- **ESP32:** other ESP32 boards should work with small changes. Set the board in `esp32-rx/platformio.ini` and the two UART pins at the top of `esp32-rx/src/main.cpp`, and wire to them. Boards with native USB (ESP32-S2, -S3, -C3, -C6) use it as the harness port; boards with a USB-UART chip use that chip's COM port instead, and their `UART0` pins must then stay free. `esp32-rx/lib/rxcore` is plain C++ and does not change.
+
+See [hardware/wiring.md](hardware/wiring.md) for what to check when you adapt the wiring.
+
+## Getting set up
+
+From PowerShell at the repository root:
+
+```powershell
+pixi global install platformio   # once per PC: puts `pio` on the PATH
+pixi install                     # Python, test tools and the MinGW g++ for firmware unit tests
+pixi run check                   # format, lint, type check, Python tests and firmware unit tests
+```
+
+If you prefer not to install PlatformIO system-wide, uncomment the `platformio` line in `pixi.toml` and run `pixi install` again.
+
+| Command | Does |
+| --- | --- |
+| `pixi run bridge --port COM11` | Fly the FC in X-Plane over `MSP_SIMULATOR` |
+| `pixi run set-rx esp32 --port COM11` | Switch the FC's receiver to the ESP32-S3 (`elrs` to switch back); asks before saving |
+| `pixi run fw-test` | Build and run the ESP32-S3 firmware's unit tests on the PC |
+| `pixi run fw-build` | Build the ESP32-S3 firmware |
+| `pixi run fw-flash --upload-port COMx` | Build and flash the ESP32-S3 |
 
 ## Documentation
 
 - [Requirements, fault catalog, test cases and roadmap](docs/requirements.md)
+- [ESP32-S3 receiver test catalog](docs/esp32-rx-test-catalog.md)
 - [INAV setup guide](docs/inav-setup-guide.md)
+- [Bench wiring](hardware/wiring.md)
+- [ESP32-S3 receiver firmware](esp32-rx/README.md)
 - [Decision log](docs/decisions.md)
+- [Progress log](docs/progress-log.md)
 - [Getting started with Claude Code](docs/getting-started-with-claude-code.md)
 
 ## License
