@@ -2,7 +2,7 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
-## 2026-12-17: ESP32-S3 on the bench, baseline applied, first scripted runway takeoff
+## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites
 
 ### Done
 
@@ -44,6 +44,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - INAV applies `rc_expo` before the ANGLE target: the harness's angles were 30 % small until it inverted the curve (D-023).
 - INAV's landing turn point sits max(4 x loiter radius, approach length / 2) beside final: 200 m here, less than the ~310 m a 180 deg turn needs at 33 m/s.
+- INAV's autoland glide only holds the landing course; it does not track the runway line (`navigation.c`, `NAV_STATE_FW_LANDING_GLIDE`). Final-approach speed comes from `nav_fw_cruise_thr`; the pitch-to-throttle modifier barely changes it.
+- After a failsafe landing INAV blocks arming (`FS`) until it has had 30 s of good RC (`failsafe.c`).
+- INAV turns home from failsafe at once, at exactly `nav_fw_bank_angle`, and loses about 15 m in a 35 deg turn.
 
 - The heading drifted from 39° to 20° during rotation before the roll-stick heading hold caught it. Harmless here, but watch it on repeated runs.
 - The baseline keeps `mag_hardware = NONE` (compass off, by design), while all earlier bridge flights ran the XITL config with `FAKE`. The bridge's magnetometer is now ignored by the FC.
@@ -51,11 +54,20 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - POSHOLD settled about 2 m below the handover height.
 - The owner's X-Plane setup puts the aircraft back on the runway about 10 s after a crash, so the disarm at the end of a run already resets it. That makes unattended repeats possible before the Web API reset exists.
 
+### Where we stopped
+
+- Branch `runway-takeoff`, pushed; `main` not yet fast-forwarded to it (owner to decide).
+- FC: baseline + `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`): 600 m final, pitch2throttle modifier 200, glide from 8 m, intercept 30 deg, tracking deadband 1 m (no effect; put back to INAV's 2 m with the next config apply). ESP32-S3 receiver active.
+- X-Plane: GE99 runway 05, weather overridden to clear and calm.
+- Landing tuning paused (owner): limits kept as guessed, so TC-003 fails on the centreline checks by design for now. Unexplained: two approach heights (touchdown 141-143 m or 247-255 m past the aim point).
+
 ### Next
 
-- Autoland tuning (TC-003): calm X-Plane wind, a longer final against the base-to-final overshoot, then approach speed (E2).
-- Log `diff all` and the harness commit with every run (SYS-CFG-002).
-- Tune the takeoff guesses from the logs: rotate speed, climb angle, handover height.
+- Suite: count only TC-101's own checks toward its verdict and report its landing grade (option (a), D-024).
+- Failsafe timing: one TC-101 run measured exactly the 1.0 s limit with status read every 0.2 s; read it finer around the cut.
+- TC-102 (link restored during RTH), then the bridge fault layer and mission upload for TC-201 and TC-202 (GPS).
+- Log `diff all` and the harness commit with every run (SYS-CFG-002); the suite records only the commit and the last applied config.
+- Fast-forward `main` to `runway-takeoff`.
 
 ## 2026-12-16: Bench stand, ESP32-S3 groundwork
 
