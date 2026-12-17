@@ -51,6 +51,7 @@ set nav_fw_land_glide_alt = 800            # motor off at 8 m (default 2 m; E3)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
 set nav_fw_land_final_approach_pitch2throttle_mod = 200   # 20 us throttle cut per deg nose-down on final (default 100; E2)
 set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the plane heads straight for the aim point instead of along the runway line
+set nav_fw_wp_tracking_max_angle = 30      # intercept the line at 30 deg at most (default 60; E4)
 ```
 
 **Landing altitude.** Without a rangefinder INAV measures the landing altitude from its altitude estimate above home, not above the ground (`getLandAltitude()`), so the variant uses sea-level reference 0 and lands at home altitude. Truth from the takeoff runs shows X-Plane's airport area flat at 818.9 m MSL from 100 m before the 05 threshold to 400 m past it and 300 m either side; the aim point at 600 m and the far end are not measured yet. The first landing run logs them.
@@ -190,7 +191,27 @@ Two landings at 8 m (`runs/takeoff-20261217-150723`, `-151034`), against the two
 - **Lateral error grows in the glide.** INAV's glide does not track the runway line: it only holds the landing course (`navigation.c`, `NAV_STATE_FW_LANDING_GLIDE`: `setDesiredPosition(NULL, course, NAV_POS_UPDATE_HEADING)`). The aircraft enters the glide still crossing the line from the base-turn overshoot, heading 45-46 deg against 39.6, and the heading hold brings it back only to 44 deg in the 6 s glide. INAV's heading matched truth to 0.1 deg, so the estimate is not the cause.
 - **Kept at 8 m** for the speed; the lateral fault is the S-turn after the base turn, which has to settle before the glide starts.
 
-Next experiments: a gentler line intercept (E4, `nav_fw_wp_tracking_max_angle` 60 to 30) so the aircraft is on the line and on heading when the glide starts, then glide pitch (E5), all with X-Plane's wind fixed.
+### E4, line intercept: `nav_fw_wp_tracking_max_angle` 60 against 30 deg
+
+Two landings at 30 deg (`runs/takeoff-20261217-151614`, `-151927`), against the two E3 landings at 60. Calm wind, 600 m final, modifier 200, glide from 8 m.
+
+| | E3 (60 deg) | E4 run 1 (30 deg) | E4 run 2 (30 deg) |
+| --- | --- | --- | --- |
+| Final approach track error | 6.9-7.5 deg | 2.1 deg | 2.2 deg |
+| Worst offset over the last 200 m before the aim point | 21-26 m left | 4.7 m right | 6.6 m right |
+| Offset at the aim point (glide start) | 1.7-2.8 m | 3.3 m right | 3.5 m right |
+| Touchdown past aim point | 131-133 m | 256 m | 143 m |
+| Touchdown off centreline | 5.6-11.0 m (FAIL) | 6.5 m (FAIL) | 6.5 m (FAIL) |
+| Touchdown speed | 21.4-21.7 m/s | 21.1 m/s | 21.1 m/s |
+| Sink at touchdown | 1.7-1.8 m/s | 1.8 m/s | 1.8 m/s |
+| Stop off centreline | 10.2-13.0 m (FAIL) | 10.6 m (FAIL) | 9.8 m (FAIL) |
+
+- **The S-turn is gone.** The aircraft converges from the right without crossing the line and holds it: track error down from 7 to 2 deg. Kept at 30.
+- **A steady 3 m right of the centreline on final.** The GPS INAV receives matches truth across the runway to 0.4 m, so this is INAV's tracking, not its estimate: `nav_fw_wp_tracking_accuracy = 2` leaves the track uncorrected within 2 m of the line, and `fwapproach` takes whole degrees, so INAV's line runs at 40 deg against the runway's 39.6.
+- **Drift to the right in the glide.** Heading 40.8-41 deg at the glide start, 42.6-43 deg near touchdown, with the course over ground following: the motor-off aircraft yaws right faster than INAV's heading hold corrects. Over the 140-250 m glide that adds 2-3 m.
+- **Run 1 was 13 m high on final** (44.7 m AGL 350 m before the aim point, against 31.4 m in run 2) and touched down 256 m past the aim point, inside the 300 m limit. Not yet explained; watch it.
+
+Next experiments: a tighter tracking deadband (E5, `nav_fw_wp_tracking_accuracy` 2 to 1 m), then glide pitch (E6), all with X-Plane's wind fixed.
 
 ## Before more landings
 

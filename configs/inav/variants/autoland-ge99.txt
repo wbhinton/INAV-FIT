@@ -30,3 +30,5 @@ set nav_fw_land_final_approach_pitch2throttle_mod = 200
 
 # Hold the runway line on final, not just head for the aim point (INAV's landing doc recommends it).
 set nav_fw_wp_tracking_accuracy = 2
+# Steepest intercept back onto the line: 30 deg (default 60) to damp the S-turn after the base turn (E4).
+set nav_fw_wp_tracking_max_angle = 30

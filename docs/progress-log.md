@@ -25,6 +25,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Calm-wind landings** (X-Plane weather set to calm): with the 350 m final the overshoot stayed (`runs/takeoff-20261217-143052`, 4 checks FAIL), so it is the geometry. A 600 m final (`configs/applied/2026-12-17-skystarsf722hdpro-3.txt`) halved the track error and touched down at 0.9 m/s sink, 5.5 m off the centreline (limit 5): FAIL on 2 checks (`runs/takeoff-20261217-144806`).
 - **E2, approach speed** (`nav_fw_land_final_approach_pitch2throttle_mod` 200, `configs/applied/2026-12-17-skystarsf722hdpro-4.txt`): two landings, both within 1 m and 0.2 m/s of each other, but only 0.4 m/s slower than at 100. On a 5 deg final the modifier cuts just 40 us; speed comes from the cruise throttle.
 - **E3, glide start at 8 m** (`configs/applied/2026-12-17-skystarsf722hdpro-5.txt`, `runs/takeoff-20261217-150723`, `-151034`): touchdown 21.5 m/s instead of 27, rollout 138 m instead of 190, but sink 1.8 m/s. Off centreline 5.6-11 m: INAV's glide only holds the landing course, so the aircraft, still crossing the line at 5 deg from the base-turn S-turn, keeps drifting.
+- **E4, line intercept at 30 deg** (`configs/applied/2026-12-17-skystarsf722hdpro-6.txt`, `runs/takeoff-20261217-151614`, `-151927`): the S-turn is gone (track error 2 deg instead of 7), but the aircraft holds 3 m right of the centreline on final (2 m tracking deadband, 40 deg line against a 39.6 deg runway) and yaws right in the glide: touchdown 6.5 m off the centreline in both runs.
 
 ### Learned
 
