@@ -22,6 +22,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Autoland variant applied** (`configs/applied/2026-12-17-skystarsf722hdpro-2.txt`) after fixing the read-back of settings a variant overrides.
 - **E0 slow flight and E0b glide** (`--program slowflight|glide`): minimum flying speed about 12-13 m/s; idle glide at INAV's default 0 deg pitch about 18 m/s with 1.6 m/s sink ([autoland.md](autoland.md)).
 - **First autoland** (`--end land`, `runs/takeoff-20261217-112601`): RTH, wind loiter, pattern, touchdown and INAV's own disarm. Landed on 23 because X-Plane had 2.6 m/s of wind; the base-to-final turn overshot and it touched down 14 m off the centreline at 27 m/s. Graded FAIL by the new `pixi run grade-landing`.
+- **Calm-wind landings** (X-Plane weather set to calm): with the 350 m final the overshoot stayed (`runs/takeoff-20261217-143052`, 4 checks FAIL), so it is the geometry. A 600 m final (`configs/applied/2026-12-17-skystarsf722hdpro-3.txt`) halved the track error and touched down at 0.9 m/s sink, 5.5 m off the centreline (limit 5): FAIL on 2 checks (`runs/takeoff-20261217-144806`).
 
 ### Learned
 

@@ -46,7 +46,7 @@ safehome 0 1 349130632 -834605710          # 600 m past the 05 threshold
 # fwapproach <idx> <approach alt cm> <land alt cm> <0 left/1 right> <heading1> <heading2> <sea level ref>
 fwapproach 0 5000 0 0 40 0 0               # 50 m approach, land at home altitude, left pattern, 40 deg or 220 deg by wind
 fwapproach 8 5000 0 0 40 0 0               # the same for a mission's LAND waypoint (mission 1)
-set nav_fw_land_approach_length = 35000    # 350 m final (default)
+set nav_fw_land_approach_length = 60000    # 600 m final, from the 05 threshold; turn offset 300 m (default 350 m overshot, E1 and E1b)
 set nav_fw_land_glide_alt = 200            # motor off at 2 m (default)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
 set nav_fw_land_final_approach_pitch2throttle_mod = 100   # (default; tune for approach speed)
@@ -132,7 +132,27 @@ RTH, about 150 s of loiter at 45-49 m (wind estimate), pattern, touchdown, FC di
 - **The base-to-final turn overshot.** The turn point was 200 m to the side of final (max(4 x 50 m loiter radius, 350 m / 2)), but a 180 deg turn at 33 m/s and 35 deg bank needs about 310 m. The aircraft swung 110 m through the runway line and S-turned back, so it never settled on final: track 24 deg off the runway over the last 200 m, touchdown 14 m left of the centreline (off the 15 m runway), rolled back onto it.
 - **Fast and long.** Final at 34 m/s with the motor at 55 %; touchdown 152 m past the aim point at 27 m/s ground speed; 239 m rollout. Sink 0.7 m/s, bank 4 deg, bounce 0.5 m: gentle.
 
-Next experiments: a longer final (`nav_fw_land_approach_length` 600 m also widens the turn offset to 300 m), then approach speed (E2), all with X-Plane's wind fixed.
+### E1b and E1c, calm wind: 350 m against 600 m final
+
+X-Plane weather set to clear and calm; INAV landed on 05 both times.
+
+| | E1b, 350 m final (`runs/takeoff-20261217-143052`) | E1c, 600 m final (`runs/takeoff-20261217-144806`) |
+| --- | --- | --- |
+| Final approach track error | 16.5 deg (FAIL) | 7.8 deg |
+| Touchdown past aim point | 157 m | 136 m |
+| Touchdown off centreline | 8.7 m (FAIL) | 5.5 m (FAIL, limit 5) |
+| Touchdown speed | 34.5 m/s | 27.5 m/s |
+| Sink at touchdown | 2.8 m/s (FAIL) | 0.9 m/s |
+| Heading off runway at touchdown | 9.8 deg | 4.1 deg |
+| Rollout | 266 m | 193 m |
+| Stop off centreline | 11.2 m (FAIL) | 11.5 m (FAIL) |
+| FC disarm after stop | 2.9 s | 2.7 s |
+
+- **The overshoot happens in calm air too**, so it is the geometry, not the wind. The 600 m final (turn offset 300 m) fixed most of it: track error halved, touchdown slower and softer.
+- **The stop is off the centreline because of the rollout heading.** The aircraft touches down 4 deg off the runway heading and rolls about 190 m in a straight line with nobody steering; 190 m x sin 4 deg is 13 m. Only a straighter final reduces it.
+- **Still fast.** 27.5 m/s at touchdown, more than twice the stall speed: approach speed (E2) is next.
+
+Next experiments: approach speed (E2, `nav_fw_land_final_approach_pitch2throttle_mod`), then glide pitch (E3), all with X-Plane's wind fixed.
 
 ## Before more landings
 
