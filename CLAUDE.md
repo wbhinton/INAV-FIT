@@ -59,6 +59,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | `bridge/` | X-Plane <-> FC bridge (Python first, Rust if needed) |
 | `harness/` | Orchestrator, grader, report and trace-matrix generator |
 | `esp32-rx/` | ESP32-S3 CRSF receiver emulator firmware |
+| `hardware/` | 3D-printed parts: `bench-stand/` holds the FC, ESP32-S3, receiver and antenna (FreeCAD script, STEP, STL) |
 | `tests/` | Unit tests and tool-qualification tests for the harness itself |
 
 ## Development commands

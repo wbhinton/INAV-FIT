@@ -2,6 +2,16 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-16: Bench stand
+
+### Done
+
+- **Bench stand** (`hardware/bench-stand/`): a parametric FreeCAD script (`bench_stand.py`, also writes STEP, STL and an `.FCStd`) for a compact 68 x 47 mm stand. The FC sits on standoffs (30.5 x 30.5 mm pattern) with the ELRS receiver (23 x 13 mm) under it, the ESP32-S3 SuperMini sits beside it with its USB-C off the plate edge, and the 53 mm u.FL dipole snaps into clips along the front edge. Both USB-C ports stay reachable. Zip ties run through tunnels in the plate top, so nothing passes underneath and the stand sits flat.
+
+### Next
+
+- Print it and check the ESP32-S3 fit, the receiver pocket size and the FC USB-C clearance; update the defaults in the README to measured values.
+
 ## 2026-12-14: Phase 0, first flights on our own bridge
 
 ### Done

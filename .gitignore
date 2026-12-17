@@ -21,3 +21,5 @@ Thumbs.db
 .DS_Store
 # Brainstorm archive (contents already unpacked into the repo)
 inav-hitl-fault-injection.zip
+# FreeCAD backups
+*.FCBak
