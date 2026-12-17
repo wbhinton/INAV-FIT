@@ -143,7 +143,10 @@ class RunwayConfig:
     """Sequence parameters. (guess) values come from the requirements, to tune in TC-002."""
 
     start_mode: NavMode = NavMode.POSHOLD
-    prearm_timeout_s: float = 30.0
+    # After a failsafe landing INAV blocks arming (FS) until it has had 30 s of
+    # good RC (failsafe.c, PERIOD_OF_30_SECONDS); 30 s here missed it by a hair
+    # after every TC-101 run (suite first-hour, 17 Dec 2026).
+    prearm_timeout_s: float = 45.0
     ready_hold_s: float = 1.0  # arming gate must hold this long (status is polled)
     arm_timeout_s: float = 1.0  # TC-002: armed within 1 s
     # Control check: each stick half deflected for this long, then the X-Plane

@@ -30,6 +30,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Landing tuning paused** (owner's call): good enough as a baseline for the fault tests.
 - **Suite runner and TC-101 built** (D-024, SYS-SCN-008): `pixi run suite suites/first-hour.toml` (3 x TC-002, 5 x TC-003, 5 x TC-101); `--program link-loss` cuts the RC link in NAV CRUISE and leaves INAV's failsafe to RTH and land; `pixi run grade-link-loss`.
 - **First TC-101 flight** (`runs/takeoff-20261217-154401`, attended): FAILSAFE and NAV RTH 0.86 s after the cut, INAV turned home at once at a steady 35 deg bank (13.7 s for 140 deg; the guessed 10 s limit was replaced by a turn-rate-based one), lost 15 m in the turn, then landed on the runway 2.1 m off the centreline and disarmed by itself. TC-101: PASS.
+- **First unattended suite** (`runs/suite-first-hour-20261217-154711`, 13 runs in 31 min, 0 rig errors). TC-002 2 PASS, 1 INVALID; TC-003 5 FAIL; TC-101 3 FAIL (landing only), 2 INVALID.
+  - All three INVALIDs were `FS` at pre-arm, each on the run after a failsafe landing: INAV blocks arming until it has had 30 s of good RC after a failsafe landing (`failsafe.c`, `PERIOD_OF_30_SECONDS`), and the pre-arm gate gave up at 30 s. Gate raised to 45 s.
+  - Takeoffs (10 flown): liftoff 28.5-29.3 m, max bank 15.1-15.6 deg, T0 20.0-20.5 s after arming (23.4 s with the 60 m handover).
+  - TC-101 RTH part, 3 of 3 PASS: failsafe 0.82-0.94 s after the cut (limit 1.0 s, status seen every 0.2 s), turn starts 0.2-0.3 s after failsafe, course home after 13.7-13.8 s (limit 16.4 s), max bank 35.6 deg, 15 m height loss in the turn (min 44-45 m AGL), INAV landed and disarmed every time.
+  - Landings (8): touchdown 21 m/s, sink 1.8 m/s, heading 3.4-3.5 deg right of the runway every time. Touchdown 250-256 m past the aim point in 7 of 8 (the high approach), 145 m in one. Off the centreline 6.2-6.9 m in TC-003 but 1.9-4.3 m in TC-101, whose RTH reaches the pattern from another side. Every landing stopped 9.3-11.5 m off the centreline, past the runway edge.
 
 ### Learned
 
