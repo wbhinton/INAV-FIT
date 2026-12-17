@@ -47,7 +47,7 @@ safehome 0 1 349130632 -834605710          # 600 m past the 05 threshold
 fwapproach 0 5000 0 0 40 0 0               # 50 m approach, land at home altitude, left pattern, 40 deg or 220 deg by wind
 fwapproach 8 5000 0 0 40 0 0               # the same for a mission's LAND waypoint (mission 1)
 set nav_fw_land_approach_length = 60000    # 600 m final, from the 05 threshold; turn offset 300 m (default 350 m overshot, E1 and E1b)
-set nav_fw_land_glide_alt = 200            # motor off at 2 m (default)
+set nav_fw_land_glide_alt = 800            # motor off at 8 m (default 2 m; E3)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
 set nav_fw_land_final_approach_pitch2throttle_mod = 200   # 20 us throttle cut per deg nose-down on final (default 100; E2)
 set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the plane heads straight for the aim point instead of along the runway line
@@ -171,7 +171,26 @@ Two landings at 200 (`runs/takeoff-20261217-145313`, `-145625`), compared with E
 - **The final is still converging at touchdown.** The aircraft rolls out of the base turn 25 m left of the centreline 200 m before the aim point, crosses the line near the aim point, and touches down 5 m right, heading 4 deg right. The rollout carries that on to 11.5 m right.
 - **Kept at 200**: no worse, slightly shorter landings.
 
-Next experiments: a higher glide start (E3, `nav_fw_land_glide_alt`: the motor stops at 2 m now, too late to lose speed), then a gentler line intercept (`nav_fw_wp_tracking_max_angle`), all with X-Plane's wind fixed.
+### E3, glide start: `nav_fw_land_glide_alt` 2 m against 8 m
+
+Two landings at 8 m (`runs/takeoff-20261217-150723`, `-151034`), against the two E2 landings at 2 m. Calm wind, 600 m final, modifier 200.
+
+| | E2 (2 m), both runs | E3 run 1 (8 m) | E3 run 2 (8 m) |
+| --- | --- | --- | --- |
+| Motor off | ~75 m past the aim point | at the aim point | at the aim point |
+| Touchdown speed | 27.1-27.3 m/s | 21.4 m/s | 21.7 m/s |
+| Touchdown past aim point | 126-127 m | 133 m | 131 m |
+| Sink at touchdown | 0.8 m/s | 1.8 m/s | 1.7 m/s (limit 2.0) |
+| Touchdown off centreline | 5.0-5.9 m | 11.0 m (FAIL) | 5.6 m (FAIL) |
+| Rollout | 190-191 m | 135 m | 142 m |
+| Stop off centreline | 11.5-11.6 m (FAIL) | 13.0 m (FAIL) | 10.2 m (FAIL) |
+
+- **Slower and shorter:** touchdown 5.5 m/s slower, rollout 50 m shorter.
+- **Harder:** at idle with glide pitch 0 the nose sags from -1 to -4 deg during the glide (as in E0b), so sink at touchdown doubles to just under the limit. A higher `nav_fw_land_glide_pitch` should flatten it and slow the aircraft further.
+- **Lateral error grows in the glide.** INAV's glide does not track the runway line: it only holds the landing course (`navigation.c`, `NAV_STATE_FW_LANDING_GLIDE`: `setDesiredPosition(NULL, course, NAV_POS_UPDATE_HEADING)`). The aircraft enters the glide still crossing the line from the base-turn overshoot, heading 45-46 deg against 39.6, and the heading hold brings it back only to 44 deg in the 6 s glide. INAV's heading matched truth to 0.1 deg, so the estimate is not the cause.
+- **Kept at 8 m** for the speed; the lateral fault is the S-turn after the base turn, which has to settle before the glide starts.
+
+Next experiments: a gentler line intercept (E4, `nav_fw_wp_tracking_max_angle` 60 to 30) so the aircraft is on the line and on heading when the glide starts, then glide pitch (E5), all with X-Plane's wind fixed.
 
 ## Before more landings
 
