@@ -49,7 +49,7 @@ fwapproach 8 5000 0 0 40 0 0               # the same for a mission's LAND waypo
 set nav_fw_land_approach_length = 60000    # 600 m final, from the 05 threshold; turn offset 300 m (default 350 m overshot, E1 and E1b)
 set nav_fw_land_glide_alt = 200            # motor off at 2 m (default)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
-set nav_fw_land_final_approach_pitch2throttle_mod = 100   # (default; tune for approach speed)
+set nav_fw_land_final_approach_pitch2throttle_mod = 200   # 20 us throttle cut per deg nose-down on final (default 100; E2)
 set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the plane heads straight for the aim point instead of along the runway line
 ```
 
@@ -152,7 +152,26 @@ X-Plane weather set to clear and calm; INAV landed on 05 both times.
 - **The stop is off the centreline because of the rollout heading.** The aircraft touches down 4 deg off the runway heading and rolls about 190 m in a straight line with nobody steering; 190 m x sin 4 deg is 13 m. Only a straighter final reduces it.
 - **Still fast.** 27.5 m/s at touchdown, more than twice the stall speed: approach speed (E2) is next.
 
-Next experiments: approach speed (E2, `nav_fw_land_final_approach_pitch2throttle_mod`), then glide pitch (E3), all with X-Plane's wind fixed.
+### E2, approach speed: `nav_fw_land_final_approach_pitch2throttle_mod` 100 against 200
+
+Two landings at 200 (`runs/takeoff-20261217-145313`, `-145625`), compared with E1c at 100. Calm wind, 600 m final.
+
+| | E1c, mod 100 | E2 run 1, mod 200 | E2 run 2, mod 200 |
+| --- | --- | --- | --- |
+| FC throttle on final (us) | ~1558 | ~1515 | ~1516 |
+| TAS on final | 33.2 m/s | 32.5 m/s | 32.5 m/s |
+| Touchdown speed | 27.5 m/s | 27.3 m/s | 27.1 m/s |
+| Touchdown past aim point | 136 m | 127 m | 126 m |
+| Touchdown off centreline | 5.5 m (FAIL) | 5.9 m (FAIL) | 5.0 m |
+| Sink at touchdown | 0.9 m/s | 0.8 m/s | 0.8 m/s |
+| Stop off centreline | 11.5 m (FAIL) | 11.6 m (FAIL) | 11.5 m (FAIL) |
+
+- **The modifier barely slows the aircraft.** The final descends at about 5 deg nose-down, so doubling the modifier cuts only about 40 us more throttle (10 x 5 deg x 2 against x 1). Even the maximum, 400, would leave about 1475 us, near the 1400 us that gives 26 m/s in level flight. Final-approach speed is set by `nav_fw_cruise_thr`, and INAV's autoland has no airspeed target.
+- **The runs repeat closely**: touchdown within 1 m along the runway and 1 m across, speed within 0.2 m/s.
+- **The final is still converging at touchdown.** The aircraft rolls out of the base turn 25 m left of the centreline 200 m before the aim point, crosses the line near the aim point, and touches down 5 m right, heading 4 deg right. The rollout carries that on to 11.5 m right.
+- **Kept at 200**: no worse, slightly shorter landings.
+
+Next experiments: a higher glide start (E3, `nav_fw_land_glide_alt`: the motor stops at 2 m now, too late to lose speed), then a gentler line intercept (`nav_fw_wp_tracking_max_angle`), all with X-Plane's wind fixed.
 
 ## Before more landings
 
