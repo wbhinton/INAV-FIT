@@ -40,6 +40,7 @@ from bridge.sensors import SensorConfig, SensorEncoder
 from bridge.serial_link import Transport, identify_fc, open_serial_link
 from bridge.xplane_truth import TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT
+from harness.link_loss import LinkLoss, LinkLossConfig
 from harness.rc_map import NavMode, RcCommand
 from harness.runway import Observation, RunwayConfig, RunwaySequence, Verdict
 from harness.rx_link import RxLink, RxLinkError
@@ -88,6 +89,7 @@ class RunwayPilot:
         self.log = log
         self._t0_ns = time.perf_counter_ns()
         self._events_shown = 0
+        self._link_on = True  # the transmitter is on when the sequence starts
 
     @property
     def done(self) -> bool:
@@ -112,11 +114,16 @@ class RunwayPilot:
         cmd: RcCommand = self.sequence.step(observation(now, truth, reply, ratios, fc_status))
         channels = cmd.channels()
         self.rx.hold(channels)
+        want = self.sequence.link_on
+        if want != self._link_on:  # an RC link fault starts or ends (TC-101)
+            self.rx.command("TX ON" if want else "TX OFF")
+            self._link_on = want
         for t, msg in self.sequence.events[self._events_shown :]:
             self._print(f"[{t:7.2f} s] {msg}")
         self._events_shown = len(self.sequence.events)
         return {
             "phase": self.sequence.phase.value,
+            "rc_link": int(self._link_on),
             **{f"rc_ch{i + 1}": v for i, v in enumerate(channels[:12])},
         }
 
@@ -173,10 +180,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--program",
-        choices=("hold", "slowflight", "glide"),
+        choices=("hold", "slowflight", "glide", "link-loss"),
         default="hold",
-        help="step 8: hold the start mode for --test-seconds, E0 slow flight or E0b glide sweep",
+        help="step 8: hold the start mode for --test-seconds, E0 slow flight, E0b glide sweep,"
+        " or TC-101 (RC link cut in cruise; use with --end land)",
     )
+    link_defaults = LinkLossConfig()
+    parser.add_argument(
+        "--outbound-heading",
+        type=float,
+        default=link_defaults.outbound_heading_deg,
+        help="link-loss: deg",
+    )
+    parser.add_argument("--cruise-seconds", type=float, default=link_defaults.cruise_s,
+                        help="link-loss: NAV CRUISE time before the cut")  # fmt: skip
     parser.add_argument(
         "--end",
         choices=("disarm", "land"),
@@ -200,6 +217,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         land_timeout_s=args.land_timeout,
     )
     bridge_cfg = BridgeConfig(duration_s=args.max_seconds)
+    if args.program == "link-loss":  # FC modes every 0.2 s, not 0.5 s: failsafe timing
+        bridge_cfg = replace(bridge_cfg, fc_poll_hz=10.0)
     sensor_cfg = SensorConfig()
     xplane_addr = (args.xplane_host, XPLANE_PORT)
 
@@ -222,7 +241,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     slow = SlowFlight() if args.program == "slowflight" else None
     glide = GlideSweep() if args.program == "glide" else None
-    sequence = RunwaySequence(config, program=slow or glide)
+    link_loss = (
+        LinkLoss(
+            replace(
+                link_defaults,
+                outbound_heading_deg=args.outbound_heading,
+                cruise_s=args.cruise_seconds,
+            )
+        )
+        if args.program == "link-loss"
+        else None
+    )
+    sequence = RunwaySequence(config, program=slow or glide or link_loss)
     rx_info: dict[str, str] = {}
     rx_status: dict[str, str] = {}
     result = None
@@ -291,6 +321,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reason": sequence.reason,
         "metrics": sequence.metrics,
         "program": args.program,
+        "link_loss_config": (
+            {k: str(v) for k, v in asdict(link_loss.config).items()} if link_loss else None
+        ),
         "speed_points": [asdict(pt) for pt in slow.points] if slow is not None else [],
         "glide_points": [asdict(gp) for gp in glide.points] if glide is not None else [],
         "events": [f"{t:.2f} {msg}" for t, msg in sequence.events],

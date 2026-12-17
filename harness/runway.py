@@ -194,7 +194,13 @@ class RunwayConfig:
 
 
 class TestProgram(Protocol):
-    """What step 8 flies after T0, in place of holding the start mode."""
+    """What step 8 flies after T0, in place of holding the start mode.
+
+    A program may also have ``link_on`` (False: the pilot turns the
+    transmitter off, an RC link fault), ``invalid_reason`` (non-empty when it
+    ends: the run is INVALID) and ``end_action`` (overrides the run's step 9
+    when it is not None). The sequence reads them with ``getattr``.
+    """
 
     events: list[tuple[float, str]]
     metrics: dict[str, float]
@@ -237,6 +243,15 @@ class RunwaySequence:
     @property
     def done(self) -> bool:
         return self.phase is Phase.DONE
+
+    @property
+    def link_on(self) -> bool:
+        """Whether the transmitter should be on: a program may cut the link in
+        steps 8 and 9; anywhere else, ending a run included, it is on, so the
+        disarm reaches the FC."""
+        if self.program is None or self.phase not in (Phase.TEST, Phase.LAND):
+            return True
+        return bool(getattr(self.program, "link_on", True))
 
     def step(self, obs: Observation) -> RcCommand:
         """Advance on one observation; return the transmitter state to hold."""
@@ -484,6 +499,10 @@ class RunwaySequence:
             self.metrics.update(self.program.metrics)
             if cmd is not None:
                 return cmd
+            reason = str(getattr(self.program, "invalid_reason", ""))
+            if reason:
+                self._invalid(obs.t_s, reason)
+                return RcCommand()
             self._event(obs.t_s, f"test program finished ({t:.0f} s after T0)")
             return self._finish_test(obs)
         if t >= self.config.test_s:
@@ -492,7 +511,8 @@ class RunwaySequence:
         return self._nav_command()
 
     def _finish_test(self, obs: Observation) -> RcCommand:
-        if self.config.end_action == "land":  # COMPLETE once the landing step ends
+        action = getattr(self.program, "end_action", None) or self.config.end_action
+        if action == "land":  # COMPLETE once the landing step ends
             self._goto(obs.t_s, Phase.LAND)
             return self._land_command()
         self.verdict = Verdict.COMPLETE

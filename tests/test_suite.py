@@ -1,0 +1,100 @@
+"""Offline tests of the unattended suite runner (SYS-SCN-008)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from harness.suite import Entry, Suite, load_suite, run_suite, write_reports
+
+
+class FakeTakeoff:
+    """Stands in for ``python -m harness.takeoff``: writes a log and a run directory."""
+
+    def __init__(self, root: Path, script: Sequence[tuple[int | None, str]]) -> None:
+        self.root = root
+        self.script = list(script)  # (exit code, verdict) per run
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: Sequence[str], log: Path, timeout_s: float) -> int | None:
+        self.calls.append(list(argv))
+        code, verdict = self.script.pop(0)
+        run = self.root / f"run{len(self.calls)}"
+        if verdict:
+            run.mkdir()
+            (run / "summary.json").write_text(json.dumps(
+                {"verdict": verdict, "reason": "" if verdict == "COMPLETE" else "gate missed",
+                 "metrics": {"arm_latency_s": 0.04}}))  # fmt: skip
+            log.write_text(f"... flying ...\nLogs: {run}\n", encoding="utf-8")
+        else:
+            log.write_text("Cannot open the ESP32-S3 on COM3\n", encoding="utf-8")
+        return code
+
+
+def suite(*entries: Entry, max_rig_errors: int = 2) -> Suite:
+    return Suite("t", entries, run_timeout_s=60.0, max_rig_errors=max_rig_errors)
+
+
+def test_runs_every_entry_with_its_args_and_classifies(tmp_path: Path) -> None:
+    fake = FakeTakeoff(tmp_path, [(0, "COMPLETE"), (3, "INVALID"), (0, "COMPLETE")])
+    s = suite(Entry("TC-002", 2, ("--test-seconds", "30")), Entry("TC-009", 1, ("--x",)))
+    results, stopped = run_suite(s, ["--port", "COM11"], tmp_path, launch=fake, echo=lambda _: None)
+    assert stopped == ""
+    assert [r.outcome for r in results] == ["PASS", "INVALID", "PASS"]
+    assert fake.calls[0][-6:-2] == ["--port", "COM11", "--test-seconds", "30"]
+    assert "--note" in fake.calls[2] and "TC-009 run 1 of 1" in fake.calls[2][-1]
+    assert results[1].reason == "gate missed"
+
+
+def test_a_failed_grader_is_a_fail(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from harness import suite as suite_mod
+    from harness.landing_grade import Check, Grade
+
+    def fake_grade(run: Path) -> Grade:
+        return Grade(False, [Check("touchdown off centreline (m)", 6.5, "<= 5.0", False)], {})
+
+    monkeypatch.setitem(suite_mod.GRADERS, "landing", fake_grade)
+    fake = FakeTakeoff(tmp_path, [(0, "COMPLETE")])
+    results, _ = run_suite(suite(Entry("TC-003", 1, (), ("landing",))), [], tmp_path,
+                           launch=fake, echo=lambda _: None)  # fmt: skip
+    assert results[0].outcome == "FAIL"
+    assert results[0].failed_checks == ["landing: touchdown off centreline (m) 6.5 (<= 5.0)"]
+
+
+def test_stops_after_rig_errors_in_a_row(tmp_path: Path) -> None:
+    fake = FakeTakeoff(tmp_path, [(1, ""), (0, "COMPLETE"), (None, ""), (1, ""), (0, "COMPLETE")])
+    results, stopped = run_suite(suite(Entry("TC-002", 5, ())), [], tmp_path,
+                                 launch=fake, echo=lambda _: None)  # fmt: skip
+    assert [r.outcome for r in results] == ["ERROR", "PASS", "ERROR", "ERROR"]
+    assert "2 rig errors in a row" in stopped
+    assert "time limit" in results[2].reason
+
+
+def test_reports(tmp_path: Path) -> None:
+    fake = FakeTakeoff(tmp_path, [(0, "COMPLETE"), (3, "INVALID")])
+    s = suite(Entry("TC-002", 2, ()))
+    results, stopped = run_suite(s, [], tmp_path, launch=fake, echo=lambda _: None)
+    write_reports(tmp_path, s, results, stopped, {"harness commit": "abc1234"})
+    md = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "| TC-002 | 2 of 2 | 1 | 0 | 1 | 0 |" in md and "abc1234" in md
+    csv_text = (tmp_path / "results.csv").read_text(encoding="utf-8")
+    assert "arm_latency_s" in csv_text.splitlines()[0]
+
+
+def test_load_suite(tmp_path: Path) -> None:
+    path = tmp_path / "s.toml"
+    path.write_text('[suite]\nname = "x"\n[[run]]\ntest = "TC-003"\nrepeat = 2\n'
+                    'args = ["--end", "land"]\ngraders = ["landing"]\n')  # fmt: skip
+    s = load_suite(path)
+    assert s.name == "x" and s.entries == (Entry("TC-003", 2, ("--end", "land"), ("landing",)),)
+    path.write_text('[[run]]\ntest = "TC-003"\ngraders = ["nope"]\n')
+    with pytest.raises(ValueError, match="nope"):
+        load_suite(path)
+
+
+def test_the_first_hour_suite_loads() -> None:
+    s = load_suite(Path("suites/first-hour.toml"))
+    assert [(e.test, e.repeat) for e in s.entries] == [("TC-002", 3), ("TC-003", 5), ("TC-101", 5)]

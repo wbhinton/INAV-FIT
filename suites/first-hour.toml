@@ -1,0 +1,27 @@
+# First unattended suite (about an hour): takeoffs, landings and RC link loss.
+# FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
+# weather clear and calm. Run: pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3
+
+[suite]
+name = "first-hour"
+run_timeout_s = 900       # per run, reset included
+max_rig_errors = 2        # in a row, then stop: the rig needs a person
+
+[[run]]
+test = "TC-002"
+repeat = 3
+args = ["--test-seconds", "30"]
+
+[[run]]
+test = "TC-003"
+repeat = 5
+args = ["--test-seconds", "15", "--end", "land"]
+graders = ["landing"]
+
+[[run]]
+test = "TC-101"
+repeat = 5
+# Hand over at 60 m so the 30 m floor holds in cruise; the cut comes after 20 s of
+# NAV CRUISE heading 220 deg. The landing is graded as TC-003 alongside.
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss", "landing"]

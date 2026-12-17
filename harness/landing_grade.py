@@ -36,11 +36,13 @@ __all__ = [
     "GE99",
     "Check",
     "Envelope",
+    "Grade",
     "Runway",
     "Sample",
     "along_across",
     "estimate_wind",
     "grade",
+    "grade_run",
     "main",
 ]
 
@@ -246,25 +248,41 @@ def load_run(run: Path) -> tuple[list[Sample], dict[str, float]]:
     return samples, metrics
 
 
+@dataclass(frozen=True, slots=True)
+class Grade:
+    passed: bool
+    checks: list[Check]
+    facts: dict[str, float]
+
+
+def grade_run(run: Path) -> Grade | None:
+    """Grade ``run``, write ``landing-grade.json``; None if it has no landing step."""
+    samples, metrics = load_run(run)
+    if not samples:
+        return None
+    checks, facts = grade(samples, metrics)
+    result = Grade(all(c.passed for c in checks), checks, facts)
+    out = {"verdict": "PASS" if result.passed else "FAIL", "checks": [asdict(c) for c in checks],
+           "facts": facts, "runway": asdict(GE99), "envelope": asdict(Envelope())}  # fmt: skip
+    (run / "landing-grade.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Grade a landing run (TC-003, SYS-GRD-005).")
     parser.add_argument("run", type=Path, help="run directory, e.g. runs/takeoff-20261217-112601")
     args = parser.parse_args(argv)
-    samples, metrics = load_run(args.run)
-    if not samples:
+    result = grade_run(args.run)
+    if result is None:
         print(f"No landing in {args.run} (run with --end land).", file=sys.stderr)
         return 1
-    checks, facts = grade(samples, metrics)
-    passed = all(c.passed for c in checks)
+    facts = result.facts
     print(f"Runway {GE99.name}; landed toward {facts.get('landing_direction_deg', 0):.1f} deg;"
           f" wind {facts['wind_ms']:.1f} m/s from {facts['wind_from_deg']:.0f} deg")  # fmt: skip
-    for c in checks:
+    for c in result.checks:
         print(f"  {'PASS' if c.passed else 'FAIL'}  {c.name}: {c.value:.1f} ({c.limit})")
-    print(f"Landing: {'PASS' if passed else 'FAIL'}")
-    out = {"verdict": "PASS" if passed else "FAIL", "checks": [asdict(c) for c in checks],
-           "facts": facts, "runway": asdict(GE99), "envelope": asdict(Envelope())}  # fmt: skip
-    (args.run / "landing-grade.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
-    return 0 if passed else 2
+    print(f"Landing: {'PASS' if result.passed else 'FAIL'}")
+    return 0 if result.passed else 2
 
 
 if __name__ == "__main__":

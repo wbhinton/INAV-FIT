@@ -58,6 +58,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | `configs/applied/` | `diff all` snapshots taken from real boards |
 | `requirements/` | Machine-readable requirements (YAML, planned) |
 | `scenarios/` | Test scenario files: start state, mission, fault schedule, envelopes, requirement IDs |
+| `suites/` | Unattended suites (TOML): which tests, how many runs, their arguments and graders (`pixi run suite`, D-024) |
 | `missions/` | INAV waypoint missions (mwp/Configurator XML) flown from GE99 Heaven's Landing: the owner's, plus new ones written for specific tests. Altitudes in metres; `parameter3` bit 0 set = MSL, clear = relative to home |
 | `bridge/` | X-Plane <-> FC bridge (Python first, Rust if needed) |
 | `harness/` | Orchestrator, grader, report and trace-matrix generator |
@@ -77,8 +78,10 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run typecheck` | `mypy --strict` over `bridge` and `harness` |
 | `pixi run set-rx esp32 --port COM11` | Switch the receiver UART (`esp32` or `elrs`) through the CLI; asks before `save` (D-017) |
 | `pixi run apply-config --port COM11 --rx esp32` | Wipe the FC and apply the baseline files in one CLI session; reads back before `save`, stores `diff all` in `configs/applied/` |
-| `pixi run takeoff --port COM11 --rx-port COM3` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b |
+| `pixi run takeoff --port COM11 --rx-port COM3` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b; `--program link-loss` flies TC-101 |
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
+| `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |
+| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv` |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 

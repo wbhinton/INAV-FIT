@@ -27,6 +27,8 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **E3, glide start at 8 m** (`configs/applied/2026-12-17-skystarsf722hdpro-5.txt`, `runs/takeoff-20261217-150723`, `-151034`): touchdown 21.5 m/s instead of 27, rollout 138 m instead of 190, but sink 1.8 m/s. Off centreline 5.6-11 m: INAV's glide only holds the landing course, so the aircraft, still crossing the line at 5 deg from the base-turn S-turn, keeps drifting.
 - **E4, line intercept at 30 deg** (`configs/applied/2026-12-17-skystarsf722hdpro-6.txt`, `runs/takeoff-20261217-151614`, `-151927`): the S-turn is gone (track error 2 deg instead of 7), but the aircraft holds 3 m right of the centreline on final (2 m tracking deadband, 40 deg line against a 39.6 deg runway) and yaws right in the glide: touchdown 6.5 m off the centreline in both runs.
 - **E5, tracking deadband 1 m** (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`, `runs/takeoff-20261217-152522`, `-152839`): no effect, still 3 m right. Likely the airframe's right-turning tendency against INAV's position controller. Two of the four landings with the 30 deg intercept came down final 13 m high and touched down 255 m past the aim point.
+- **Landing tuning paused** (owner's call): good enough as a baseline for the fault tests.
+- **Suite runner and TC-101 built** (D-024, SYS-SCN-008): `pixi run suite suites/first-hour.toml` (3 x TC-002, 5 x TC-003, 5 x TC-101); `--program link-loss` cuts the RC link in NAV CRUISE and leaves INAV's failsafe to RTH and land; `pixi run grade-link-loss`.
 
 ### Learned
 
