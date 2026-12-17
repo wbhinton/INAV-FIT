@@ -127,6 +127,17 @@ def test_safehome_and_fwapproach_read_back() -> None:
     assert no_autoland.exited and not no_autoland.saved
 
 
+def test_a_variant_overrides_the_baseline_and_still_saves() -> None:
+    # The baseline sets nav_rth_allow_landing = NEVER, the variant ALWAYS:
+    # only the last write is read back (this failed on the bench, 17 Dec 2026).
+    fake = FakeCli()
+    commands = build_session(config_files("esp32", ["autoland-ge99"]))
+    assert "set nav_rth_allow_landing = NEVER" in commands
+    assert apply_session(session(fake), commands, report=lambda _: None)
+    assert fake.saved
+    assert fake.settings["nav_rth_allow_landing"] == "ALWAYS"
+
+
 def test_autoland_variant_loads() -> None:
     commands = build_session(config_files("esp32", ["autoland-ge99"]))
     assert "safehome 0 1 349130632 -834605710" in commands

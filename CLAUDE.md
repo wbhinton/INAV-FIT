@@ -58,6 +58,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | `configs/applied/` | `diff all` snapshots taken from real boards |
 | `requirements/` | Machine-readable requirements (YAML, planned) |
 | `scenarios/` | Test scenario files: start state, mission, fault schedule, envelopes, requirement IDs |
+| `missions/` | INAV waypoint missions (mwp/Configurator XML) flown from GE99 Heaven's Landing: the owner's, plus new ones written for specific tests. Altitudes in metres; `parameter3` bit 0 set = MSL, clear = relative to home |
 | `bridge/` | X-Plane <-> FC bridge (Python first, Rust if needed) |
 | `harness/` | Orchestrator, grader, report and trace-matrix generator |
 | `esp32-rx/` | ESP32-S3 CRSF receiver emulator firmware |

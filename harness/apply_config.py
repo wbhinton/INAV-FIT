@@ -120,8 +120,30 @@ def _same_tokens(written: str, listed: str) -> bool:
     return len(got) >= len(w) and all(_same_value(x, y) for x, y in zip(w, got, strict=False))
 
 
+def _target(cmd: str) -> str:
+    """What a command writes: a setting name, a table row, a feature or the map.
+    A later command with the same target overrides an earlier one."""
+    words = cmd.split()
+    if words[0] == "set":
+        return "set " + cmd[4:].partition("=")[0].strip().lower()
+    if words[0] == "map":
+        return "map"
+    return " ".join(words[:2])
+
+
+def last_writes(commands: Sequence[str]) -> list[str]:
+    """The commands that decide the final state: the last one per target,
+    in order (a variant overrides the baseline)."""
+    final = {_target(cmd): cmd for cmd in commands if cmd.split()}
+    return list(final.values())
+
+
 def check_readback(cli: CliSession, commands: Sequence[str]) -> list[str]:
-    """Read back every applied command; return one message per mismatch."""
+    """Read back every applied command; return one message per mismatch.
+
+    Only the last write to each setting or table row is checked.
+    """
+    commands = last_writes(commands)
     problems: list[str] = []
     listings: dict[str, list[str]] = {}
 
