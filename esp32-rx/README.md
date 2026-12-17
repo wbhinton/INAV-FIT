@@ -139,7 +139,7 @@ If the USB buffer is full, the firmware drops lines rather than wait, so frame t
 
 ## Not yet done
 
-- A Python driver in `harness/` for this protocol, and decoding of the relayed telemetry.
-- Measuring frame timing on the bench (candidate RX-A6) and channel values end to end through `MSP_RC` (RX-A1).
+- Decoding the relayed telemetry. The Python driver (`harness/rx_link.py`) counts the frames and hands them to a callback.
+- Measuring frame timing on the bench (candidate RX-A6). Channel values arrive at the FC as sent: checked once through `MSP_RC` on 17 Dec 2026 (RX-A1, by hand; no automated test yet).
 - Comparing the ELRS model with the real ELRS receiver on UART1 (candidate RX-A12).
 - Changing the UART baud rate on command (candidate RX-F5).
