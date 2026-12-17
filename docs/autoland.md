@@ -50,7 +50,7 @@ set nav_fw_land_approach_length = 60000    # 600 m final, from the 05 threshold;
 set nav_fw_land_glide_alt = 800            # motor off at 8 m (default 2 m; E3)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
 set nav_fw_land_final_approach_pitch2throttle_mod = 200   # 20 us throttle cut per deg nose-down on final (default 100; E2)
-set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the plane heads straight for the aim point instead of along the runway line
+set nav_fw_wp_tracking_accuracy = 1        # 1 m deadband (INAV suggests 2; E5). without tracking accuracy the plane heads straight for the aim point instead of along the runway line
 set nav_fw_wp_tracking_max_angle = 30      # intercept the line at 30 deg at most (default 60; E4)
 ```
 
@@ -211,7 +211,21 @@ Two landings at 30 deg (`runs/takeoff-20261217-151614`, `-151927`), against the 
 - **Drift to the right in the glide.** Heading 40.8-41 deg at the glide start, 42.6-43 deg near touchdown, with the course over ground following: the motor-off aircraft yaws right faster than INAV's heading hold corrects. Over the 140-250 m glide that adds 2-3 m.
 - **Run 1 was 13 m high on final** (44.7 m AGL 350 m before the aim point, against 31.4 m in run 2) and touched down 256 m past the aim point, inside the 300 m limit. Not yet explained; watch it.
 
-Next experiments: a tighter tracking deadband (E5, `nav_fw_wp_tracking_accuracy` 2 to 1 m), then glide pitch (E6), all with X-Plane's wind fixed.
+### E5, tracking deadband: `nav_fw_wp_tracking_accuracy` 2 against 1 m
+
+Two landings at 1 m (`runs/takeoff-20261217-152522`, `-152839`), against the two E4 landings at 2 m.
+
+| | E4 (2 m) | E5 run 1 (1 m) | E5 run 2 (1 m) |
+| --- | --- | --- | --- |
+| Offset at the aim point | 3.3-3.5 m right | 3.4 m right | 3.0 m right |
+| Touchdown off centreline | 6.5 m (FAIL) | 6.3 m (FAIL) | 6.7 m (FAIL) |
+| Touchdown past aim point | 143-256 m | 146 m | 255 m |
+| Stop off centreline | 9.8-10.6 m (FAIL) | 9.7 m (FAIL) | 10.5 m (FAIL) |
+
+- **No effect**: the deadband is not what holds the aircraft 3 m right. The safehome is on the centreline (0.03 m), and INAV's 40 deg line would put the aircraft left of the centreline before the aim point, not right. The aircraft also yaws right in the glide, so the likely cause is a right-turning tendency of the X-Plane Surfwing that INAV's position controller (`nav_fw_pos_xy_p/i/d` 75/5/8) does not fully trim out in the 20 s of final. Not yet proven.
+- **Two approach heights.** Of four landings with the 30 deg intercept, two came down final about 13 m high (44.5-44.7 m AGL 350 m before the aim point, entering the final 28-29 m right of the line) and touched down 255-256 m past the aim point; the other two (31.4-31.6 m AGL, 36 m right) at 143-146 m. Not yet explained: INAV scales the final's descent from the altitude where it reaches the final-approach waypoint, so where the base turn ends probably decides it.
+
+Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 
 ## Before more landings
 
