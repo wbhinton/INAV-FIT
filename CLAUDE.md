@@ -75,6 +75,8 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run lint` / `pixi run fmt` | `ruff check` / `ruff format` |
 | `pixi run typecheck` | `mypy --strict` over `bridge` and `harness` |
 | `pixi run set-rx esp32 --port COM11` | Switch the receiver UART (`esp32` or `elrs`) through the CLI; asks before `save` (D-017) |
+| `pixi run apply-config --port COM11 --rx esp32` | Wipe the FC and apply the baseline files in one CLI session; reads back before `save`, stores `diff all` in `configs/applied/` |
+| `pixi run takeoff --port COM11 --rx-port COM3` | Standard run sequence: runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021) |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 
@@ -105,9 +107,11 @@ Session notes and next steps: `docs/progress-log.md` (newest first; add an entry
 
 Done: requirements draft, INAV setup guide, Python skeleton, MSP v2 / MSP_SIMULATOR v3 codec, serial link, timing spike (D-013), X-Plane UDP truth reader (`pixi run truth-log`), truth-to-sensor encoder, FC-output-to-X-Plane control mapping, and the 50 Hz bridge loop (`pixi run bridge --port COM11`) with FC status logging (`bridge/fc_status.py`). Flown in X-Plane on our own bridge (14 Dec 2026), 0 missing frames. A/B RTH flights showed XITL-style zero NED velocity broke INAV's position estimate, so true velocity is now the default (D-015).
 
-Bench state: the FC still runs the owner's XITL config (RTH may land; a high throttle stick raises nav throttle, so keep it at or below mid). The bridge leaves the FC in HITL mode at the end of a run (PR-001): disarm from the transmitter. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
+Also done (17 Dec 2026): ESP32-S3 wired (GPIO5/6, 560 Ω) and flashed on COM3, link checked end to end; the INAV-FIT baseline applied with `apply-config` (`configs/applied/2026-12-17-skystarsf722hdpro.txt`; the old XITL config is in `...-before-baseline.txt`); ESP32-S3 driver and the standard run sequence (`pixi run takeoff`). The first scripted takeoff flew to a stable POSHOLD loiter.
 
-Next: nominal flights to set real envelopes, apply the INAV-FIT baseline config (owner confirms first), isolate PR-001, ESP32-S3 receiver firmware.
+Bench state: the FC runs the INAV-FIT baseline with the ESP32-S3 receiver on UART6, so the GX12 does not reach it (`pixi run set-rx elrs` to fly by hand). The bridge leaves the FC in HITL mode at the end of a run (PR-001). `pixi run takeoff` disarms at the end of every run, in the air too: reset the aircraft onto the runway in X-Plane before the next one. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
+
+Next: a COMPLETE takeoff run and TC-002 repeats, automated runway reset (Web API), `diff all` and commit logged with every run, nominal flights to set real envelopes, isolate PR-001.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

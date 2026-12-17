@@ -12,6 +12,11 @@ A few times a second it also asks the FC for its flight modes, arming
 flags and nav state (``bridge.fc_status``), so the log holds the FC's own
 view next to the truth and the sensor values sent (SYS-GRD-002).
 
+An optional ``TickObserver`` sees every tick with a reply (truth, the FC's
+reply and status) and may add log columns or end the run: the harness's
+run sequence uses it to fly the takeoff (``harness.takeoff``). The bridge
+itself never touches the RC link.
+
 Watchdogs stop the run if X-Plane truth or the FC reply goes missing for
 longer than a timeout (SYS-SCN-004). On any exit the controls go back to
 X-Plane. The FC is left in HITL mode (disarm it from the transmitter):
@@ -29,14 +34,16 @@ import json
 import socket
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol
 
 from bridge.clock import wait_until
 from bridge.controls import (
     PARKING_BRAKE,
+    ControlRatios,
     control_packets,
     ratios_from_reply,
     release_packets,
@@ -55,6 +62,7 @@ from bridge.link_stats import Summary, summarize
 from bridge.msp import MspDirection, MspFrame
 from bridge.msp_simulator import (
     MSP_SIMULATOR,
+    SimulatorReply,
     decode_simulator_reply,
     encode_simulator_request,
 )
@@ -63,9 +71,30 @@ from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link, sto
 from bridge.xplane_truth import DatagramSocket, TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT, encode_dref
 
-__all__ = ["BridgeConfig", "BridgeResult", "main", "run_bridge"]
+__all__ = ["BridgeConfig", "BridgeResult", "TickObserver", "main", "run_bridge", "save_run"]
 
 Row = dict[str, int | float | str]
+
+
+class TickObserver(Protocol):
+    """Sees each tick the FC answered, after its controls went to X-Plane."""
+
+    @property
+    def done(self) -> bool:
+        """True ends the run after this tick."""
+        ...
+
+    def on_tick(
+        self,
+        truth: TruthSample,
+        reply: SimulatorReply,
+        ratios: ControlRatios,
+        fc_status: FcStatus | None,
+        nav_status: NavStatus | None,
+    ) -> Mapping[str, int | float | str]:
+        """Return extra columns for this tick's log row."""
+        ...
+
 
 # Sensor-frame fields logged per tick, in wire units (bridge.msp_simulator).
 SENT_FIELDS = tuple(
@@ -137,6 +166,7 @@ def run_bridge(
     rows: list[Row] | None = None,
     log: bool = True,
     box_ids: Sequence[int] = (),
+    observer: TickObserver | None = None,
 ) -> BridgeResult:
     """Run the loop for ``config.duration_s``; always releases controls and stops HITL."""
     result = BridgeResult()
@@ -254,6 +284,9 @@ def run_bridge(
                 if armed:  # as XITL: release the parking brake on arming
                     xplane.sendto(encode_dref(PARKING_BRAKE, 0.0), xplane_addr)
             result.armed_ticks += reply.armed
+            extra = (
+                observer.on_tick(latest, reply, ratios, fc_status, nav_status) if observer else {}
+            )
             r = latest.rpos
             if tick % status_ticks == 0:
                 event(
@@ -303,8 +336,12 @@ def run_bridge(
                             nav_status.desired_heading_cdeg if nav_status else -1
                         ),
                         **{f"sent_{k}": getattr(frame, k) for k in SENT_FIELDS},
+                        **extra,
                     }
                 )
+            if observer is not None and observer.done:
+                event("run sequence finished")
+                break
     finally:
         for packet in release_packets():
             xplane.sendto(packet, xplane_addr)
@@ -379,13 +416,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if rtt and age:
         print(f"FC round trip ms p50 {rtt.p50 / 1000:.1f} max {rtt.max / 1000:.1f}; "
               f"truth age ms p50 {age.p50 / 1000:.1f} max {age.max / 1000:.1f}")  # fmt: skip
-    out_dir: Path = args.out / f"bridge-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    if rows:
-        with (out_dir / "frames.csv").open("w", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
-            writer.writeheader()
-            writer.writerows(rows)
     summary = {
         "note": args.note,
         "fc": fc,
@@ -394,9 +424,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         "bridge_config": asdict(bridge_cfg),
         "result": asdict(result),
     }
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"Logs: {out_dir}")
+    print(f"Logs: {save_run(args.out, 'bridge', rows, summary)}")
     return 1 if result.abort_reason else 0
+
+
+def save_run(out: Path, prefix: str, rows: Sequence[Row], summary: Mapping[str, object]) -> Path:
+    """Write ``frames.csv`` and ``summary.json`` to ``out/<prefix>-<timestamp>/``."""
+    out_dir = out / f"{prefix}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if rows:
+        fieldnames = list(dict.fromkeys(k for row in rows for k in row))
+        with (out_dir / "frames.csv").open("w", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return out_dir
 
 
 if __name__ == "__main__":

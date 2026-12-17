@@ -144,6 +144,37 @@ def test_default_skips_stop_frame_but_releases_controls() -> None:
     assert any("left in HITL" in e for e in result.events)
 
 
+class StopAfter:
+    """A TickObserver that ends the run after ``n`` ticks."""
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.seen = 0
+
+    @property
+    def done(self) -> bool:
+        return self.seen >= self.n
+
+    def on_tick(self, truth, reply, ratios, fc_status, nav_status):  # type: ignore[no-untyped-def]
+        self.seen += 1
+        return {"observer_tick": self.seen, "observer_roll": ratios.roll}
+
+
+def test_observer_adds_columns_and_ends_the_run() -> None:
+    fc = FakeFc(commands=(250, 0, 0, 0))
+    xp = StreamingXPlane()
+    observer = StopAfter(7)
+    config = BridgeConfig(rate_hz=100, duration_s=1.0, status_every_s=100)
+    rows: list[dict[str, int | float | str]] = []
+    result = run_bridge(MspSerialLink(fc), TruthReader(xp), xp, ("127.0.0.1", 49000),
+                        SensorEncoder(), config, rows, log=False, observer=observer)  # fmt: skip
+    assert result.ticks == 7 and len(rows) == 7
+    assert rows[-1]["observer_tick"] == 7
+    assert abs(float(rows[0]["observer_roll"]) - 0.5) < 1e-6
+    assert any("run sequence finished" in e for e in result.events)
+    assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)  # controls released as usual
+
+
 def test_loop_logs_fc_modes_nav_state_and_sent_sensors() -> None:
     fc = FakeFc()
     fc.nav = struct.pack("<BBBBBHH", 2, 2, 0, 0, 0, 0, 9000)  # RTH enroute

@@ -2,6 +2,35 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-17: ESP32-S3 on the bench, baseline applied, first scripted runway takeoff
+
+### Done
+
+- **PlatformIO** installed system-wide (`pixi global install platformio`, Core 6.2.0). The first `fw-build` downloads the espressif32 9.0.0 platform and toolchains and took 20 minutes; later builds take seconds.
+- **ESP32-S3 wired and flashed** (firmware 0.2.0, COM3; FC on COM11). Wired as in D-016 (GPIO5 to R6, GPIO6 to T6, ground), with 560 Ω series resistors instead of 470 Ω. Two wiring mistakes on the way (pins 1/2, then 6/7) gave a link where the ESP32 sent frames but the FC saw nothing: when that happens, check the pin numbers first.
+- **`pixi run set-rx esp32`** ran on the FC for the first time: INAV's CLI accepted the commands exactly as the fake does, and the read-back after the reboot matched.
+- **Link checked end to end** (RX-A1 by hand): in IDEAL every channel reaches `MSP_RC` exactly as sent; in ELRS Hybrid the switches land on their positions (1425, 1575), CH14-16 carry the arm copy, LQ and RSSI, the `RX` arming blocker clears when frames start and returns after `TX OFF`. 2107 FC telemetry frames relayed, 0 CRC errors.
+- **Baseline applied** with the new **`pixi run apply-config --port COM11 --rx esp32`** (`harness/apply_config.py`): base, nav defaults and receiver file in one CLI session; every value read back before `save`; `diff all` stored as `configs/applied/2026-12-17-skystarsf722hdpro.txt`. The owner's XITL config is kept as `configs/applied/2026-12-17-skystarsf722hdpro-before-baseline.txt`. Checked in INAV source first: HITL marks the accelerometer calibrated, so `defaults` does not block arming.
+- **ESP32-S3 driver** (`harness/rx_link.py`) and the **fixed channel map** (`harness/rc_map.py`).
+- **Standard run sequence** (`harness/runway.py`, `harness/takeoff.py`, D-021): `pixi run takeoff --port COM11 --rx-port COM3`. Pre-arm gate, arm, control check, takeoff roll, climb, handover, establish, test, disarm. Steps into the bridge loop through a new `TickObserver` hook. Tested offline against a toy aircraft.
+- **First scripted takeoff** (`runs/takeoff-20261217-103352`): armed in 0.04 s; control check pitch +1.00, roll +1.00, yaw +0.15; rotation speed (14 m/s) after 16 m; liftoff after 31 m; 30 m AGL 4.5 s later, max bank 10°; NAV POSHOLD within 0.24 s, then a steady loiter at 29-31 m AGL. Marked INVALID because the guessed airspeed band (10-30 m/s) was below the loiter speed (30-33 m/s TAS at `nav_fw_cruise_thr = 1600`). Band widened to 12-40 m/s; the yaw control-check limit lowered to 0.05 (direction check).
+- **Second scripted takeoff: COMPLETE** (`runs/takeoff-20261217-103708`). Nearly identical to the first: armed in 0.04 s, rotation speed after 16 m, liftoff after 32 m, max bank 10°, POSHOLD, T0 20.5 s after arming at 28 m AGL and 31 m/s, 30 s of test time, disarmed.
+
+### Learned
+
+- The heading drifted from 39° to 20° during rotation before the roll-stick heading hold caught it. Harmless here, but watch it on repeated runs.
+- The baseline keeps `mag_hardware = NONE` (compass off, by design), while all earlier bridge flights ran the XITL config with `FAKE`. The bridge's magnetometer is now ignored by the FC.
+- In the climb the pitch reached 27.7° against a 15° target: either `max_angle_inclination_pit` is not the assumed 30° or ANGLE overshoots. In POSHOLD the bank reached 45-49° against `nav_fw_bank_angle = 35`. Both to check from the logs.
+- POSHOLD settled about 2 m below the handover height.
+- The owner's X-Plane setup puts the aircraft back on the runway about 10 s after a crash, so the disarm at the end of a run already resets it. That makes unattended repeats possible before the Web API reset exists.
+
+### Next
+
+- Repeat the sequence for TC-002 (N of M), waiting out the crash reset between runs.
+- Automate step 1, the reset onto the runway (X-Plane Web API flight init), so runs no longer depend on the crash reset.
+- Log `diff all` and the harness commit with every run (SYS-CFG-002).
+- Tune the takeoff guesses from the logs: rotate speed, climb angle, handover height.
+
 ## 2026-12-16: Bench stand, ESP32-S3 groundwork
 
 ### Done

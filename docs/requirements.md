@@ -197,14 +197,17 @@ X-Plane has no catapult or hand launch, so every flight test starts on the runwa
 | Step | Harness does | Gate to go on |
 | --- | --- | --- |
 | 1. Reset | Place the aircraft at the runway threshold, at rest, with the scenario's weather and time of day (SYS-SCN-001). Bridge running; ESP32-S3 transmitting its safe defaults: ARM off, throttle low, ANGLE, every nav switch off | Bridge loop at rate; RC link up; FC attitude within 2 deg of truth |
-| 2. Pre-arm | Upload the mission if the scenario has one (SYS-SCN-002); log `diff all` (SYS-CFG-002) | GPS 3D fix with enough satellites; the only arming blocker left is the ARM switch; no nav mode active, NAV LAUNCH never active |
+| 2. Pre-arm | Upload the mission if the scenario has one (SYS-SCN-002); log `diff all` (SYS-CFG-002) | GPS 3D fix with enough satellites; no arming blocker left, held for 1 s (the status is polled); ANGLE active; no nav mode active, NAV LAUNCH never active |
 | 3. Arm | CH5 high | ARMED within 1 s. INAV sets home here, so RTH tests return to the runway |
-| 4. Takeoff roll | ANGLE; throttle up to the takeoff value; roll stick holds wings level on the runway heading | Rotation airspeed reached within a distance limit (guess: 300 m) |
+| 3b. Control check | Throttle closed; half pitch-up, then roll-right, then yaw-right stick, 0.6 s each (D-021) | Each moves its X-Plane control the right way (at least 0.05 of full travel) |
+| 4. Takeoff roll | ANGLE; throttle up to the takeoff value over 1 s; roll stick centred (wings level); yaw stick holds the runway heading | Rotation airspeed reached within a distance limit (guess: 300 m); heading within 30 deg of the runway's |
 | 5. Rotate and climb | Pitch stick for the climb angle (guess: 15 deg); roll stick holds the runway heading | Climbing through the handover height (guess: 30 m AGL) |
 | 6. Handover | Throttle stick to the scenario's nav value (at or below mid, see `nav_fw_allow_manual_thr_increase`); sticks centred; switch on the start mode (WP mission, CRUISE, POSHOLD loiter or ALTHOLD) | FC reports the start mode |
-| 7. Establish | Wait while INAV climbs or settles | Start mode active, altitude within 10 m of the test altitude and airspeed in band for 10 s (guess), within 90 s of arming (guess). The time this holds is T0 |
+| 7. Establish | Wait while INAV climbs or settles | Start mode active, altitude within 10 m of the test altitude (the handover height) and airspeed in band (12 to 40 m/s TAS: POSHOLD loiters at 30 to 33 m/s) for 10 s (guess), within 90 s of arming (guess). The time this holds is T0 |
 | 8. Test | Run the fault schedule, timed from T0; grade against the envelopes | Scenario end time or an end condition |
 | 9. End | Disarm (CH5 low), stop the bridge, save the logs | |
+
+`pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 2 to 9 with no fault schedule yet. Not yet automated: the reset (the aircraft is placed on the runway by hand), the attitude check in step 1, the mission upload, and logging `diff all` with the run.
 
 The harness steers steps 4 and 5 from X-Plane truth (airspeed, heading, AGL), as a pilot watching the aircraft would. Truth reaches the FC only through the normal sensor path; the harness only moves sticks and switches. Takeoff details such as the takeoff throttle, rotation speed and runway heading control depend on the Surfwing model and are tuned on the first flights (TC-002).
 
