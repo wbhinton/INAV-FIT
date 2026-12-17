@@ -61,16 +61,16 @@ set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the 
 
 ## The landing run (harness)
 
-Steps 1-7 of the standard run sequence are unchanged. Step 8 becomes the landing, and step 9 no longer disarms:
+`pixi run takeoff --port COM11 --rx-port COM3 --end land` (`harness/runway.py`, phase LAND), then `pixi run grade-landing runs/<run>` (`harness/landing_grade.py`). Steps 1-8 of the standard run sequence are unchanged; step 9 lands instead of disarming:
 
 | Step | Harness does | Gate |
 | --- | --- | --- |
-| 8a. RTH | Start mode off, NAV RTH on (CH7), sticks centred, throttle mid | FC reports NAV RTH |
-| 8b. Pattern | Holds RTH, sticks centred (any stick input aborts INAV's landing); logs the pattern from truth | Final approach flown within the time limit (guess: 5 min from RTH) |
-| 8c. Touchdown | Holds | Touchdown (truth AGL near zero after the glide) on the runway |
-| 9. Rollout | Holds; ARM stays on so that INAV's landing detection does the disarm | FC disarms itself within 15 s of coming to rest (guess); harness disarms only on timeout, and that fails the run |
+| 9a. RTH | Start mode off, NAV RTH on (CH7), sticks centred, throttle mid | FC reports NAV RTH within 3 s, else INVALID |
+| 9b. Pattern | Holds RTH, sticks centred (any stick input aborts INAV's landing) | |
+| 9c. Touchdown | Holds; logs the first sample below 0.5 m AGL: position, speeds, sink, attitude; then the highest bounce | |
+| 9d. Rollout | Holds; ARM stays on so that INAV's landing detection does the disarm; logs where it stops | FC disarms within 420 s of RTH (guess); otherwise the harness disarms, the run is COMPLETE and the grader fails it |
 
-Grading from truth (all guesses until the first landings):
+Grading from truth (`grade-landing`; all guesses until more landings):
 
 | Measure | Pass |
 | --- | --- |
@@ -82,12 +82,9 @@ Grading from truth (all guesses until the first landings):
 | Rollout | Stops on the runway surface |
 | Disarm | By INAV's landing detection, not by the harness |
 
-## Requirements and test cases to add (after this draft is agreed)
+## Requirements and test cases
 
-- SYS-SCN-007: a scenario can end with RTH and INAV's fixed-wing autoland at a safehome on the test runway, without disarming from the harness.
-- SYS-GRD-xxx: grade a landing from truth against the touchdown envelope above.
-- TC-003: RTH and autoland on runway 05/23 in calm air, repeated (5 of 5).
-- Later TC-3xx/2xx variants: landing with wind (headwind, crosswind, wind above `nav_fw_land_max_tailwind` so INAV picks 23), landing after a GPS or pitot fault.
+SYS-SCN-007 (landing step), SYS-GRD-005 (landing grader) and TC-003 (RTH and autoland in calm air, 5 of 5) are in [requirements.md](requirements.md). Later TC-3xx/2xx variants: landing with wind (headwind, crosswind, wind above `nav_fw_land_max_tailwind` so INAV picks 23), landing after a GPS or pitot fault.
 
 ## Tuning plan
 
@@ -95,16 +92,49 @@ One change at a time, each run logged and graded:
 
 | # | Experiment | Varies |
 | --- | --- | --- |
-| E0 | Slow flight in ANGLE: throttle steps down until altitude cannot be held | Finds the stall speed and the throttle for a safe approach speed |
-| E1 | Variant as above, calm air | Baseline landing: does the pattern fly, where does it touch down |
+| E0 | Slow flight in ANGLE: throttle steps down until altitude cannot be held (`--program slowflight`) | Finds the stall speed and the throttle for a safe approach speed. Done, below |
+| E0b | Glide at idle, one pitch target per step (`--program glide`) | Airspeed and sink for each `nav_fw_land_glide_pitch`. Done, below |
+| E1 | Variant as above, calm air | Baseline landing: does the pattern fly, where does it touch down. First run done (wind 2.6 m/s), below |
 | E2 | Approach speed | `nav_fw_land_final_approach_pitch2throttle_mod` 100 / 200 / 300 / 400 |
 | E3 | Touchdown attitude | `nav_fw_land_glide_pitch` 0 / 3 / 6 |
 | E4 | Pattern size | approach altitude 30 / 50 m; approach length 250 / 350 / 500 m |
 | E5 | Flare | Simulated rangefinder from X-Plane AGL (sim protocol v3 has the field); flare altitude 1.5 m, pitch 5-8 deg |
 | E6 | Wind | X-Plane wind 0, 3 m/s along 23 (forces a 23 landing), 3 m/s crosswind |
 
-## Before the first landing
+## Results
 
-- **Runway reset.** Done (D-022): `pixi run takeoff` starts every run with X-Plane's `reset_flight`, so a plane that landed and stopped down the runway goes back to the start spot.
-- **Weather.** Fix X-Plane's wind (calm for E1-E5) so runs repeat.
-- **FC writes.** The variant changes FC settings: the owner confirms before it is applied.
+### E0: slow flight (17 Dec 2026, `runs/takeoff-20261217-111507`)
+
+Level flight in a 15 deg bank, altitude held on the pitch stick (handover at 120 m):
+
+| Throttle (us) | 1600 | 1500 | 1400 | 1300 | 1200 | 1100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| TAS (m/s) | 32.0 | 29.3 | 25.7 | 21.6 | 16.1 | could not hold altitude |
+| Pitch (deg) | -0.3 | 0.0 | 0.4 | 2.0 | 4.4 | 4 while 17 commanded |
+
+At 1100 us the speed fell to 12.6-13 m/s and the nose would not rise to the commanded attitude while the aircraft sank: the wing at its limit. **Minimum flying speed about 12-13 m/s.** Also learned: INAV applies `rc_expo = 30` before the ANGLE target, so the harness now converts angles to sticks through the expo curve (`harness.rc_map.stick_for_angle`); before, every commanded angle came out about 30 % small.
+
+### E0b: glide at idle (`runs/takeoff-20261217-111921`)
+
+| Pitch target | Pitch held | TAS | Sink |
+| --- | --- | --- | --- |
+| 0 deg (INAV default) | -2.7 deg | ~18 m/s, still slowing after 10 s | 1.6 m/s |
+| 3 deg | -1.4 deg | 15 m/s, steady | 1.9 m/s |
+| 6 deg | 0 deg | 13 m/s, still slowing | 1.0 m/s |
+| 9 deg | 3 deg, then the nose drops | 12-13 m/s (stall edge) | 1.1 m/s |
+
+At idle the Surfwing holds 3-8 deg below the ANGLE target; at full throttle it overshoots (27 deg in the takeoff climb against 12-15). Its pitch attitude follows throttle, which matters for INAV's motor-off glide. The default glide pitch of 0 gives about 1.5 times the stall speed: kept for E1.
+
+### E1, first autoland (`runs/takeoff-20261217-112601`)
+
+RTH, about 150 s of loiter at 45-49 m (wind estimate), pattern, touchdown, FC disarm 0.1 s after stopping. X-Plane had **2.6 m/s of wind from 185 deg**, above `nav_fw_land_max_tailwind`, so INAV landed on **23**, into the wind, as designed. Grade: FAIL on two checks.
+
+- **The base-to-final turn overshot.** The turn point was 200 m to the side of final (max(4 x 50 m loiter radius, 350 m / 2)), but a 180 deg turn at 33 m/s and 35 deg bank needs about 310 m. The aircraft swung 110 m through the runway line and S-turned back, so it never settled on final: track 24 deg off the runway over the last 200 m, touchdown 14 m left of the centreline (off the 15 m runway), rolled back onto it.
+- **Fast and long.** Final at 34 m/s with the motor at 55 %; touchdown 152 m past the aim point at 27 m/s ground speed; 239 m rollout. Sink 0.7 m/s, bank 4 deg, bounce 0.5 m: gentle.
+
+Next experiments: a longer final (`nav_fw_land_approach_length` 600 m also widens the turn offset to 300 m), then approach speed (E2), all with X-Plane's wind fixed.
+
+## Before more landings
+
+- **Weather.** X-Plane's wind is not calm (2.6 m/s from 185 deg on 17 Dec). Set it to calm for E1-E5 so runs repeat and INAV lands on 05.
+- **FC writes.** Every settings change goes through `apply-config` with the owner's confirmation.

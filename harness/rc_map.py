@@ -18,9 +18,11 @@ __all__ = [
     "LOW",
     "MID",
     "NAV_MODE_CHANNEL",
+    "RC_EXPO",
     "FlightMode",
     "NavMode",
     "RcCommand",
+    "stick_for_angle",
 ]
 
 CHANNELS = 16
@@ -57,6 +59,26 @@ NAV_MODE_CHANNEL = {
     NavMode.CRUISE: 9,
     NavMode.ALTHOLD: 10,
 }
+
+
+RC_EXPO = 0.30  # baseline rc_expo = 30, on roll and pitch
+
+
+def stick_for_angle(angle_deg: float, max_angle_deg: float, expo: float = RC_EXPO) -> float:
+    """Stick offset from centre (us, signed like ``angle_deg``) that makes ANGLE
+    mode target ``angle_deg``, for an FC with ``max_angle_deg`` at full stick.
+
+    INAV applies expo before the angle: target = max * x * (1 - e + e * x^2)
+    for stick fraction x. Measured on the bench (E0, 17 Dec 2026): a 36 %
+    stick held 14.5 deg of bank with a 55 deg maximum, as the formula gives.
+    """
+    y = min(1.0, abs(angle_deg) / max_angle_deg)
+    x = y
+    for _ in range(20):  # Newton on x*(1-e+e*x^2) = y; monotonic for 0 <= e <= 1
+        f = x * (1.0 - expo + expo * x * x) - y
+        x -= f / (1.0 - expo + 3.0 * expo * x * x)
+        x = min(1.0, max(0.0, x))
+    return x * 500.0 if angle_deg >= 0 else -x * 500.0
 
 
 def _stick(us: float) -> int:

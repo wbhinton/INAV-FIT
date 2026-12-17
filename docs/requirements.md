@@ -208,7 +208,7 @@ X-Plane has no catapult or hand launch, so every flight test starts on the runwa
 | 6. Handover | Throttle stick to the scenario's nav value (at or below mid, see `nav_fw_allow_manual_thr_increase`); sticks centred; switch on the start mode (WP mission, CRUISE, POSHOLD loiter or ALTHOLD) | FC reports the start mode |
 | 7. Establish | Wait while INAV climbs or settles | Start mode active, altitude within 10 m of the test altitude (the handover height) and airspeed in band (12 to 40 m/s TAS: POSHOLD loiters at 30 to 33 m/s) for 10 s (guess), within 90 s of arming (guess). The time this holds is T0 |
 | 8. Test | Run the fault schedule, timed from T0; grade against the envelopes | Scenario end time or an end condition |
-| 9. End | Disarm (CH5 low), stop the bridge, save the logs | |
+| 9. End | Disarm (CH5 low), stop the bridge, save the logs. Landing scenarios instead switch on NAV RTH with centred sticks and let INAV land and disarm (SYS-SCN-007, [autoland.md](autoland.md)) | Landing: FC reports NAV RTH within 3 s |
 
 `pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 1 to 9 with no fault schedule yet. Step 1 sends X-Plane's `reset_flight` and waits for the aircraft to be at rest on the ground (D-022); weather and time of day are whatever the loaded flight sets. Not yet automated: setting weather and time of day, the attitude check in step 1, the mission upload, and logging `diff all` with the run.
 

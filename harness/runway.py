@@ -26,8 +26,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Protocol
 
-from harness.rc_map import LOW, MID, FlightMode, NavMode, RcCommand
+from harness.rc_map import LOW, MID, FlightMode, NavMode, RcCommand, stick_for_angle
 
 __all__ = [
     "ARMING_BLOCKERS",
@@ -102,6 +103,7 @@ class Phase(Enum):
     HANDOVER = "handover"
     ESTABLISH = "establish"
     TEST = "test"
+    LAND = "land"
     END = "end"
     DONE = "done"
 
@@ -132,6 +134,8 @@ class Observation:
     arming_flags: int | None  # MSP2_INAV_STATUS, polled; None until the first reply
     active_modes: frozenset[int] | None  # permanent box IDs; None if unknown
     hitl: bool | None
+    elevation_m: float = 0.0  # truth MSL altitude of the aircraft
+    vs_ms: float = 0.0  # truth vertical speed, positive up
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,11 +161,14 @@ class RunwayConfig:
     max_heading_error_deg: float = 30.0  # on the runway: more means it left the runway
     yaw_us_per_deg: float = 20.0  # runway steering, yaw stick per degree of heading error
     yaw_limit_us: float = 300.0
-    climb_pitch_deg: float = 15.0  # (guess)
+    # Angles are ANGLE-mode targets after rc_expo (stick_for_angle). Before E0
+    # (17 Dec 2026) the harness ignored expo; these keep TC-002's stick positions:
+    # 12 deg = the old 15, 0.7 = expo's small-stick slope, 15 deg = the old 20.
+    climb_pitch_deg: float = 12.0
     max_pitch_angle_deg: float = 30.0  # INAV max_angle_inclination_pit (default 300)
     max_roll_angle_deg: float = 55.0  # INAV max_angle_inclination_rll (baseline 550)
-    bank_per_deg: float = 1.0  # climb heading hold: bank per degree of heading error
-    max_climb_bank_deg: float = 20.0
+    bank_per_deg: float = 0.7  # climb heading hold: bank per degree of heading error
+    max_climb_bank_deg: float = 15.0
     liftoff_agl_m: float = 1.0
     max_bank_after_liftoff_deg: float = 30.0  # TC-002
     handover_agl_m: float = 30.0  # (guess)
@@ -178,6 +185,23 @@ class RunwayConfig:
     establish_timeout_s: float = 90.0  # from arming (guess)
     test_s: float = 60.0  # fly this long after T0 (no fault schedule yet)
     disarm_timeout_s: float = 2.0
+    # Step 9 (SYS-SCN-007): "disarm" at once, or "land": NAV RTH with centred
+    # sticks, so INAV flies its approach and disarms on landing detection.
+    end_action: str = "disarm"
+    rth_timeout_s: float = 3.0  # FC reports NAV RTH within this
+    land_timeout_s: float = 420.0  # RTH to disarm; then the harness disarms (guess)
+    stopped_gs_ms: float = 0.5
+
+
+class TestProgram(Protocol):
+    """What step 8 flies after T0, in place of holding the start mode."""
+
+    events: list[tuple[float, str]]
+    metrics: dict[str, float]
+
+    def step(self, obs: Observation, t: float) -> RcCommand | None:
+        """``t`` is seconds since T0; None when the program is finished."""
+        ...
 
 
 @dataclass
@@ -190,6 +214,7 @@ class _Check:
 @dataclass
 class RunwaySequence:
     config: RunwayConfig = field(default_factory=RunwayConfig)
+    program: TestProgram | None = None
     phase: Phase = Phase.PREARM
     verdict: Verdict = Verdict.RUNNING
     reason: str = ""
@@ -205,6 +230,8 @@ class RunwaySequence:
     _airborne: bool = False
     _checks_judged: int = 0
     _test_agl: float = 0.0
+    _touchdown_t: float | None = None
+    _stopped_t: float | None = None
     _cmd: RcCommand = field(default_factory=RcCommand)
 
     @property
@@ -226,6 +253,7 @@ class RunwaySequence:
             Phase.HANDOVER: self._handover,
             Phase.ESTABLISH: self._establish,
             Phase.TEST: self._test,
+            Phase.LAND: self._land,
             Phase.END: self._end,
             Phase.DONE: self._done,
         }[self.phase]
@@ -261,10 +289,10 @@ class RunwaySequence:
 
     def _pitch_us(self, nose_up_deg: float) -> float:
         # Nose-up is below 1500 us (positive INAV pitch target = nose down).
-        return MID - nose_up_deg / self.config.max_pitch_angle_deg * 500.0
+        return MID - stick_for_angle(nose_up_deg, self.config.max_pitch_angle_deg)
 
     def _roll_us(self, bank_right_deg: float) -> float:
-        return MID + bank_right_deg / self.config.max_roll_angle_deg * 500.0
+        return MID + stick_for_angle(bank_right_deg, self.config.max_roll_angle_deg)
 
     def _airborne_checks(self, obs: Observation) -> bool:
         """After liftoff: no ground contact. Returns False if the run went INVALID."""
@@ -446,14 +474,95 @@ class RunwaySequence:
         return self._nav_command()
 
     def _test(self, obs: Observation, t: float) -> RcCommand:
-        """Step 8: no fault schedule yet; fly the start mode for ``test_s``."""
+        """Step 8: the test program, or else hold the start mode for ``test_s``."""
         if not self._airborne_checks(obs):
             return RcCommand()
+        if self.program is not None:
+            seen = len(self.program.events)
+            cmd = self.program.step(obs, t)
+            self.events += self.program.events[seen:]
+            self.metrics.update(self.program.metrics)
+            if cmd is not None:
+                return cmd
+            self._event(obs.t_s, f"test program finished ({t:.0f} s after T0)")
+            return self._finish_test(obs)
         if t >= self.config.test_s:
-            self.verdict = Verdict.COMPLETE
             self._event(obs.t_s, f"test time over ({t:.0f} s after T0)")
-            self._goto(obs.t_s, Phase.END)
+            return self._finish_test(obs)
         return self._nav_command()
+
+    def _finish_test(self, obs: Observation) -> RcCommand:
+        if self.config.end_action == "land":  # COMPLETE once the landing step ends
+            self._goto(obs.t_s, Phase.LAND)
+            return self._land_command()
+        self.verdict = Verdict.COMPLETE
+        self._goto(obs.t_s, Phase.END)
+        return self._nav_command()
+
+    def _land_command(self) -> RcCommand:
+        # Sticks centred: any roll or pitch input aborts INAV's landing.
+        return RcCommand(arm=True, throttle=MID, mode=FlightMode.ANGLE, nav=NavMode.RTH)
+
+    def _land(self, obs: Observation, t: float) -> RcCommand:
+        """Step 9, landing: hold NAV RTH and let INAV land and disarm (SYS-SCN-007).
+
+        Logs touchdown, bounce and rollout from truth for the grader (SYS-GRD-005).
+        """
+        c = self.config
+        m = self.metrics
+        if t > c.rth_timeout_s and "rth_active_s" not in m:
+            if obs.active_modes is not None and NavMode.RTH.value in obs.active_modes:
+                m["rth_active_s"] = t
+            else:
+                self._invalid(obs.t_s, f"FC not in NAV RTH {t:.1f} s after the switch")
+                return RcCommand()
+        if "rth_active_s" not in m and obs.active_modes and NavMode.RTH.value in obs.active_modes:
+            m["rth_active_s"] = t
+            self._event(obs.t_s, "FC in NAV RTH: INAV flies the landing")
+        if not obs.armed:
+            self._event(obs.t_s, "disarmed by the FC")
+            m["disarmed_by_fc"] = 1.0
+            m["land_time_s"] = t
+            self.verdict = Verdict.COMPLETE
+            if self._stopped_t is not None:
+                m["disarm_after_stop_s"] = obs.t_s - self._stopped_t
+            self._goto(obs.t_s, Phase.DONE)
+            return RcCommand()
+        if self._touchdown_t is None and obs.agl_m < c.ground_contact_agl_m:
+            self._touchdown_t = obs.t_s
+            m.update(
+                touchdown_s=t,
+                touchdown_lat=obs.lat_deg,
+                touchdown_lon=obs.lon_deg,
+                touchdown_tas_ms=obs.tas_ms,
+                touchdown_gs_ms=obs.groundspeed_ms,
+                touchdown_vs_ms=obs.vs_ms,
+                touchdown_heading_deg=obs.heading_deg,
+                touchdown_roll_deg=obs.roll_deg,
+                touchdown_pitch_deg=obs.pitch_deg,
+                bounce_max_agl_m=0.0,
+            )
+            self._event(
+                obs.t_s,
+                f"touchdown at {obs.groundspeed_ms:.1f} m/s ground speed, sink "
+                f"{-obs.vs_ms:.1f} m/s, heading {obs.heading_deg:.0f}, bank {obs.roll_deg:+.0f}",
+            )
+        if self._touchdown_t is not None:
+            m["bounce_max_agl_m"] = max(m["bounce_max_agl_m"], obs.agl_m)
+            if self._stopped_t is None and obs.groundspeed_ms < c.stopped_gs_ms:
+                self._stopped_t = obs.t_s
+                m.update(stop_lat=obs.lat_deg, stop_lon=obs.lon_deg)
+                m["rollout_m"] = distance_m(
+                    m["touchdown_lat"], m["touchdown_lon"], obs.lat_deg, obs.lon_deg
+                )
+                self._event(obs.t_s, f"stopped, {m['rollout_m']:.0f} m after touchdown")
+        if t > c.land_timeout_s:
+            m["disarmed_by_fc"] = 0.0
+            self.verdict = Verdict.COMPLETE  # graded as a failed landing, not INVALID
+            self._event(obs.t_s, f"no FC disarm within {c.land_timeout_s:.0f} s: harness disarms")
+            self._goto(obs.t_s, Phase.END)
+            return RcCommand()
+        return self._land_command()
 
     def _end(self, obs: Observation, t: float) -> RcCommand:
         """Step 9: disarm and wait for the FC to report it."""

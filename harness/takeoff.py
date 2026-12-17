@@ -43,6 +43,7 @@ from bridge.xplane_udp import XPLANE_PORT
 from harness.rc_map import NavMode, RcCommand
 from harness.runway import Observation, RunwayConfig, RunwaySequence, Verdict
 from harness.rx_link import RxLink, RxLinkError
+from harness.slowflight import GlideSweep, SlowFlight
 from harness.xplane_reset import reset_flight
 
 __all__ = ["RunwayPilot", "main", "observation"]
@@ -73,6 +74,8 @@ def observation(
         arming_flags=fc_status.arming_flags if fc_status else None,
         active_modes=fc_status.active_boxes if fc_status and fc_status.boxes_known else None,
         hitl=fc_status.hitl if fc_status else None,
+        elevation_m=r.elevation_m,
+        vs_ms=r.vel_up_ms,
     )
 
 
@@ -168,6 +171,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--no-reset", action="store_true", help="skip X-Plane's reset_flight before the run"
     )
+    parser.add_argument(
+        "--program",
+        choices=("hold", "slowflight", "glide"),
+        default="hold",
+        help="step 8: hold the start mode for --test-seconds, E0 slow flight or E0b glide sweep",
+    )
+    parser.add_argument(
+        "--end",
+        choices=("disarm", "land"),
+        default="disarm",
+        help="step 9: disarm, or NAV RTH and let INAV land (needs the autoland variant)",
+    )
+    parser.add_argument("--land-timeout", type=float, default=defaults.land_timeout_s)
     parser.add_argument("--note", default="")
     parser.add_argument("--out", type=Path, default=Path("runs"))
     args = parser.parse_args(argv)
@@ -180,6 +196,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         takeoff_throttle_us=args.throttle,
         climb_pitch_deg=args.climb_pitch,
         handover_agl_m=args.handover_agl,
+        end_action=args.end,
+        land_timeout_s=args.land_timeout,
     )
     bridge_cfg = BridgeConfig(duration_s=args.max_seconds)
     sensor_cfg = SensorConfig()
@@ -202,7 +220,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as exc:  # serial.SerialException
         print(f"Cannot open the ESP32-S3 on {args.rx_port}: {exc}", file=sys.stderr)
         return 1
-    sequence = RunwaySequence(config)
+    slow = SlowFlight() if args.program == "slowflight" else None
+    glide = GlideSweep() if args.program == "glide" else None
+    sequence = RunwaySequence(config, program=slow or glide)
     rx_info: dict[str, str] = {}
     rx_status: dict[str, str] = {}
     result = None
@@ -253,6 +273,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Verdict: {sequence.verdict.value} {sequence.reason}".rstrip())
     for name, value in sequence.metrics.items():
         print(f"  {name}: {value:.2f}")
+    if slow is not None:
+        print("  throttle_us  tas_ms  pitch_deg  vs_ms  alt_error_m")
+        for pt in slow.points:
+            print(f"  {pt.throttle_us:11.0f} {pt.tas_ms:7.1f} {pt.pitch_deg:10.1f}"
+                  f" {pt.vs_ms:6.1f} {pt.alt_error_m:12.1f}")  # fmt: skip
+    if glide is not None:
+        print("  pitch_cmd  tas_ms  pitch_deg  vs_ms  glide_ratio")
+        for gp in glide.points:
+            print(f"  {gp.pitch_cmd_deg:9.0f} {gp.tas_ms:7.1f} {gp.pitch_deg:10.1f}"
+                  f" {gp.vs_ms:6.1f} {gp.glide_ratio:12.1f}")  # fmt: skip
     summary = {
         "note": args.note,
         "fc": fc,
@@ -260,6 +290,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "verdict": sequence.verdict.value,
         "reason": sequence.reason,
         "metrics": sequence.metrics,
+        "program": args.program,
+        "speed_points": [asdict(pt) for pt in slow.points] if slow is not None else [],
+        "glide_points": [asdict(gp) for gp in glide.points] if glide is not None else [],
         "events": [f"{t:.2f} {msg}" for t, msg in sequence.events],
         "runway_config": {k: str(v) for k, v in asdict(config).items()},
         "sensor_config": {k: str(v) for k, v in asdict(sensor_cfg).items()},

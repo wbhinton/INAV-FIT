@@ -94,7 +94,7 @@ def test_full_sequence_completes_and_disarms() -> None:
     assert seq.done and not wing.armed
     assert seq.t0_s is not None
     phases = [msg.split("-> ")[1] for _, msg in seq.events if msg.startswith("phase")]
-    assert phases == [p.value for p in list(Phase)[1:]]
+    assert phases == [p.value for p in list(Phase)[1:] if p is not Phase.LAND]
     m = seq.metrics
     assert m["arm_latency_s"] <= 1.0
     assert m["liftoff_distance_m"] > m["rotate_distance_m"] > 0
@@ -118,7 +118,7 @@ def test_climb_holds_pitch_up_and_full_throttle() -> None:
     while seq.phase is not Phase.CLIMB:
         wing.advance(seq.step(wing.observe()))
     cmd = seq.step(wing.observe())
-    assert cmd.pitch == pytest.approx(MID - 15 / 30 * 500)
+    assert cmd.pitch == pytest.approx(MID - 15 / 30 * 500, abs=10)  # TC-002's stick, after expo
     assert cmd.throttle == 2000 and cmd.arm
 
 
@@ -177,3 +177,64 @@ def test_abort_disarms_and_finishes() -> None:
 def test_arming_blocker_names_and_distance() -> None:
     assert arming_blockers(NAV_FLAG | 1 << 18 | 1 << 2) == ["NAV", "RX"]  # ARMED bit ignored
     assert distance_m(34.0, -83.0, 35.0, -83.0) == pytest.approx(111_195, rel=1e-3)
+
+
+def landing_obs(
+    t: float, agl: float, gs: float, armed: bool = True, rth: bool = True
+) -> Observation:
+    modes = frozenset({0, 1, NavMode.RTH.value} if rth else {0, 1})
+    return Observation(
+        t_s=t, lat_deg=34.9130 + gs * 1e-6 * t, lon_deg=-83.4605, agl_m=agl, tas_ms=gs,
+        groundspeed_ms=gs, heading_deg=40.0, roll_deg=2.0, pitch_deg=1.0, armed=armed,
+        yoke_roll=0.0, yoke_pitch=0.0, yoke_yaw=0.0, arming_flags=0, active_modes=modes,
+        hitl=True, vs_ms=-1.5 if agl > 0 else 0.0,
+    )  # fmt: skip
+
+
+def landing_sequence(**kw: float | str) -> RunwaySequence:
+    seq = RunwaySequence(replace(FAST, end_action="land", **kw))  # type: ignore[arg-type]
+    seq.phase, seq._phase_start = Phase.LAND, 0.0
+    return seq
+
+
+def test_land_holds_rth_with_centred_sticks_and_logs_the_touchdown() -> None:
+    seq = landing_sequence()
+    script = (
+        [(t, max(0.0, 50 - t), 18.0) for t in range(0, 50)]  # pattern and glide
+        + [(50.5, 0.3, 16.0), (51, 0.6, 15.0), (52, 0.0, 10.0), (55, 0.0, 3.0), (58, 0.0, 0.2)]
+    )
+    for t, agl, gs in script:
+        cmd = seq.step(landing_obs(t, agl, gs))
+        assert cmd.nav is NavMode.RTH and cmd.arm
+        assert (cmd.roll, cmd.pitch, cmd.yaw) == (MID, MID, MID)  # no stick: no landing abort
+    seq.step(landing_obs(62.0, 0.0, 0.0, armed=False))
+    m = seq.metrics
+    assert seq.done and seq.verdict is Verdict.COMPLETE
+    assert m["disarmed_by_fc"] == 1.0
+    assert m["touchdown_gs_ms"] == 16.0  # first tick below 0.5 m
+    assert m["bounce_max_agl_m"] == pytest.approx(0.6)
+    assert m["disarm_after_stop_s"] == pytest.approx(4.0)
+    assert m["rollout_m"] > 0
+
+
+def test_land_without_an_fc_disarm_times_out_and_the_harness_disarms() -> None:
+    seq = landing_sequence(land_timeout_s=10.0)
+    for t in range(0, 12):
+        seq.step(landing_obs(float(t), 0.0, 0.0))
+    assert seq.phase is Phase.END and seq.metrics["disarmed_by_fc"] == 0.0
+    assert seq.verdict is Verdict.COMPLETE
+    assert seq.step(landing_obs(12.0, 0.0, 0.0)).arm is False
+
+
+def test_land_is_invalid_if_rth_never_engages() -> None:
+    seq = landing_sequence()
+    for t in (0.0, 1.0, 2.0, 3.5):
+        seq.step(landing_obs(t, 30.0, 25.0, rth=False))
+    assert seq.verdict is Verdict.INVALID and "NAV RTH" in seq.reason
+
+
+def test_disarm_is_still_the_default_end() -> None:
+    wing = ToyWing()
+    seq = fly(RunwaySequence(FAST), wing)
+    assert seq.verdict is Verdict.COMPLETE and not wing.armed
+    assert "land" not in [msg.split("-> ")[-1] for _, msg in seq.events]

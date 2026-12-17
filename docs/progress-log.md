@@ -19,7 +19,14 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Runway reset automated** (D-022, `harness/xplane_reset.py`): every `pixi run takeoff` starts with X-Plane's `sim/operation/reset_flight` over UDP and waits for the aircraft at rest. Two runs back to back, the second started while the first aircraft was still in the air: both COMPLETE, 22 s per reset.
 - **Autoland defined** ([autoland.md](autoland.md)): RTH to a safehome with an `fwapproach`, 50 m approach, left pattern, landing on 05 (40°) or 23 (220°) by wind, aiming 600 m down GE99's 1534 m runway. New SYS-SCN-007, SYS-GRD-005 and TC-003.
 
+- **Autoland variant applied** (`configs/applied/2026-12-17-skystarsf722hdpro-2.txt`) after fixing the read-back of settings a variant overrides.
+- **E0 slow flight and E0b glide** (`--program slowflight|glide`): minimum flying speed about 12-13 m/s; idle glide at INAV's default 0 deg pitch about 18 m/s with 1.6 m/s sink ([autoland.md](autoland.md)).
+- **First autoland** (`--end land`, `runs/takeoff-20261217-112601`): RTH, wind loiter, pattern, touchdown and INAV's own disarm. Landed on 23 because X-Plane had 2.6 m/s of wind; the base-to-final turn overshot and it touched down 14 m off the centreline at 27 m/s. Graded FAIL by the new `pixi run grade-landing`.
+
 ### Learned
+
+- INAV applies `rc_expo` before the ANGLE target: the harness's angles were 30 % small until it inverted the curve (D-023).
+- INAV's landing turn point sits max(4 x loiter radius, approach length / 2) beside final: 200 m here, less than the ~310 m a 180 deg turn needs at 33 m/s.
 
 - The heading drifted from 39° to 20° during rotation before the roll-stick heading hold caught it. Harmless here, but watch it on repeated runs.
 - The baseline keeps `mag_hardware = NONE` (compass off, by design), while all earlier bridge flights ran the XITL config with `FAKE`. The bridge's magnetometer is now ignored by the FC.
@@ -29,7 +36,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 ### Next
 
-- Autoland (TC-003): `apply-config` now takes `safehome` and `fwapproach` lines and the `autoland-ge99` variant is written; next apply it, fly a slow-flight test for the stall speed, then add the landing step and grader.
+- Autoland tuning (TC-003): calm X-Plane wind, a longer final against the base-to-final overshoot, then approach speed (E2).
 - Log `diff all` and the harness commit with every run (SYS-CFG-002).
 - Tune the takeoff guesses from the logs: rotate speed, climb angle, handover height.
 
