@@ -12,9 +12,10 @@ Steps:
 2. Show the plan and ask the owner to confirm (``--yes`` skips this).
 3. Enter the CLI, send every command. The first is ``defaults noreboot``,
    which wipes the FC's settings in RAM (nothing is written until ``save``).
-4. Read every ``set``, ``aux``, ``serial``, ``feature``, ``map``, ``mmix``
-   and ``smix`` back; ``save`` only if all of them read back as written,
-   otherwise leave without saving (the FC keeps its old settings).
+4. Read every ``set``, ``aux``, ``serial``, ``feature``, ``map``, ``mmix``,
+   ``smix``, ``safehome`` and ``fwapproach`` back; ``save`` only if all of
+   them read back as written, otherwise leave without saving (the FC keeps
+   its old settings).
 5. After the reboot, reconnect and store ``diff all`` under
    ``configs/applied/<date>-<target>.txt``: the configuration index entry
    that runs point to (SYS-CFG-002).
@@ -54,7 +55,9 @@ BASE_FILES = ("00-base-hitl.txt", "10-nav-default.txt")
 DEFAULTS = "defaults noreboot"
 # Session control lines in the files; the tool adds its own batch and save.
 SESSION_LINES = frozenset({"save", "batch start", "batch end"})
-COMMANDS = frozenset({"set", "aux", "serial", "feature", "map", "mmix", "smix"})
+COMMANDS = frozenset(
+    {"set", "aux", "serial", "feature", "map", "mmix", "smix", "safehome", "fwapproach"}
+)
 
 
 def _normalise(line: str) -> str:
@@ -146,7 +149,7 @@ def check_readback(cli: CliSession, commands: Sequence[str]) -> list[str]:
         elif kind == "map":
             if not any(words[1] in line for line in listing("map")):
                 problems.append(f"map {words[1]} not set")
-        else:  # aux, serial, mmix, smix: one table row each, keyed by its index
+        else:  # aux, serial, mmix, smix, safehome, fwapproach: one row each, by index
             rows = [x for x in listing(kind) if x.split()[:2] == words[:2]]
             if not any(_same_tokens(cmd, row) for row in rows):
                 problems.append(f"{cmd!r} reads back as {rows[0] if rows else 'nothing'!r}")

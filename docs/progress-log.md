@@ -29,7 +29,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 ### Next
 
-- Autoland (TC-003): teach `apply-config` the `safehome` and `fwapproach` lines, write the `autoland-ge99` variant, fly a slow-flight test for the stall speed, then add the landing step and grader.
+- Autoland (TC-003): `apply-config` now takes `safehome` and `fwapproach` lines and the `autoland-ge99` variant is written; next apply it, fly a slow-flight test for the stall speed, then add the landing step and grader.
 - Log `diff all` and the harness commit with every run (SYS-CFG-002).
 - Tune the takeoff guesses from the logs: rotate speed, climb angle, handover height.
 

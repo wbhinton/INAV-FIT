@@ -15,7 +15,7 @@ from harness.apply_config import (
     snapshot_path,
     target_name,
 )
-from harness.fc_cli import CliSession
+from harness.fc_cli import CliError, CliSession
 from tests.fake_cli import FakeCli
 
 
@@ -109,6 +109,29 @@ def test_readback_reports_table_and_feature_mismatches() -> None:
     problems = check_readback(cli, ["aux 0 0 0 1700 2100", "feature GPS", "map AETR"])
     assert len(problems) == 3
     assert "reads back as 'aux 0 0 0 1700 2000'" in problems[0]
+
+
+def test_safehome_and_fwapproach_read_back() -> None:
+    commands = ["safehome 0 1 349130632 -834605710", "fwapproach 0 5000 0 0 40 0 0"]
+    fake = FakeCli()
+    cli = session(fake)
+    for cmd in commands:
+        cli.run(cmd)
+    assert check_readback(cli, commands) == []
+
+    # Firmware built without autoland rejects the command: nothing is saved.
+    no_autoland = FakeCli()
+    del no_autoland.tables["fwapproach"]
+    with pytest.raises(CliError):
+        apply_session(session(no_autoland), commands, report=lambda _: None)
+    assert no_autoland.exited and not no_autoland.saved
+
+
+def test_autoland_variant_loads() -> None:
+    commands = build_session(config_files("esp32", ["autoland-ge99"]))
+    assert "safehome 0 1 349130632 -834605710" in commands
+    assert "fwapproach 8 5000 0 0 40 0 0" in commands  # a mission's LAND waypoint
+    assert "set nav_rth_allow_landing = ALWAYS" in commands
 
 
 def test_numbers_compare_by_value() -> None:

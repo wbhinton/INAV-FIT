@@ -4,13 +4,15 @@ It mimics what INAV does on the USB port: ``#`` enters CLI mode with a
 banner and prompt, typed commands are echoed and answered, ``serial`` lists
 the port settings, ``serial <id> ...`` changes one, ``save`` and ``exit``
 reboot (the fake just records which one happened). It also keeps settings
-(``set``/``get``), the ``aux``, ``mmix`` and ``smix`` tables, features and the
-channel map, and ``defaults noreboot`` clears them, for the config tool.
+(``set``/``get``), the ``aux``, ``mmix``, ``smix``, ``safehome`` and
+``fwapproach`` tables, features and the channel map, and ``defaults
+noreboot`` clears them, for the config tool.
 """
 
 from __future__ import annotations
 
 PROMPT = "\r\n# "
+TABLES = ("aux", "mmix", "smix", "safehome", "fwapproach")
 
 
 class FakeCli:
@@ -24,7 +26,7 @@ class FakeCli:
         self.ignore_serial_writes = ignore_serial_writes
         self.frozen_settings = dict(frozen_settings or {})  # "set" accepted, value stuck
         self.settings: dict[str, str] = dict(self.frozen_settings)
-        self.tables: dict[str, dict[int, str]] = {"aux": {}, "mmix": {}, "smix": {}}
+        self.tables: dict[str, dict[int, str]] = {name: {} for name in TABLES}
         self.features: set[str] = set()
         self.map = "TAER"
         self.cli_mode = False
@@ -86,7 +88,7 @@ class FakeCli:
         elif command in ("defaults noreboot", "batch start", "batch end"):
             if command.startswith("defaults"):
                 self.settings = dict(self.frozen_settings)
-                self.tables = {"aux": {}, "mmix": {}, "smix": {}}
+                self.tables = {name: {} for name in TABLES}
                 self.features.clear()
             self._send(PROMPT)
         elif words[0] == "set" and "=" in command:

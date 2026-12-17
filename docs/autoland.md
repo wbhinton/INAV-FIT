@@ -4,7 +4,9 @@ Draft, 17 Dec 2026. How INAV-FIT will test INAV 10's fixed-wing autoland: RTH, a
 
 ## Why the earlier landing just circled down
 
-With `nav_rth_allow_landing` on but no landing site defined, INAV falls back to its old fixed-wing landing: it circles over home while descending until it reaches the ground, with no approach and no runway direction. INAV's own docs warn about this ("This is probably not what you want"). The pattern landing runs only when RTH goes to a **safehome** that has an **`fwapproach`** entry, or when a mission ends in a LAND waypoint (`navigation.c`, `navOnEnteringState_NAV_STATE_RTH_LANDING`).
+With `nav_rth_allow_landing` on but no landing site defined, INAV falls back to its old fixed-wing landing: it circles over home while descending until it reaches the ground, with no approach and no runway direction. INAV's own docs warn about this ("This is probably not what you want"). The pattern landing runs only when RTH goes to a **safehome** that has an **`fwapproach`** entry, or when a mission's LAND waypoint has one in slot 8 + (multi-mission index - 1) (`navigation.c`, `navOnEnteringState_NAV_STATE_RTH_LANDING`).
+
+The owner's XITL config (`configs/applied/2026-12-17-skystarsf722hdpro-before-baseline.txt`) did have both: `safehome 0` on the centreline 941 m past the 05 threshold, and `fwapproach 0 88600 83100 0 -40 0 1`. But the safehome was 924 m from the takeoff spot, and `safehome_max_distance` was at its default of 200 m. INAV only takes a safehome within that distance of the arming point, so RTH went to the arming point, which has no `fwapproach`: circling landing. The owner's LAND-waypoint mission (`missions/heavensLandingTest.mission`) had no `fwapproach 8`, so it circled too. Two smaller points in that setup: the land altitude of 831 m MSL is 12 m above the runway (818.9 m in X-Plane), and heading -40 allows 05 only.
 
 ## How INAV 10 lands a fixed wing
 
@@ -34,7 +36,7 @@ From X-Plane 12's `apt.dat`: runway 05/23 is 1534 m long and 15.24 m wide, true 
 
 ## Proposed configuration (a variant file, not the baseline)
 
-The baseline keeps `nav_rth_allow_landing = NEVER` on purpose: failsafe tests must end in a loiter the grader can measure. Landing goes in a variant, `configs/inav/variants/autoland-ge99.txt`, applied only for landing runs. `apply-config` does not accept `safehome` and `fwapproach` lines yet; it needs them added (with read-back).
+The baseline keeps `nav_rth_allow_landing = NEVER` on purpose: failsafe tests must end in a loiter the grader can measure. Landing goes in a variant, `configs/inav/variants/autoland-ge99.txt`, applied only for landing runs. `apply-config` applies it like any variant and reads the `safehome` and `fwapproach` lines back before `save`: `pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99`.
 
 ```
 set nav_rth_allow_landing = ALWAYS         # FS_ONLY: land only on failsafe
@@ -43,6 +45,7 @@ set safehome_max_distance = 65000          # 650 m, the maximum; the aim point i
 safehome 0 1 349130632 -834605710          # 600 m past the 05 threshold
 # fwapproach <idx> <approach alt cm> <land alt cm> <0 left/1 right> <heading1> <heading2> <sea level ref>
 fwapproach 0 5000 0 0 40 0 0               # 50 m approach, land at home altitude, left pattern, 40 deg or 220 deg by wind
+fwapproach 8 5000 0 0 40 0 0               # the same for a mission's LAND waypoint (mission 1)
 set nav_fw_land_approach_length = 35000    # 350 m final (default)
 set nav_fw_land_glide_alt = 200            # motor off at 2 m (default)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
@@ -50,7 +53,9 @@ set nav_fw_land_final_approach_pitch2throttle_mod = 100   # (default; tune for a
 set nav_fw_wp_tracking_accuracy = 2        # INAV recommends it: without it the plane heads straight for the aim point instead of along the runway line
 ```
 
-**Landing altitude.** `fwapproach` with sea-level reference 0 measures altitudes from home, the arming point. A sloping runway puts the aim point above or below that; the first landing logs truth elevation along the runway, and the value gets corrected from it. Sea-level reference 1 with the measured aim elevation is the robust choice once known.
+**Landing altitude.** Without a rangefinder INAV measures the landing altitude from its altitude estimate above home, not above the ground (`getLandAltitude()`), so the variant uses sea-level reference 0 and lands at home altitude. Truth from the takeoff runs shows X-Plane's airport area flat at 818.9 m MSL from 100 m before the 05 threshold to 400 m past it and 300 m either side; the aim point at 600 m and the far end are not measured yet. The first landing run logs them.
+
+**Terrain around the field.** The owner's missions use MSL altitudes to clear the ridges around GE99 (one waypoint at 1145 m MSL, 326 m above the field) and keep 150-180 m above the field north of the 23 end. The pattern for a landing on 23 puts the turn point 200 m south-east of a point 950 m down the runway, at 50 m above home: check the terrain there before letting INAV choose 23 (E6).
 
 **Approach speed is the open question.** POSHOLD loiters this Surfwing at 30-33 m/s TAS at `nav_fw_cruise_thr = 1600`. A glide from 2 m at that speed floats a long way. Tuning levers: `nav_fw_land_final_approach_pitch2throttle_mod` (up to 400 %), `nav_fw_pitch2thr`, `nav_fw_cruise_thr`, glide pitch. A slow-flight test first gives the stall speed to tune against.
 

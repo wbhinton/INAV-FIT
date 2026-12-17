@@ -111,7 +111,7 @@ Also done (17 Dec 2026): ESP32-S3 wired (GPIO5/6, 560 Ω) and flashed on COM3, l
 
 Bench state: the FC runs the INAV-FIT baseline with the ESP32-S3 receiver on UART6, so the GX12 does not reach it (`pixi run set-rx elrs` to fly by hand). The bridge leaves the FC in HITL mode at the end of a run (PR-001). `pixi run takeoff` disarms at the end of every run, in the air too, and starts every run with X-Plane's `reset_flight` (D-022): the flight loaded in X-Plane must start on the runway. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
 
-Next: autoland (TC-003, `docs/autoland.md`): `safehome`/`fwapproach` support in `apply-config`, the `autoland-ge99` variant, a slow-flight test, the landing step and grader. Also `diff all` and commit logged with every run, nominal flights to set real envelopes, isolate PR-001.
+Next: autoland (TC-003, `docs/autoland.md`): apply the `autoland-ge99` variant (`apply-config` reads back `safehome`/`fwapproach`), a slow-flight test, the landing step and grader. Also `diff all` and commit logged with every run, nominal flights to set real envelopes, isolate PR-001.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

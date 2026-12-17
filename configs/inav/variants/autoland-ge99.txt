@@ -1,0 +1,29 @@
+# Variant: RTH ends in INAV's fixed-wing autoland on X-Plane's GE99 (Heaven's Landing),
+# runway 05/23 (1534 m, true heading 39.6 / 219.6 deg). See docs/autoland.md (TC-003).
+# Values marked (guess) are starting points for the tuning plan in that file.
+
+# Land at the end of every RTH, not only on failsafe (the baseline loiters, D-009).
+set nav_rth_allow_landing = ALWAYS
+
+# RTH goes to safehome 0 when the FC arms within 650 m of it (the setting's maximum).
+set safehome_usage_mode = RTH
+set safehome_max_distance = 65000
+
+# Aim point: 600 m past the 05 threshold, 583 m from the takeoff spot.
+safehome 0 1 349130632 -834605710
+
+# fwapproach <index> <approach alt cm> <land alt cm> <0 left / 1 right> <heading 1> <heading 2> <sea level ref>
+# 50 m approach, land at home altitude (guess: corrected from truth once flown), left pattern.
+# Positive heading 40: INAV may land on 40 or its reciprocal 220, whichever has the headwind.
+fwapproach 0 5000 0 0 40 0 0
+# Slot 8 serves a mission's LAND waypoint (slot 8 + multi-mission index - 1, so mission 1).
+# Without it a LAND waypoint also falls back to the circling landing.
+fwapproach 8 5000 0 0 40 0 0
+
+set nav_fw_land_approach_length = 35000
+set nav_fw_land_glide_alt = 200
+set nav_fw_land_glide_pitch = 0
+set nav_fw_land_final_approach_pitch2throttle_mod = 100
+
+# Hold the runway line on final, not just head for the aim point (INAV's landing doc recommends it).
+set nav_fw_wp_tracking_accuracy = 2
