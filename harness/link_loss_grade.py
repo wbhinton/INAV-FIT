@@ -8,7 +8,9 @@ landing pattern (option (a), D-024):
 | --- | --- |
 | failsafe | FC reports FAILSAFE within ``failsafe_delay`` x 0.1 s + 0.5 s of the cut |
 | RTH | FC reports NAV RTH within the same time |
-| heading home | course within ``home_heading_deg`` of the target, ``home_s`` after failsafe |
+| turn starts | banked ``turn_bank_deg`` toward the target within ``turn_start_s`` of failsafe |
+| heading home | course within ``home_heading_deg`` of the target in the time a turn at |
+| | ``nav_bank_deg`` needs, plus ``turn_margin_s`` (D-024) |
 | bank | under ``bank_deg`` from the cut to the landing pattern |
 | altitude | at least ``floor_agl_m`` above ground from the cut to the landing pattern |
 | landed | INAV landed and disarmed by itself (``disarmed_by_fc``) |
@@ -30,7 +32,7 @@ import csv
 import json
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -48,8 +50,14 @@ class Envelope:
     failsafe_delay_s: float = 0.5  # failsafe_delay = 5 (10-nav-default.txt), in 0.1 s
     failsafe_margin_s: float = 0.5
     home_heading_deg: float = 30.0
-    home_s: float = 10.0
     home_radius_m: float = 100.0  # this close to the target counts as heading home
+    # The turn home is timed against the turn INAV may fly, not a fixed time:
+    # the first TC-101 flight (runs/takeoff-20261217-154401) needed a 140 deg
+    # turn, 11.4 s at nav_fw_bank_angle = 35 deg and 32 m/s, and took 13.7 s.
+    turn_start_s: float = 2.0
+    turn_bank_deg: float = 20.0
+    nav_bank_deg: float = 35.0  # nav_fw_bank_angle (10-nav-default.txt)
+    turn_margin_s: float = 5.0
     bank_deg: float = 45.0
     floor_agl_m: float = 30.0
 
@@ -106,22 +114,12 @@ def grade(
     if land is not None:
         facts["landing_pattern_after_cut_s"] = after[land].t_s - t_cut
 
-    home_t: float | None = None
     if t_fs is not None:
-        for r in after:
-            since = r.t_s - t_cut - t_fs
-            if since < 0:
-                continue
-            if since > env.home_s:
-                break
-            close = distance_m(r.lat, r.lon, *target) <= env.home_radius_m
-            speed = math.hypot(r.vel_north_ms, r.vel_east_ms)
-            if close or (speed > 1.0 and _home_error(r, target) <= env.home_heading_deg):
-                home_t = since
-                break
-    add("heading home after failsafe (s)", math.inf if home_t is None else home_t,
-        f"<= {env.home_s:.0f} (course within {env.home_heading_deg:.0f} deg)",
-        home_t is not None)  # fmt: skip
+        _turn_checks(after[next(i for i, r in enumerate(after) if r.t_s - t_cut >= t_fs):],
+                     target, env, add, facts)  # fmt: skip
+    else:
+        add("turn toward home after failsafe (s)", math.inf, "a failsafe", False)
+        add("heading home after failsafe (s)", math.inf, "a failsafe", False)
 
     bank = max((abs(r.roll_deg) for r in rth_part), default=0.0)
     add("max bank, cut to landing pattern (deg)", bank, f"<= {env.bank_deg:.0f}",
@@ -135,8 +133,51 @@ def grade(
 
 
 def _home_error(r: Row, target: tuple[float, float]) -> float:
+    """Signed: positive when the target lies to the right of the course."""
     course = math.degrees(math.atan2(r.vel_east_ms, r.vel_north_ms)) % 360.0
-    return abs(_wrap180(course - _bearing((r.lat, r.lon), target)))
+    return _wrap180(_bearing((r.lat, r.lon), target) - course)
+
+
+def _turn_checks(
+    rows: Sequence[Row],
+    target: tuple[float, float],
+    env: Envelope,
+    add: Callable[[str, float, str, bool], None],
+    facts: dict[str, float],
+) -> None:
+    """Rows start at failsafe. The turn must start promptly and take no longer
+    than a turn at INAV's bank limit would, plus a margin."""
+    if not rows:
+        return
+    t0 = rows[0].t_s
+    err0 = _home_error(rows[0], target)
+    speed = max(math.hypot(rows[0].vel_north_ms, rows[0].vel_east_ms), 1.0)
+    rate = math.degrees(9.81 * math.tan(math.radians(env.nav_bank_deg)) / speed)  # deg/s
+    allowed = max(0.0, abs(err0) - env.home_heading_deg) / rate + env.turn_margin_s
+    facts.update(home_error_at_failsafe_deg=err0, turn_rate_at_nav_bank_dps=rate)
+
+    def heading_home(r: Row) -> bool:
+        close = distance_m(r.lat, r.lon, *target) <= env.home_radius_m
+        return close or abs(_home_error(r, target)) <= env.home_heading_deg
+
+    start: float | None = None
+    for r in rows:
+        if r.t_s - t0 > env.turn_start_s:
+            break
+        err = _home_error(r, target)
+        # Either way round is fine when the target is nearly behind.
+        right_way = abs(err) > 150.0 or (r.roll_deg > 0) == (err > 0)
+        if heading_home(r) or (right_way and abs(r.roll_deg) >= env.turn_bank_deg):
+            start = r.t_s - t0
+            break
+    add("turn toward home after failsafe (s)", math.inf if start is None else start,
+        f"<= {env.turn_start_s:.0f} (bank {env.turn_bank_deg:.0f} deg the right way)",
+        start is not None)  # fmt: skip
+    home = next((r.t_s - t0 for r in rows if heading_home(r)), None)
+    add("heading home after failsafe (s)", math.inf if home is None else home,
+        f"<= {allowed:.1f} ({abs(err0):.0f} deg turn at {env.nav_bank_deg:.0f} deg bank"
+        f" + {env.turn_margin_s:.0f} s)",
+        home is not None and home <= allowed)  # fmt: skip
 
 
 def load_rows(run: Path) -> tuple[list[Row], dict[str, float]]:

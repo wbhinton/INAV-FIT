@@ -9,6 +9,8 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from harness.landing_grade import GE99
 from harness.link_loss import FAILSAFE_BOX, LinkLoss, LinkLossConfig
 from harness.link_loss_grade import Envelope, Row, grade, grade_run
@@ -107,7 +109,8 @@ HOME = GE99.aim
 
 
 def rows_for(fs_at: float = 0.8, turn_s: float = 6.0, min_agl: float = 55.0,
-             max_bank: float = 35.0, rth: bool = True) -> list[Row]:  # fmt: skip
+             max_bank: float = 35.0, rth: bool = True, turn_bank: float = 30.0,
+             ) -> list[Row]:  # fmt: skip
     """Cut at t=10 flying away from home (course 220, home at 40), turn back over turn_s."""
     out = []
     for i in range(0, 600):
@@ -118,11 +121,12 @@ def rows_for(fs_at: float = 0.8, turn_s: float = 6.0, min_agl: float = 55.0,
         if not link and since_fs >= 0:
             modes = {"ANGLE", "FAILSAFE"} | ({"NAV RTH"} if rth else set())
         turned = min(1.0, max(0.0, since_fs / turn_s)) if since_fs >= 0 else 0.0
+        bank = max_bank if 15 < t < 16 else (turn_bank if 0 < turned < 1 else 5.0)
         course = math.radians(220.0 - 180.0 * turned)
         lat = HOME[0] - 0.01 + i * 1e-6
         lon = HOME[1] - 0.01
         out.append(Row(t, link, frozenset(modes), 9 if t > 50 else 2, lat, lon,
-                       min_agl if t > 20 else 60.0, max_bank if 15 < t < 16 else 5.0,
+                       min_agl if t > 20 else 60.0, bank,
                        32 * math.cos(course), 32 * math.sin(course)))  # fmt: skip
     return out
 
@@ -148,10 +152,20 @@ def test_slow_failsafe_steep_bank_low_altitude_and_no_landing_fail() -> None:
 
 
 def test_slow_turn_home_and_missing_rth_fail() -> None:
-    checks, _ = grade(rows_for(turn_s=30.0, rth=False), {"disarmed_by_fc": 1.0})
+    # 180 deg at 32 m/s and 35 deg bank: 12 s for the 150 deg to within 30, plus 5.
+    checks, facts = grade(rows_for(turn_s=30.0, rth=False), {"disarmed_by_fc": 1.0})
     result = by_name(checks)
+    assert result["turn toward home after failsafe"]
     assert not result["heading home after failsafe"]
     assert not result["NAV RTH after cut"]
+    assert facts["turn_rate_at_nav_bank_dps"] == pytest.approx(12.3, abs=0.2)
+
+
+def test_a_turn_at_the_bank_limit_passes_and_no_turn_fails() -> None:
+    checks, _ = grade(rows_for(turn_s=14.0), {"disarmed_by_fc": 1.0})
+    assert by_name(checks)["heading home after failsafe"]
+    checks, _ = grade(rows_for(turn_s=14.0, turn_bank=8.0), {"disarmed_by_fc": 1.0})
+    assert not by_name(checks)["turn toward home after failsafe"]
 
 
 def test_the_floor_stops_at_the_landing_pattern() -> None:

@@ -29,6 +29,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **E5, tracking deadband 1 m** (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`, `runs/takeoff-20261217-152522`, `-152839`): no effect, still 3 m right. Likely the airframe's right-turning tendency against INAV's position controller. Two of the four landings with the 30 deg intercept came down final 13 m high and touched down 255 m past the aim point.
 - **Landing tuning paused** (owner's call): good enough as a baseline for the fault tests.
 - **Suite runner and TC-101 built** (D-024, SYS-SCN-008): `pixi run suite suites/first-hour.toml` (3 x TC-002, 5 x TC-003, 5 x TC-101); `--program link-loss` cuts the RC link in NAV CRUISE and leaves INAV's failsafe to RTH and land; `pixi run grade-link-loss`.
+- **First TC-101 flight** (`runs/takeoff-20261217-154401`, attended): FAILSAFE and NAV RTH 0.86 s after the cut, INAV turned home at once at a steady 35 deg bank (13.7 s for 140 deg; the guessed 10 s limit was replaced by a turn-rate-based one), lost 15 m in the turn, then landed on the runway 2.1 m off the centreline and disarmed by itself. TC-101: PASS.
 
 ### Learned
 
