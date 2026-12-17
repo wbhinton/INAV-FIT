@@ -35,6 +35,10 @@ Newest first. One entry per working session: what was done, what was learned, wh
   - Takeoffs (10 flown): liftoff 28.5-29.3 m, max bank 15.1-15.6 deg, T0 20.0-20.5 s after arming (23.4 s with the 60 m handover).
   - TC-101 RTH part, 3 of 3 PASS: failsafe 0.82-0.94 s after the cut (limit 1.0 s, status seen every 0.2 s), turn starts 0.2-0.3 s after failsafe, course home after 13.7-13.8 s (limit 16.4 s), max bank 35.6 deg, 15 m height loss in the turn (min 44-45 m AGL), INAV landed and disarmed every time.
   - Landings (8): touchdown 21 m/s, sink 1.8 m/s, heading 3.4-3.5 deg right of the runway every time. Touchdown 250-256 m past the aim point in 7 of 8 (the high approach), 145 m in one. Off the centreline 6.2-6.9 m in TC-003 but 1.9-4.3 m in TC-101, whose RTH reaches the pattern from another side. Every landing stopped 9.3-11.5 m off the centreline, past the runway edge.
+- **Second unattended suite** (`runs/suite-first-hour-20261217-162908`, after the 45 s pre-arm gate; landing limits kept by the owner): 13 runs, 0 INVALID, 0 rig errors. TC-002 3 of 3 PASS; TC-003 5 FAIL and TC-101 5 FAIL, all on the landing checks only.
+  - TC-101's own checks (cut to landing pattern, D-024) passed 5 of 5 unattended, 8 of 8 over both suites: failsafe 0.78-1.00 s after the cut (one run exactly at the 1.0 s limit, status seen every 0.2 s), turn starts 0.14-0.28 s after failsafe, course home after 13.7-13.8 s, max bank 35.6 deg, min 44-45 m AGL, landing pattern 50 s after the cut, INAV landed and disarmed every time. Runs after a failsafe landing wait 30 s at pre-arm, as INAV requires.
+  - Takeoffs (13): liftoff 28.4-29.2 m, max bank 15.2-15.6 deg.
+  - Landings (10): TC-003 off the centreline 5.2-7.1 m, TC-101 2.5-3.0 m; touchdown 141-143 m or 247-255 m past the aim point (two approach heights, no third value); sink 1.7-1.8 m/s; stopped 9.4-11.5 m off the centreline every time.
 
 ### Learned
 
