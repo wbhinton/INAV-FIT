@@ -9,8 +9,10 @@ Joins three things that each work alone:
   transmitter each tick from X-Plane truth and the FC's reported state.
 
 Before the run: the FC has the INAV-FIT baseline with the ESP32-S3 receiver
-(``pixi run apply-config --rx esp32``), X-Plane has the Surfwing at rest on
-a runway, and nothing else holds either COM port.
+(``pixi run apply-config --rx esp32``), X-Plane has a flight loaded that
+starts on the runway, and nothing else holds either COM port. Step 1 sends
+X-Plane's ``reset_flight`` (``harness.xplane_reset``), so every run starts
+from that spot, whatever the last one ended with.
 
 Every run writes ``runs/takeoff-<timestamp>/``: ``frames.csv`` (one row per
 tick: truth, sensors sent, FC reply and status, sequence phase and RC
@@ -41,6 +43,7 @@ from bridge.xplane_udp import XPLANE_PORT
 from harness.rc_map import NavMode, RcCommand
 from harness.runway import Observation, RunwayConfig, RunwaySequence, Verdict
 from harness.rx_link import RxLink, RxLinkError
+from harness.xplane_reset import reset_flight
 
 __all__ = ["RunwayPilot", "main", "observation"]
 
@@ -162,6 +165,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--handover-agl", type=float, default=defaults.handover_agl_m)
     parser.add_argument("--elrs-rate", default="150", help="ESP32-S3 ELRS packet rate")
     parser.add_argument("--max-seconds", type=float, default=600.0, help="hard limit")
+    parser.add_argument(
+        "--no-reset", action="store_true", help="skip X-Plane's reset_flight before the run"
+    )
     parser.add_argument("--note", default="")
     parser.add_argument("--out", type=Path, default=Path("runs"))
     args = parser.parse_args(argv)
@@ -178,6 +184,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     bridge_cfg = BridgeConfig(duration_s=args.max_seconds)
     sensor_cfg = SensorConfig()
     xplane_addr = (args.xplane_host, XPLANE_PORT)
+
+    # Step 1, before either serial port is open: the reset takes 10-25 s, and
+    # nothing may sit unread meanwhile (the ESP32-S3 stopped answering after it).
+    if not args.no_reset:
+        reset_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        reset_sock.bind(("0.0.0.0", 0))
+        with TruthReader(reset_sock, xplane_addr) as reset_reader:
+            reset = reset_flight(reset_reader, lambda p: reset_sock.sendto(p, xplane_addr))
+        if not reset.ok:
+            print(f"X-Plane reset failed: {reset.reason}", file=sys.stderr)
+            return 1
+        print(f"X-Plane reset: aircraft at rest on the runway after {reset.seconds:.1f} s")
 
     try:
         rx = RxLink(open_rx(args.rx_port))

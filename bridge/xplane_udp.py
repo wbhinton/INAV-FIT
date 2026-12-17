@@ -17,6 +17,10 @@ A freq of 0 unsubscribes. RREF reply: ``"RREF"`` + 1 byte + repeated
 DREF (write a dataref): ``b"DREF\\0"`` + f32 value + dataref path, null
 terminated and padded with spaces to 500 bytes (509 bytes in all).
 
+CMND (run a command): ``b"CMND\\0"`` + command path. Command names are in
+``Resources/plugins/Commands.txt``; ``sim/operation/reset_flight`` puts the
+aircraft back where the flight last started.
+
 Pure code: no sockets, so it is unit-tested offline. Supports SYS-BRG-004.
 """
 
@@ -31,6 +35,7 @@ __all__ = [
     "Rpos",
     "decode_rpos",
     "decode_rref",
+    "encode_cmnd",
     "encode_dref",
     "encode_rpos_request",
     "encode_rref_request",
@@ -118,3 +123,11 @@ def encode_dref(dataref: str, value: float) -> bytes:
         raise ValueError(f"dataref path longer than {DREF_PATH_LEN - 1} bytes")
     padded = (path + b"\x00").ljust(DREF_PATH_LEN, b" ")
     return _DREF_HEAD.pack(b"DREF", value) + padded
+
+
+def encode_cmnd(command: str) -> bytes:
+    """Run an X-Plane command once, e.g. ``sim/operation/reset_flight``."""
+    path = command.encode("ascii")
+    if not path or b"\x00" in path:
+        raise ValueError(f"not a command path: {command!r}")
+    return b"CMND\x00" + path + b"\x00"

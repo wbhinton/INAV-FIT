@@ -13,10 +13,17 @@ from bridge.xplane_udp import (
     Rpos,
     decode_rpos,
     decode_rref,
+    encode_cmnd,
     encode_rpos_request,
     encode_rref_request,
     packet_kind,
 )
+
+
+def test_cmnd_packet() -> None:
+    assert encode_cmnd("sim/operation/reset_flight") == b"CMND\x00sim/operation/reset_flight\x00"
+    with pytest.raises(ValueError):
+        encode_cmnd("")
 
 
 def f64(x: float) -> bytes:
