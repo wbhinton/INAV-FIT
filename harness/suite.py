@@ -61,7 +61,8 @@ from harness import (
 )
 from harness.provenance import compare_diffs, harness_commit, last_applied_config
 
-__all__ = ["Entry", "RunResult", "Suite", "load_suite", "main", "run_suite", "write_reports"]
+__all__ = ["Entry", "RunResult", "Suite", "load_suite", "main", "run_suite", "wait_for_fc",
+           "write_reports"]  # fmt: skip
 
 
 class _Grade(Protocol):
@@ -217,6 +218,36 @@ def run_suite(
     return results, ""
 
 
+def wait_for_fc(
+    ask: Callable[[], object],
+    timeout_s: float = 30.0,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    """Call ``ask`` until it stops raising: the FC answers MSP again after a reboot.
+
+    The first call waits 2 s, as the old USB port can still open before the FC
+    drops it."""
+    end = clock() + timeout_s
+    sleep(2.0)
+    while True:
+        try:
+            ask()
+            return True
+        except (OSError, RuntimeError):  # SerialException is an OSError
+            if clock() >= end:
+                return False
+            sleep(0.5)
+
+
+def _ask_fc(port: str) -> None:
+    from bridge.serial_link import MspSerialLink, identify_fc  # needs pyserial and the FC
+    from harness.set_rx import _open
+
+    with MspSerialLink(_open(port, wait_s=0.0)) as link:
+        identify_fc(link)
+
+
 def write_reports(
     out_dir: Path,
     suite: Suite,
@@ -245,10 +276,13 @@ def write_reports(
         "| Test | Runs | PASS | FAIL | INVALID | ERROR |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
+    planned: dict[str, int] = {}  # a test can have several entries
     for entry in suite.entries:
-        rs = [r for r in results if r.test == entry.test]
+        planned[entry.test] = planned.get(entry.test, 0) + entry.repeat
+    for test, repeat in planned.items():
+        rs = [r for r in results if r.test == test]
         counts = [sum(r.outcome == o for r in rs) for o in ("PASS", "FAIL", "INVALID", "ERROR")]
-        lines.append(f"| {entry.test} | {len(rs)} of {entry.repeat} | "
+        lines.append(f"| {test} | {len(rs)} of {repeat} | "
                      + " | ".join(str(c) for c in counts) + " |")  # fmt: skip
     lines += [
         "",
@@ -304,7 +338,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                   file=sys.stderr)  # fmt: skip
             return 1
         context["FC config check"] = f"diff all matches {applied.name} (diff-all.txt)"
-        print(f"FC config matches {applied.name}; the FC is rebooting after the CLI.")
+        print(f"FC config matches {applied.name}; waiting for the FC to reboot after the CLI.")
+        if not wait_for_fc(lambda: _ask_fc(args.port)):
+            print(f"The FC on {args.port} did not come back after the CLI.", file=sys.stderr)
+            return 1
     print(f"Suite {suite.name}: {sum(e.repeat for e in suite.entries)} runs -> {out_dir}")
     results, stopped = run_suite(suite, ["--port", args.port, "--rx-port", args.rx_port], out_dir)
     context["finished"] = datetime.now().isoformat(timespec="seconds")

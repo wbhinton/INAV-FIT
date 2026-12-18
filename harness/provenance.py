@@ -16,6 +16,9 @@ __all__ = ["APPLIED_DIR", "compare_diffs", "git", "harness_commit", "last_applie
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLIED_DIR = ROOT / "configs" / "applied"
+#: INAV measures these at startup and stores them itself (``gyro.c``,
+#: ``navigation_pos_estimator.c``): they change without anyone applying a config.
+SELF_CALIBRATED = ("gyro_zero_x", "gyro_zero_y", "gyro_zero_z", "ins_gravity_cmss")
 
 
 def git(*args: str) -> str:
@@ -45,9 +48,11 @@ def last_applied_config(applied_dir: Path = APPLIED_DIR) -> Path | None:
 
 
 def _settings(diff: str) -> list[str]:
-    """The command lines of a ``diff all``: comments, blanks and spacing dropped."""
+    """The command lines of a ``diff all``: comments, blanks, spacing and the
+    FC's own startup calibration dropped."""
     lines = (" ".join(raw.split()) for raw in diff.replace("\r", "").splitlines())
-    return [line for line in lines if line and not line.startswith("#")]
+    own = tuple(f"set {name} =" for name in SELF_CALIBRATED)
+    return [line for line in lines if line and not line.startswith(("#", *own))]
 
 
 def compare_diffs(expected: str, actual: str) -> list[str]:

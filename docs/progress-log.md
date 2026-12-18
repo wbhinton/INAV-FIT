@@ -34,10 +34,21 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - TC-601 passed with no battery simulated, and TC-501 with a jam that did nothing: both now have to show the fault itself.
 - TC-112's 2159 us values never reached the FC at 150 Hz (ELRS clamps them): those runs use `100F`, and `pixi run takeoff` refuses the combination.
 - TC-108's switch-chatter and in-flight rearm steps matched at 0.00 s: they now wait for the chatter to stop and for the disarm.
+- The surface probe read wings 0 to 7, but the Surfwing's surfaces are on 8 to 18: it now reads all 48 (D-034). The model has separate ailerons and elevators, so TC-501 jams an aileron, not an elevon.
+- TC-301 and TC-303 outlasted the climb: they now run from 20 to 45 s after T0, and the grader checks that the fault stayed on the climbing leg (D-034). The timing is an estimate until TC-001 flies.
+
+### First flight of the outage program
+
+- `--program outage --outage-ms 8000` by hand (`runs/takeoff-20261218-150332`): `grade-outage` PASS. Failsafe and NAV RTH 0.84 s after the cut, failsafe held with the link back and the sticks centred, cleared 0.08 s after the stick moved.
+- The first `rc-outage-sweep` stopped at `--check-config` before flying: the FC had stored its own `gyro_zero_*` and `ins_gravity_cmss`. The check now ignores those four (D-028).
+- `rc-outage-sweep` (`runs/suite-rc-outage-sweep-20261218-151038`): TC-102 5 of 5 PASS, TC-103 13 of 13 flown PASS. Run 1 (300 ms) was INVALID: it started while the FC was still rebooting after `--check-config`. The suite now waits until the FC answers MSP, and the refly passed (`runs/suite-rc-outage-refly-300ms-20261218-153544`).
+- Where failsafe starts: none at 300, 500 and 600 ms (2 runs each); one of two at 700 ms; always at 800 ms and above. It came 0.72 to 0.86 s after the cut (limit 1.0 s; FC modes are read every 0.1 s), and cleared within 0.08 s of the stick moving.
+- These runs used `98aad77` plus uncommitted changes (the D-034 fixes and the `--check-config` fixes), none of them in the outage program or its grader.
+- The suite summary now has one row per test, not one per suite entry.
 
 ### Before the first flights
 
-- `battery-actuator` needs two bench steps first: apply the `battery-sim` variant (with `autoland-ge99`), and run `pixi run surface-probe` and check that surface 0 is an elevon.
+- `battery-actuator` needs two bench steps first: apply the `battery-sim` variant (with `autoland-ge99`), and run `pixi run surface-probe` and check that surface 0 is an aileron (`aileron1_deg[8]`).
 - `imu`: if TC-004 fails, INAV's own AHRS does not cope with our gyro and accelerometer conventions yet; fix that before reading TC-401 and TC-402.
 - Look at the TC-301 climb mission on a map too (160 m above home).
 - Look at the TC-001 box on a map (Configurator or mwp): WP3 and WP4 are 300 m northwest of the centreline at 80 m above home, and the terrain there is not checked.

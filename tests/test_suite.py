@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from harness.suite import Entry, Suite, load_suite, run_suite, write_reports
+from harness.suite import Entry, Suite, load_suite, run_suite, wait_for_fc, write_reports
 
 
 class FakeTakeoff:
@@ -82,6 +82,32 @@ def test_reports(tmp_path: Path) -> None:
     assert "| TC-002 | 2 of 2 | 1 | 0 | 1 | 0 |" in md and "abc1234" in md
     csv_text = (tmp_path / "results.csv").read_text(encoding="utf-8")
     assert "arm_latency_s" in csv_text.splitlines()[0]
+
+
+def test_report_counts_a_test_with_several_entries_once(tmp_path: Path) -> None:
+    fake = FakeTakeoff(tmp_path, [(3, "INVALID")] + [(0, "COMPLETE")] * 3)
+    s = suite(Entry("TC-103", 2, ("a",)), Entry("TC-103", 2, ("b",)))
+    results, stopped = run_suite(s, [], tmp_path, launch=fake, echo=lambda _: None)
+    write_reports(tmp_path, s, results, stopped, {})
+    md = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert md.count("| TC-103 | ") == 1 and "| TC-103 | 4 of 4 | 3 | 0 | 1 | 0 |" in md
+
+
+def test_wait_for_fc_outlasts_a_reboot_but_not_a_dead_fc() -> None:
+    now = [0.0]
+
+    def sleep(s: float) -> None:
+        now[0] += s
+
+    def ask() -> None:
+        if now[0] < 5.0:
+            raise OSError("port gone")
+        if now[0] < 8.0:
+            raise RuntimeError("FC did not answer MSP")
+
+    assert wait_for_fc(ask, clock=lambda: now[0], sleep=sleep) and 8.0 <= now[0] < 9.0
+    now[0] = 0.0
+    assert not wait_for_fc(ask, timeout_s=6.0, clock=lambda: now[0], sleep=sleep)
 
 
 def test_load_suite(tmp_path: Path) -> None:
@@ -159,3 +185,19 @@ def test_compare_diffs_ignores_comments_and_spacing() -> None:
     on_fc = "# diff all\nset failsafe_delay = 5\nfeature GPS\nset nav_rth_altitude = 6000\n"
     assert compare_diffs(applied, applied.replace("#", "# x")) == []
     assert compare_diffs(applied, on_fc) == ["+ set nav_rth_altitude = 6000"]
+
+
+def test_compare_diffs_ignores_the_fcs_own_startup_calibration() -> None:
+    """These four lines stopped the first rc-outage-sweep (18 Dec 2026)."""
+    from harness.provenance import compare_diffs
+
+    applied = "set failsafe_delay = 5\n"
+    own = ("set gyro_zero_x = -22\nset gyro_zero_y = 18\nset gyro_zero_z = -11\n"
+           "set ins_gravity_cmss =  980.000\n")  # fmt: skip
+    assert compare_diffs(applied, applied + own) == []
+    assert compare_diffs(applied + own, applied) == []
+    # Calibration the owner does by hand still counts, and so does a real change.
+    changed = own + "set failsafe_delay = 10\nset acczero_x = 5\n"
+    assert compare_diffs(applied, changed) == [
+        "- set failsafe_delay = 5", "+ set failsafe_delay = 10", "+ set acczero_x = 5",
+    ]  # fmt: skip
