@@ -201,3 +201,13 @@ def test_compare_diffs_ignores_the_fcs_own_startup_calibration() -> None:
     assert compare_diffs(applied, changed) == [
         "- set failsafe_delay = 5", "+ set failsafe_delay = 10", "+ set acczero_x = 5",
     ]  # fmt: skip
+
+
+def test_compare_diffs_ignores_an_uploaded_mission_but_not_the_rth_approach() -> None:
+    """What the FC held after the first TC-001 flight (18 Dec 2026)."""
+    from harness.provenance import compare_diffs
+
+    applied = "fwapproach 0 5000 0 0 40 0 0\nfwapproach 8 5000 0 0 40 0 0\n"
+    flown = "fwapproach 0 5000 0 0 40 0 0\nwp 0 1 349096070 -834640532 20000 0 0 0 0\n"
+    assert compare_diffs(applied, flown) == []
+    assert compare_diffs(applied, "") == ["- fwapproach 0 5000 0 0 40 0 0"]

@@ -25,9 +25,44 @@ from bridge.xplane_truth import TruthSample
 from bridge.xplane_udp import encode_cmnd
 from harness.runway import distance_m
 
-__all__ = ["RESET_COMMAND", "ResetResult", "TruthSource", "at_rest_on_ground", "reset_flight"]
+__all__ = ["GE99_05", "RESET_COMMAND", "ResetResult", "Start", "TruthSource", "at_rest_on_ground",
+           "parse_start", "reset_flight", "start_error"]  # fmt: skip
 
 RESET_COMMAND = "sim/operation/reset_flight"
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """Where every run starts, and how far off X-Plane may put the aircraft."""
+
+    lat: float
+    lon: float
+    heading_deg: float  # true
+    max_distance_m: float = 5.0  # X-Plane's own spot repeats to the centimetre
+    max_heading_deg: float = 5.0
+
+
+GE99_05 = Start(34.909018, -83.464647, 39.6)  # X-Plane's start on GE99 runway 05
+
+
+def parse_start(text: str) -> Start | None:
+    """``LAT,LON,HEADING`` -> Start; ``any`` -> None, no check."""
+    if text == "any":
+        return None
+    lat, lon, heading = (float(v) for v in text.split(","))
+    return Start(lat, lon, heading)
+
+
+def start_error(sample: TruthSample, start: Start) -> str:
+    """Why the aircraft is not at ``start``, or "". ``reset_flight`` goes back to
+    the flight loaded in X-Plane, which may be another runway or a parking spot."""
+    away = distance_m(start.lat, start.lon, sample.rpos.lat_deg, sample.rpos.lon_deg)
+    off = abs((sample.rpos.heading_deg - start.heading_deg + 180.0) % 360.0 - 180.0)
+    if away <= start.max_distance_m and off <= start.max_heading_deg:
+        return ""
+    heading = sample.rpos.heading_deg % 360.0
+    return (f"aircraft {away:.0f} m from the start spot, heading {heading:.0f}"
+            f" deg instead of {start.heading_deg:.0f}")  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from bridge.xplane_truth import TruthSample
 from bridge.xplane_udp import Rpos
-from harness.xplane_reset import RESET_COMMAND, reset_flight
+from harness.xplane_reset import GE99_05, RESET_COMMAND, parse_start, reset_flight, start_error
 
 REST = TruthSample(
     host_ns=0,
@@ -86,3 +86,21 @@ def test_reset_checks_the_start_position_when_given() -> None:
     clock2 = Clock()
     xp2 = FakeXPlane(clock2)
     assert reset_flight(xp2, xp2.send, start=(34.9090183, -83.4646471), clock=clock2).ok
+
+
+def test_start_check_refuses_the_wrong_runway_and_a_parking_spot() -> None:
+    """Both happened on 18 Dec 2026 (D-035)."""
+    assert start_error(REST, GE99_05) == ""
+    rwy23 = replace(REST, rpos=replace(REST.rpos, lat_deg=34.919425, lon_deg=-83.45416,
+                                       heading_deg=-140.4))  # fmt: skip
+    assert "heading 220 deg instead of 40" in start_error(rwy23, GE99_05)
+    turned = replace(REST, rpos=replace(REST.rpos, heading_deg=97.2))
+    assert "0 m from the start spot, heading 97" in start_error(turned, GE99_05)
+    beside = replace(REST, rpos=replace(REST.rpos, lon_deg=REST.rpos.lon_deg - 0.00015))
+    assert "14 m from the start spot" in start_error(beside, GE99_05)
+
+
+def test_parse_start() -> None:
+    assert parse_start("any") is None
+    start = parse_start("34.9,-83.4,219.6")
+    assert start is not None and start.heading_deg == 219.6

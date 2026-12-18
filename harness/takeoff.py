@@ -54,7 +54,7 @@ from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, Ver
 from harness.rx_link import RxLink, RxLinkError
 from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
-from harness.xplane_reset import reset_flight
+from harness.xplane_reset import GE99_05, parse_start, reset_flight, start_error
 
 MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
 
@@ -221,6 +221,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-seconds", type=float, default=600.0, help="hard limit")
     parser.add_argument(
         "--no-reset", action="store_true", help="skip X-Plane's reset_flight before the run"
+    )
+    parser.add_argument(
+        "--start",
+        type=parse_start,
+        default=GE99_05,
+        help="where the aircraft must stand: LAT,LON,HEADING (true), or any for no check;"
+        " default GE99 runway 05 (D-035)",
     )
     parser.add_argument(
         "--elrs-tlm", default="STD", help="ESP32-S3 ELRS telemetry ratio: STD, OFF, RACE or 2-128"
@@ -459,6 +466,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             start = reader.read(2.0)
             if start is None:
                 print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
+                return 1
+            wrong = start_error(start, args.start) if args.start is not None else ""
+            if wrong:
+                print(f"Wrong start: {wrong}. Load the flight on GE99 runway 05 in X-Plane"
+                      " (not a ramp), or pass --start.", file=sys.stderr)  # fmt: skip
                 return 1
             if mission is not None:  # step 2, disarmed (SYS-SCN-002)
                 away = first_wp_distance_m(mission, start.rpos.lat_deg, start.rpos.lon_deg)

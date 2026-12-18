@@ -9,6 +9,7 @@ that snapshot before the first run (``pixi run suite --check-config``).
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -19,6 +20,10 @@ APPLIED_DIR = ROOT / "configs" / "applied"
 #: INAV measures these at startup and stores them itself (``gyro.c``,
 #: ``navigation_pos_estimator.c``): they change without anyone applying a config.
 SELF_CALIBRATED = ("gyro_zero_x", "gyro_zero_y", "gyro_zero_z", "ins_gravity_cmss")
+
+#: A mission upload is stored too, and clears the approach slots of mission LAND
+#: waypoints (8 and up). Each mission run uploads and reads back its own mission.
+MISSION_LINE = re.compile(r"wp \d|fwapproach ([89]|\d\d) ")
 
 
 def git(*args: str) -> str:
@@ -48,11 +53,11 @@ def last_applied_config(applied_dir: Path = APPLIED_DIR) -> Path | None:
 
 
 def _settings(diff: str) -> list[str]:
-    """The command lines of a ``diff all``: comments, blanks, spacing and the
-    FC's own startup calibration dropped."""
+    """The command lines of a ``diff all``: comments, blanks, spacing, the
+    FC's own startup calibration and uploaded missions dropped."""
     lines = (" ".join(raw.split()) for raw in diff.replace("\r", "").splitlines())
-    own = tuple(f"set {name} =" for name in SELF_CALIBRATED)
-    return [line for line in lines if line and not line.startswith(("#", *own))]
+    skip = ("#", *(f"set {name} =" for name in SELF_CALIBRATED))
+    return [x for x in lines if x and not x.startswith(skip) and not MISSION_LINE.match(x)]
 
 
 def compare_diffs(expected: str, actual: str) -> list[str]:
