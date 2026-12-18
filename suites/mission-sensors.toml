@@ -1,5 +1,5 @@
 # Mission and sensor-fault round (about 75 min): the rest of milestone G1.
-# TC-001 flies the 4-waypoint box over GE99 (missions/tc001-ge99-box.mission, 80 m
+# TC-001 flies the 4-waypoint box over GE99 (missions/tc001-ge99-box.mission, 200 m
 # above home); TC-201 and TC-202 fault the GPS on its first long leg; TC-302 fails
 # the pitot in the POSHOLD loiter. Faults are timed from T0 (bridge/faults.py).
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
@@ -16,7 +16,7 @@ max_rig_errors = 2
 test = "TC-001"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "60", "--end", "land"]
+        "--handover-agl", "200", "--end", "land"]
 graders = ["mission"]
 report = ["landing"]
 
@@ -33,7 +33,7 @@ graders = ["fault"]
 test = "TC-201"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "60", "--end", "land", "--fault", "gps-loss@25+30"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@25+30"]
 graders = ["fault"]
 report = ["mission", "landing"]
 
@@ -41,7 +41,7 @@ report = ["mission", "landing"]
 test = "TC-201"
 repeat = 2
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "60", "--end", "land", "--fault", "gps-timeout@25+30"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-timeout@25+30"]
 graders = ["fault"]
 report = ["mission", "landing"]
 
@@ -51,6 +51,6 @@ report = ["mission", "landing"]
 test = "TC-202"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "60", "--end", "land", "--fault", "gps-jump@25+5:32,-38"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-jump@25+5:32,-38"]
 graders = ["fault"]
 report = ["mission", "landing"]

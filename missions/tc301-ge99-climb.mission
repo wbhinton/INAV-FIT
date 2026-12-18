@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <mission>
-	<!-- TC-301 and TC-303: the TC-001 box with a climb on the first long leg
-	     (80 m to 160 m above home over 1200 m, about 4 deg) and a descent on the
-	     last, so a pitot fault 20 to 45 s after T0 stays in the climb. Same waypoint
-	     positions as tc001-ge99-box.mission. -->
-	<version value="INAV-FIT"/>
-	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<version value="2.3-pre8"/>
+	<mwp cx="-83.4617235" cy="34.9122952" home-x="-83.4642865" home-y="34.9093503" zoom="15.575330223873475"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.909607" lon="-83.4640532" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
 	<missionitem no="2" action="WAYPOINT" lat="34.9179116" lon="-83.4556743" alt="160" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
-	<missionitem no="3" action="WAYPOINT" lat="34.9196313" lon="-83.4582096" alt="160" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
-	<missionitem no="4" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9196313" lon="-83.4582096" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="4" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="120" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
 </mission>

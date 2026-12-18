@@ -36,7 +36,7 @@ def test_box_mission_loads_and_starts_near_the_takeoff_spot() -> None:
     m = load_mission(BOX)
     assert [w.number for w in m.waypoints] == [1, 2, 3, 4]
     assert m.waypoints[-1].flag == FLAG_LAST and all(w.flag == 0 for w in m.waypoints[:-1])
-    assert all(w.alt_cm == 8000 and w.alt_relative and w.action == 1 for w in m.waypoints)
+    assert all(w.alt_cm == 20000 and w.alt_relative and w.action == 1 for w in m.waypoints)
     assert first_wp_distance_m(m, *TAKEOFF_SPOT) < 100.0  # nav_wp_max_safe_distance
 
 

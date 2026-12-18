@@ -45,13 +45,22 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - Where failsafe starts: none at 300, 500 and 600 ms (2 runs each); one of two at 700 ms; always at 800 ms and above. It came 0.72 to 0.86 s after the cut (limit 1.0 s; FC modes are read every 0.1 s), and cleared within 0.08 s of the stick moving.
 - These runs used `98aad77` plus uncommitted changes (the D-034 fixes and the `--check-config` fixes), none of them in the outage program or its grader.
 - The suite summary now has one row per test, not one per suite entry.
+- `rc-link-settings` (`runs/suite-rc-link-settings-20261218-153811`): 15 of 15 PASS (TC-104 7, TC-105 4, TC-106 4). Failsafe 0.70 to 0.88 s after the cut at every packet rate. Ten 0.6 s dropouts with 0.4 s gaps never triggered it.
+- TC-105's failsafe-clear times cannot show the telemetry difference: the program always waits 5 s with the sticks centred after the link returns. The ESP32-S3 log does: it reconnected 0.02 to 0.03 s after the outage with telemetry on, 0.9 and 1.15 s after with it off. The grader does not read this yet.
+- All flights on 18 Dec so far started on runway 23 (34.919425, -83.454160), not 05 as on 17 Dec. The first TC-001 attempt was refused before arming: WP1 was 1416 m away.
+- The TC-001 box is now level at 200 m above home, to clear the hills on INAV's terrain map, and its runs hand over at 200 m. TC-201 to TC-204's fault times (25 s after T0) still belong to a 60 m handover: reset them from the first TC-001 flight.
+- TC-001, first flight (`runs/takeoff-20261218-160751`): not valid. It started on a parking spot beside runway 05, with INAV's home still on runway 23. `pixi run takeoff` now checks the start (D-035).
+- TC-001 from runway 05 (`runs/takeoff-20261218-161914`): flown in order and landed on 05, altitude within 0.5 m on the judged legs, at least 199 m above ground; X-Plane's ground is flat under the whole box. `grade-mission` FAIL: cross-track 168 m, bank 55.7 deg. `grade-landing` FAIL on one check: stopped 9.2 m off the centreline (limit 7.6).
+  - Leg 1: the aircraft reaches WP1 flying 233 deg and has to turn back to 40 deg. It is back within 10 m of the leg only about 62 s after T0, 6 s before WP2.
+  - Last leg: from about 530 m before WP4 INAV leaves the line to join its loiter circle there (`navigation_fixedwing.c`, `loiterApproachActive`) and passes WP4 about 115 m abeam. Same on both flights.
+  - Bank peaks 2.8 s after T0, when NAV WP takes over from the POSHOLD circle. Same on both flights; cause not traced.
+- The GPS fault runs (TC-201 to TC-204) cannot use leg 1 as it is flown now: at 25 s after T0 the aircraft is still turning. Do not run `mission-sensors` before the box and the grader are changed.
 
 ### Before the first flights
 
 - `battery-actuator` needs two bench steps first: apply the `battery-sim` variant (with `autoland-ge99`), and run `pixi run surface-probe` and check that surface 0 is an aileron (`aileron1_deg[8]`).
 - `imu`: if TC-004 fails, INAV's own AHRS does not cope with our gyro and accelerometer conventions yet; fix that before reading TC-401 and TC-402.
 - Look at the TC-301 climb mission on a map too (160 m above home).
-- Look at the TC-001 box on a map (Configurator or mwp): WP3 and WP4 are 300 m northwest of the centreline at 80 m above home, and the terrain there is not checked.
 - Fly one run of each new program by hand first (`pixi run takeoff ... --program outage --outage-ms 8000`, `--program mission`, `--fault pitot-fail@15+30`) before the suites.
 - Every envelope number in the new graders is a guess.
 
