@@ -18,6 +18,9 @@ Test orchestrator: loads scenarios, configures X-Plane through its Web API, driv
 | `rc_outage.py`, `outage_grade.py` | Timed RC outages in cruise and their grader: TC-102 to TC-106 (D-025) |
 | `mission.py` | Mission files (mwp XML), `MSP_SET_WP` upload and read-back (D-026) |
 | `mission_flight.py`, `mission_grade.py` | TC-001 program (fly the mission in NAV WP) and grader |
-| `fault_grade.py` | Sensor-fault grader for TC-201, TC-202 and TC-302 (faults from `bridge/faults.py`, D-027) |
+| `fault_grade.py` | Sensor- and actuator-fault grader: TC-201 to TC-204, TC-301 to TC-303, TC-401, TC-402, TC-501, TC-601 (D-027, D-030, D-032) |
+| `rc_faults.py` | Channel faults in what the pilot sends: out of range, stuck, glitch, noise, swapped (TC-112, D-029) |
+| `mode_tests.py`, `mode_grade.py` | Arming checks on the runway and flight-mode steps after T0, and their grader (TC-107, TC-108, D-031) |
+| `surface_probe.py` | `pixi run surface-probe`: measures the aircraft's control surfaces for actuator faults (D-030) |
 | `landing_grade.py` | TC-003 landing grader from truth (SYS-GRD-005) |
 | `suite.py` | `pixi run suite`: unattended suites with counted and report-only graders (D-024) |

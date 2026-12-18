@@ -94,7 +94,7 @@ def test_full_sequence_completes_and_disarms() -> None:
     assert seq.done and not wing.armed
     assert seq.t0_s is not None
     phases = [msg.split("-> ")[1] for _, msg in seq.events if msg.startswith("phase")]
-    assert phases == [p.value for p in list(Phase)[1:] if p is not Phase.LAND]
+    assert phases == [p.value for p in list(Phase)[1:] if p not in (Phase.LAND, Phase.GROUND)]
     m = seq.metrics
     assert m["arm_latency_s"] <= 1.0
     assert m["liftoff_distance_m"] > m["rotate_distance_m"] > 0

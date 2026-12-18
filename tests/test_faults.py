@@ -113,3 +113,94 @@ def test_nav_poll_every_sets_the_status_share() -> None:
                config, [], log=False)  # fmt: skip
     assert fc.sensor_requests == 0
     assert fc.status_requests >= 30  # 40 polls: 30 MSP2_INAV_STATUS, 10 MSP_NAV_STATUS
+
+
+def test_new_kinds_check_their_arguments() -> None:
+    assert parse_fault("gps-drift@30+60:2,90").args == (2.0, 90.0)
+    for bad in (
+        "gps-drift@1+2:2",
+        "gps-sats@1+2",
+        "gps-sats@1+2:60",
+        "bat-sag@1+2:30,10",
+        "bat-sag@1+2:10,0",
+        "pitot-drain@1+2:0",
+        "gyro-drift@1+2:1,1",
+        "pitot-fail@1+2:3",
+    ):
+        with pytest.raises(ValueError):
+            parse_fault(bad)
+
+
+def test_pitot_drain_scales_airspeed_to_zero() -> None:
+    f = parse_fault("pitot-drain@10+60:20")
+    assert apply_faults(FRAME, [f], t_s=10.0).airspeed_cms == 3100
+    assert apply_faults(FRAME, [f], t_s=20.0).airspeed_cms == 1550
+    assert apply_faults(FRAME, [f], t_s=40.0).airspeed_cms == 0
+
+
+def test_gps_drift_walks_position_and_velocity() -> None:
+    f = parse_fault("gps-drift@0+100:2,90")  # 2 m/s east
+    out = apply_faults(FRAME, [f], t_s=50.0)
+    east = (math.radians((out.lon_e7 - FRAME.lon_e7) / 1e7) * 6371000.0
+            * math.cos(math.radians(FRAME.lat_e7 / 1e7)))  # fmt: skip
+    assert east == pytest.approx(100.0, abs=0.05)
+    assert out.lat_e7 == pytest.approx(FRAME.lat_e7, abs=1)
+    assert out.vel_east_cms == FRAME.vel_east_cms + 200
+
+
+def test_gps_sats_keeps_the_fix() -> None:
+    out = apply_faults(FRAME, [parse_fault("gps-sats@0+10:4")], t_s=1.0)
+    assert (out.gps_fix, out.gps_sats) == (2, 4)
+
+
+def test_battery_sag_ramps_from_the_sent_voltage() -> None:
+    frame = SimulatorInput(flags=SimFlag.ENABLE, vbat_dv=126)
+    f = parse_fault("bat-sag@0+120:9.6,60")
+    assert apply_faults(frame, [f], t_s=0.0).vbat_dv == 126
+    assert apply_faults(frame, [f], t_s=30.0).vbat_dv == 111
+    assert apply_faults(frame, [f], t_s=90.0).vbat_dv == 96
+
+
+def test_imu_faults_add_to_the_wire_values() -> None:
+    frame = SimulatorInput(gyro_x=16, acc_z_mg=1000)
+    out = apply_faults(frame, [parse_fault("gyro-drift@0+600:1,0,-2")], t_s=120.0)
+    assert (out.gyro_x, out.gyro_y, out.gyro_z) == (16 + 32, 0, -64)  # 2 and -4 deg/s
+    out = apply_faults(frame, [parse_fault("acc-bias@0+10:50,0,-30")], t_s=1.0)
+    assert (out.acc_x_mg, out.acc_z_mg) == (50, 970)
+
+
+def test_injector_passes_its_time_to_ramped_faults() -> None:
+    inj = FaultInjector(schedule=(parse_fault("pitot-drain@0+30:10"),))
+    inj.set_time(5.0)
+    assert inj.apply(FRAME).airspeed_cms == 1550
+
+
+def test_encoder_sends_the_battery_only_when_asked() -> None:
+    from bridge.msp_simulator import decode_simulator_request, encode_simulator_request
+    from bridge.sensors import SensorConfig
+    from tests.test_sensors import TRUTH
+
+    plain = SensorEncoder().encode(TRUTH)
+    assert not plain.flags & SimFlag.SIMULATE_BATTERY
+    bat = SensorEncoder(SensorConfig(battery_dv=126)).encode(TRUTH)
+    assert bat.flags & SimFlag.SIMULATE_BATTERY and bat.flags & SimFlag.EXT_BATTERY_VOLTAGE
+    assert decode_simulator_request(encode_simulator_request(bat)).vbat_dv == 126
+    with pytest.raises(ValueError):
+        SensorConfig(battery_dv=300)
+
+
+def test_battery_status_decodes_and_is_polled() -> None:
+    from bridge.fc_status import decode_analog
+
+    b = decode_analog(bytes([(1 << 2) | (3 << 4), 0x1A, 0x04]))  # WARNING, 3 cells, 10.50 V
+    assert (b.state_name, b.cells, b.voltage_cv) == ("WARNING", 3, 1050)
+    fc = FakeFc()
+    xp = StreamingXPlane()
+    rows: list[dict[str, int | float | str]] = []
+    config = BridgeConfig(rate_hz=100, duration_s=0.8, status_every_s=100, fc_poll_hz=40,
+                          sensor_status_poll=True, analog_poll=True)  # fmt: skip
+    result = run_bridge(MspSerialLink(fc), TruthReader(xp), xp, ("127.0.0.1", 49000),
+                        SensorEncoder(), config, rows, log=False)  # fmt: skip
+    assert fc.analog_requests >= 1 and fc.sensor_requests >= 1
+    assert rows[-1]["bat_state"] == 1 and rows[-1]["bat_cv"] == 1050
+    assert any("FC battery: WARNING at 10.50 V" in e for e in result.events)

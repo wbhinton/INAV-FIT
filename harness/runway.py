@@ -96,6 +96,7 @@ def _clamp(x: float, limit: float) -> float:
 
 class Phase(Enum):
     PREARM = "prearm"
+    GROUND = "ground"  # optional arming checks on the runway (TC-107)
     ARM = "arm"
     CONTROL_CHECK = "control_check"
     TAKEOFF_ROLL = "takeoff_roll"
@@ -228,6 +229,10 @@ class _Check:
 class RunwaySequence:
     config: RunwayConfig = field(default_factory=RunwayConfig)
     program: TestProgram | None = None
+    # Runs on the runway once the FC is ready to arm, before step 3. When it
+    # finishes the run ends (COMPLETE) unless ``fly_after_ground`` is set.
+    ground: TestProgram | None = None
+    fly_after_ground: bool = False
     phase: Phase = Phase.PREARM
     verdict: Verdict = Verdict.RUNNING
     reason: str = ""
@@ -246,6 +251,7 @@ class RunwaySequence:
     _touchdown_t: float | None = None
     _stopped_t: float | None = None
     _cmd: RcCommand = field(default_factory=RcCommand)
+    _ground_done: bool = False
 
     @property
     def done(self) -> bool:
@@ -256,6 +262,8 @@ class RunwaySequence:
         """Whether the transmitter should be on: a program may cut the link in
         steps 8 and 9; anywhere else, ending a run included, it is on, so the
         disarm reaches the FC."""
+        if self.phase is Phase.GROUND and self.ground is not None:
+            return bool(getattr(self.ground, "link_on", True))
         if self.program is None or self.phase not in (Phase.TEST, Phase.LAND):
             return True
         return bool(getattr(self.program, "link_on", True))
@@ -268,6 +276,7 @@ class RunwaySequence:
                 self._invalid(obs.t_s, f"not at rest on the ground (AGL {obs.agl_m:.1f} m)")
         handler = {
             Phase.PREARM: self._prearm,
+            Phase.GROUND: self._ground,
             Phase.ARM: self._arm,
             Phase.CONTROL_CHECK: self._control_check,
             Phase.TAKEOFF_ROLL: self._takeoff_roll,
@@ -341,12 +350,33 @@ class RunwaySequence:
                 self._ready_since = obs.t_s
             if obs.t_s - self._ready_since >= self.config.ready_hold_s:
                 self._event(obs.t_s, "ready to arm: no blockers, ANGLE, HITL")
-                self._goto(obs.t_s, Phase.ARM)
+                if self.ground is not None and not self._ground_done:
+                    self._goto(obs.t_s, Phase.GROUND)
+                else:
+                    self._goto(obs.t_s, Phase.ARM)
         else:
             self._ready_since = None
             if t > self.config.prearm_timeout_s:
                 why = ", ".join(blockers) if blockers else "no ANGLE/HITL or a nav mode active"
                 self._invalid(obs.t_s, f"not ready to arm after {t:.0f} s: {why}")
+        return RcCommand()
+
+    def _ground(self, obs: Observation, t: float) -> RcCommand:
+        """Ground checks on the runway (TC-107), then the run ends or goes on to arm."""
+        assert self.ground is not None
+        seen = len(self.ground.events)
+        cmd = self.ground.step(obs, t)
+        self.events += self.ground.events[seen:]
+        self.metrics.update(self.ground.metrics)
+        if cmd is not None:
+            return cmd
+        self._ground_done = True
+        self._ready_since = None
+        if self.fly_after_ground:
+            self._goto(obs.t_s, Phase.PREARM)
+        else:
+            self.verdict = Verdict.COMPLETE
+            self._goto(obs.t_s, Phase.END)
         return RcCommand()
 
     def _arm(self, obs: Observation, t: float) -> RcCommand:

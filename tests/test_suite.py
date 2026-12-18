@@ -124,9 +124,7 @@ def test_report_graders_are_shown_but_not_counted(
     assert "(not counted) landing: touchdown" in md
 
 
-@pytest.mark.parametrize(
-    "name", ["first-hour", "rc-outage-sweep", "rc-link-settings", "mission-sensors"]
-)
+@pytest.mark.parametrize("name", sorted(p.stem for p in Path("suites").glob("*.toml")))
 def test_every_suite_file_loads_and_parses_its_takeoff_args(name: str) -> None:
     from harness.takeoff import build_parser
 

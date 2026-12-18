@@ -56,6 +56,7 @@ from harness import (
     landing_grade,
     link_loss_grade,
     mission_grade,
+    mode_grade,
     outage_grade,
 )
 from harness.provenance import compare_diffs, harness_commit, last_applied_config
@@ -74,6 +75,7 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "outage": outage_grade.grade_run,
     "mission": mission_grade.grade_run,
     "fault": fault_grade.grade_run,
+    "modes": mode_grade.grade_run,
 }
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes

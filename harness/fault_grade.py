@@ -1,4 +1,5 @@
-"""Grade a sensor-fault run (TC-201, TC-202, TC-302) from truth and the FC's reports.
+"""Grade a sensor-fault run (TC-201 to TC-204, TC-301 to TC-303, TC-401, TC-402,
+TC-601) from truth and the FC's reports.
 
 Reads a run directory written by ``pixi run takeoff --fault ...`` (the fault
 schedule is in ``summary.json``, the active faults in each ``frames.csv``
@@ -14,6 +15,17 @@ row) and checks each fault in the schedule against its test case:
 | | mission back | NAV WP flying a waypoint again within ``resume_s`` of the end |
 | ``gps-jump`` (TC-202) | cross-track | under ``jump_cross_track_m`` to ``after_s`` past the end |
 | | track | course within ``max_track_deg`` of the leg, same window, turns at waypoints left out |
+| ``gps-sats`` (TC-204) | as ``gps-loss`` | below ``gps_min_sats`` INAV has no fix |
+| ``gps-drift`` (TC-203) | bank | under ``bank_deg`` to ``after_s`` past the end; how far the |
+| | | aircraft was led off its leg is recorded, not judged |
+| ``pitot-freeze``, ``pitot-drain`` (TC-301, TC-303) | airspeed | as ``pitot-fail`` |
+| ``bat-sag`` (TC-601) | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
+| | | after the ramp ends |
+| | no reaction | armed, and the same nav mode, from the start to the end |
+| ``gyro-drift``, ``acc-bias`` (TC-401, TC-402) | attitude | FC roll and pitch within |
+| | | ``attitude_err_deg`` of truth while the fault is on |
+| ``jam`` actuator fault (TC-501) | bank | under ``jam_bank_deg`` to ``after_s`` past the end |
+| | altitude | loses under ``jam_alt_loss_m`` from the start to ``after_s`` past the end |
 | any | floor | at least ``floor_agl_m`` above ground from the first fault on |
 
 The numbers are the test cases' guesses in ``docs/requirements.md``; the
@@ -31,7 +43,7 @@ import csv
 import json
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -39,7 +51,7 @@ from bridge.faults import FaultSpec
 from harness.landing_grade import Check, _wrap180
 from harness.mission_grade import Wp, along_cross
 
-__all__ = ["Envelope", "Grade", "Row", "grade", "grade_run", "load_run", "main"]
+__all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
 
 HW_OK, HW_UNHEALTHY = 1, 3
 WP_ENROUTE = 5  # navSystemStatus_State_e
@@ -59,6 +71,10 @@ class Envelope:
     max_track_deg: float = 90.0  # TC-202
     after_s: float = 30.0
     floor_agl_m: float = 30.0
+    battery_report_s: float = 5.0  # TC-601 (guess)
+    attitude_err_deg: float = 5.0  # TC-401, TC-402
+    jam_bank_deg: float = 60.0  # TC-501
+    jam_alt_loss_m: float = 50.0  # TC-501
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,10 +92,24 @@ class Row:
     nav_state: int
     wp_number: int
     hw_pitot: int
+    pitch_deg: float = 0.0  # truth, nose up
+    fc_roll_deg: float = math.nan  # FC's attitude estimate (MSP_SIMULATOR reply)
+    fc_pitch_deg: float = math.nan  # nose up, like truth
+    bat_state: int = -1  # BATTERY_STATES index (MSP2_INAV_ANALOG)
+    armed: bool = True
 
 
 def _window(rows: Sequence[Row], start: float, end: float) -> list[Row]:
     return [r for r in rows if start <= r.t_s <= end]
+
+
+@dataclass(frozen=True, slots=True)
+class Jam:
+    """An actuator fault from the run summary (``bridge.surfaces.ActuatorFault``)."""
+
+    name: str
+    start_s: float
+    duration_s: float
 
 
 def grade(
@@ -87,6 +117,7 @@ def grade(
     faults: Sequence[FaultSpec],
     wps: Sequence[Wp] = (),
     env: Envelope | None = None,
+    jams: Sequence[Jam] = (),
 ) -> tuple[list[Check], dict[str, float]]:
     env = env or Envelope()
     checks: list[Check] = []
@@ -95,10 +126,22 @@ def grade(
     def add(name: str, value: float, limit: str, passed: bool) -> None:
         checks.append(Check(name, value, limit, passed))
 
-    if not faults:
+    if not faults and not jams:
         add("faults scheduled", 0.0, "one or more", False)
         return checks, facts
     end_t = rows[-1].t_s if rows else 0.0
+    for j in jams:
+        if end_t < j.start_s:
+            add(f"{j.name}: test reached the fault", end_t, f">= {j.start_s:.0f} s", False)
+            continue
+        span = _window(rows, j.start_s, j.start_s + j.duration_s + env.after_s)
+        bank = max((abs(r.roll_deg) for r in span), default=0.0)
+        add(f"{j.name}: max bank (deg)", bank, f"<= {env.jam_bank_deg:.0f}",
+            bank <= env.jam_bank_deg)  # fmt: skip
+        ref = span[0].elevation_m if span else 0.0
+        loss = max((ref - r.elevation_m for r in span), default=0.0)
+        add(f"{j.name}: altitude lost (m)", loss, f"<= {env.jam_alt_loss_m:.0f}",
+            loss <= env.jam_alt_loss_m)  # fmt: skip
     for f in faults:
         start, stop = f.start_s, f.start_s + f.duration_s
         tag = f.name
@@ -111,18 +154,15 @@ def grade(
                         math.inf)  # fmt: skip
             add(f"{tag}: pitot reported unhealthy (s)", seen, f"<= {env.pitot_detect_s:.1f}",
                 seen <= env.pitot_detect_s)  # fmt: skip
-            lo, hi = env.stall_ms * env.stall_margin, env.vne_ms
-            span = _window(rows, start, end_t)
-            tas_lo = min((r.tas_ms for r in span), default=0.0)
-            tas_hi = max((r.tas_ms for r in span), default=0.0)
-            add(f"{tag}: min TAS (m/s)", tas_lo, f">= {lo:.1f}", tas_lo >= lo)
-            add(f"{tag}: max TAS (m/s)", tas_hi, f"<= {hi:.0f}", tas_hi <= hi)
+            _airspeed_band(add, tag, _window(rows, start, end_t), env)
             if end_t >= stop:
                 back = next((r.t_s - stop for r in rows if r.t_s >= stop and r.hw_pitot == HW_OK),
                             math.inf)  # fmt: skip
                 add(f"{tag}: pitot OK again (s)", back, f"<= {env.recover_s:.0f}",
                     back <= env.recover_s)  # fmt: skip
-        elif f.kind in ("gps-loss", "gps-timeout"):
+        elif f.kind in ("pitot-freeze", "pitot-drain"):
+            _airspeed_band(add, tag, _window(rows, start, end_t), env)
+        elif f.kind in ("gps-loss", "gps-timeout", "gps-sats"):
             span = _window(rows, start, stop + env.after_s)
             bank = max((abs(r.roll_deg) for r in span), default=0.0)
             add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
@@ -160,13 +200,63 @@ def grade(
                 worst_cross <= env.jump_cross_track_m)  # fmt: skip
             add(f"{tag}: max course off the leg (deg)", worst_track,
                 f"<= {env.max_track_deg:.0f}", worst_track <= env.max_track_deg)  # fmt: skip
-        else:  # pitot-freeze and anything newer: logged, graded by the floor only
+        elif f.kind == "gps-drift":
+            span = _window(rows, start, stop + env.after_s)
+            bank = max((abs(r.roll_deg) for r in span), default=0.0)
+            add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
+            # How far the drift led the aircraft off its leg: recorded, not judged.
+            facts[f"{tag}: max true cross-track (m)"] = _max_cross(span, wps)
+            facts[f"{tag}: drift at the end (m)"] = f.args[0] * f.duration_s
+        elif f.kind == "bat-sag":
+            ramp_end = min(stop, start + f.args[1])
+            by = ramp_end + env.battery_report_s
+            for state, name in ((1, "WARNING"), (2, "CRITICAL")):
+                seen = next((r.t_s for r in rows if r.t_s >= start and r.bat_state >= state),
+                            math.inf)  # fmt: skip
+                add(f"{tag}: battery {name} reported (s after start)", seen - start,
+                    f"<= {by - start:.0f}", seen <= by)  # fmt: skip
+            during = _window(rows, start, end_t)
+            at_start = during[0] if during else None
+            changed = sum(1 for r in during if at_start is not None and (
+                not r.armed or _nav_modes(r.modes) != _nav_modes(at_start.modes)))  # fmt: skip
+            add(f"{tag}: rows disarmed or with another nav mode", float(changed), "== 0",
+                changed == 0)  # fmt: skip
+        elif f.kind in ("gyro-drift", "acc-bias"):
+            during = [r for r in _window(rows, start, stop) if not math.isnan(r.fc_roll_deg)]
+            err = max((max(abs(r.fc_roll_deg - r.roll_deg), abs(r.fc_pitch_deg - r.pitch_deg))
+                       for r in during), default=math.inf)  # fmt: skip
+            add(f"{tag}: max FC attitude error (deg)", err, f"<= {env.attitude_err_deg:.0f}",
+                err <= env.attitude_err_deg)  # fmt: skip
+        else:
             facts[f"{tag}: graded"] = 0.0
-    first = min(f.start_s for f in faults)
+    first = min([f.start_s for f in faults] + [j.start_s for j in jams])
     low = min((r.agl_m for r in rows if r.t_s >= first), default=0.0)
     add("min AGL from the first fault (m)", low, f">= {env.floor_agl_m:.0f}",
         low >= env.floor_agl_m)  # fmt: skip
     return checks, facts
+
+
+def _airspeed_band(add: Callable[[str, float, str, bool], None], tag: str,
+                   span: Sequence[Row], env: Envelope) -> None:  # fmt: skip
+    lo, hi = env.stall_ms * env.stall_margin, env.vne_ms
+    tas_lo = min((r.tas_ms for r in span), default=0.0)
+    tas_hi = max((r.tas_ms for r in span), default=0.0)
+    add(f"{tag}: min TAS (m/s)", tas_lo, f">= {lo:.1f}", tas_lo >= lo)
+    add(f"{tag}: max TAS (m/s)", tas_hi, f"<= {hi:.0f}", tas_hi <= hi)
+
+
+def _nav_modes(modes: frozenset[str]) -> frozenset[str]:
+    return frozenset(m for m in modes if m.startswith("NAV") or m == "FAILSAFE")
+
+
+def _max_cross(span: Sequence[Row], wps: Sequence[Wp]) -> float:
+    by_number = {w.number: w for w in wps}
+    worst = 0.0
+    for r in span:
+        a, b = by_number.get(r.wp_number - 1), by_number.get(r.wp_number)
+        if a is not None and b is not None:
+            worst = max(worst, abs(along_cross(a, b, r.lat, r.lon)[1]))
+    return worst
 
 
 def _en(a: Wp, b: Wp) -> tuple[float, float]:
@@ -176,8 +266,17 @@ def _en(a: Wp, b: Wp) -> tuple[float, float]:
     return east, north
 
 
+def load_jams(run: Path) -> list[Jam]:
+    summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    return [
+        Jam(f"{a['kind']}@{float(a['start_s']):g}+{float(a['duration_s']):g}"
+            f":{a['surface']},{float(a['deg']):g}", float(a["start_s"]), float(a["duration_s"]))
+        for a in summary.get("actuator_faults") or []
+    ]  # fmt: skip
+
+
 def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
-    """Test-phase rows (time from T0), the fault schedule and the mission."""
+    """Test-phase rows (time from T0), the sensor-fault schedule and the mission."""
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     faults = [FaultSpec(f["kind"], float(f["start_s"]), float(f["duration_s"]),
                         tuple(float(a) for a in f.get("args", ())))
@@ -217,6 +316,11 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         nav_state=int(row.get("nav_state") or -1),
                         wp_number=int(row.get("nav_wp_number") or -1),
                         hw_pitot=int(row.get("hw_pitot") or -1),
+                        pitch_deg=float(row.get("pitch_deg") or 0.0),
+                        fc_roll_deg=float(row.get("fc_roll_ddeg") or "nan") / 10.0,
+                        fc_pitch_deg=-float(row.get("fc_pitch_ddeg") or "nan") / 10.0,
+                        bat_state=int(row.get("bat_state") or -1),
+                        armed=row.get("fc_armed", "1") != "0",
                     )
                 )
             except (KeyError, ValueError):
@@ -234,9 +338,10 @@ class Grade:
 def grade_run(run: Path) -> Grade | None:
     """Grade ``run``, write ``fault-grade.json``; None without a test phase or faults."""
     rows, faults, wps = load_run(run)
-    if not rows or not faults:
+    jams = load_jams(run)
+    if not rows or not (faults or jams):
         return None
-    checks, facts = grade(rows, faults, wps)
+    checks, facts = grade(rows, faults, wps, jams=jams)
     result = Grade(all(c.passed for c in checks), checks, facts)
     out = {
         "verdict": "PASS" if result.passed else "FAIL",
@@ -249,7 +354,7 @@ def grade_run(run: Path) -> Grade | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Grade a sensor-fault run (TC-201/202/302).")
+    parser = argparse.ArgumentParser(description="Grade a sensor-fault run (TC-2xx/3xx/4xx/601).")
     parser.add_argument("run", type=Path, help="run directory, e.g. runs/takeoff-20261218-100000")
     args = parser.parse_args(argv)
     out = grade_run(args.run)

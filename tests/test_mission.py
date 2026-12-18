@@ -193,3 +193,48 @@ def test_fault_grade_gps_loss() -> None:
 def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:
     checks, _ = fault_grade([frow(t) for t in range(10)], [FaultSpec("gps-jump", 25, 5, (32, -38))])
     assert checks[0].name.endswith("test reached the fault") and not checks[0].passed
+
+
+def test_fault_grade_pitot_freeze_uses_the_airspeed_band() -> None:
+    f = [FaultSpec("pitot-freeze", 10.0, 30.0)]
+    rows = [frow(t) for t in range(0, 60)]
+    checks, _ = fault_grade(rows, f)
+    assert all(c.passed for c in checks)
+    slow = [frow(t, tas=13.0 if t == 30 else 31.0) for t in range(0, 60)]
+    checks, _ = fault_grade(slow, f)
+    assert [c.name for c in checks if not c.passed] == ["pitot-freeze@10+30: min TAS (m/s)"]
+
+
+def test_fault_grade_battery_sag() -> None:
+    from dataclasses import replace
+
+    f = [FaultSpec("bat-sag", 10.0, 90.0, (9.6, 60.0))]
+    rows = [replace(frow(t), bat_state=0 if t < 40 else 1 if t < 60 else 2) for t in range(100)]
+    checks, _ = fault_grade(rows, f)
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    never = [replace(r, bat_state=0) for r in rows]
+    failed = [c.name for c in fault_grade(never, f)[0] if not c.passed]
+    assert len(failed) == 2 and "WARNING" in failed[0]
+    reacted = [replace(r, modes=frozenset({"NAV RTH"})) if r.t_s > 70 else r for r in rows]
+    failed = [c.name for c in fault_grade(reacted, f)[0] if not c.passed]
+    assert failed == ["bat-sag@10+90:9.6,60: rows disarmed or with another nav mode"]
+
+
+def test_fault_grade_imu_attitude_error() -> None:
+    from dataclasses import replace
+
+    f = [FaultSpec("gyro-drift", 10.0, 60.0, (1.0, 0.0, 0.0))]
+    good = [replace(frow(t), fc_roll_deg=5.0 + 0.05 * t, fc_pitch_deg=0.5) for t in range(80)]
+    checks, _ = fault_grade(good, f)
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    bad = [replace(r, fc_roll_deg=r.roll_deg + (r.t_s - 10) * 0.2) for r in good]
+    checks, _ = fault_grade(bad, f)
+    assert [c.name for c in checks if not c.passed] == [
+        "gyro-drift@10+60:1,0,0: max FC attitude error (deg)"]  # fmt: skip
+
+
+def test_fault_grade_gps_drift_records_how_far_it_led() -> None:
+    f = [FaultSpec("gps-drift", 5.0, 20.0, (2.0, 90.0))]
+    checks, facts = fault_grade([frow(t) for t in range(60)], f)
+    assert all(c.passed for c in checks)
+    assert facts["gps-drift@5+20:2,90: drift at the end (m)"] == 40.0

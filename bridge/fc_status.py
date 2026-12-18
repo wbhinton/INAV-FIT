@@ -18,8 +18,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 __all__ = [
+    "BATTERY_STATES",
     "BOX_NAMES",
     "HW_SENSOR_STATES",
+    "MSP2_INAV_ANALOG",
     "MSP2_INAV_STATUS",
     "MSP_BOXIDS",
     "MSP_NAV_STATUS",
@@ -27,9 +29,11 @@ __all__ = [
     "NAV_ERRORS",
     "NAV_MODES",
     "NAV_STATES",
+    "BatteryStatus",
     "FcStatus",
     "NavStatus",
     "SensorStatus",
+    "decode_analog",
     "decode_box_ids",
     "decode_inav_status",
     "decode_nav_status",
@@ -214,3 +218,34 @@ def decode_sensor_status(payload: bytes) -> SensorStatus:
     if len(payload) < 9:
         raise ValueError(f"MSP_SENSOR_STATUS payload too short: {len(payload)} bytes")
     return SensorStatus(*payload[:9])
+
+
+MSP2_INAV_ANALOG = 0x2002
+# batteryState_e (sensors/battery.h)
+BATTERY_STATES = ("OK", "WARNING", "CRITICAL", "NOT_PRESENT")
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryStatus:
+    """``MSP2_INAV_ANALOG``: battery state (``BATTERY_STATES``), cells and voltage.
+
+    With ``feature VBAT`` and the ``HITL_SIMULATE_BATTERY`` flag the voltage is
+    the one the bridge sends (``battery.c``); without them INAV reads the ADC,
+    about 0 V on USB power, and reports NOT_PRESENT.
+    """
+
+    state: int
+    cells: int
+    voltage_cv: int  # 0.01 V
+
+    @property
+    def state_name(self) -> str:
+        return BATTERY_STATES[self.state] if self.state < len(BATTERY_STATES) else "?"
+
+
+def decode_analog(payload: bytes) -> BatteryStatus:
+    """Decode the start of ``MSP2_INAV_ANALOG`` (``fc_msp.c``): flags u8, vbat u16."""
+    if len(payload) < 3:
+        raise ValueError(f"MSP2_INAV_ANALOG payload too short: {len(payload)} bytes")
+    flags = payload[0]
+    return BatteryStatus((flags >> 2) & 0x3, flags >> 4, int.from_bytes(payload[1:3], "little"))

@@ -83,7 +83,9 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |
 | `pixi run grade-outage runs/<run>` | Grade a timed RC outage run (TC-102 to TC-106, `--program outage --outage-ms N`, D-025) |
 | `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, `--program mission --mission FILE`, D-026) |
-| `pixi run grade-fault runs/<run>` | Grade a sensor-fault run (TC-201, TC-202, TC-302, `--fault KIND@START+DURATION`, D-027) |
+| `pixi run grade-fault runs/<run>` | Grade a sensor or actuator fault run (TC-2xx, TC-3xx, TC-4xx, TC-501, TC-601; `--fault KIND@START+DURATION[:ARGS]`, `--actuator-fault`, D-027, D-030, D-032) |
+| `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
+| `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |
 | `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors` |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
@@ -93,7 +95,7 @@ There is no system Python: always go through `pixi run`. Add dependencies with `
 ## ID conventions
 
 - Stakeholder needs `STK-nnn`; system requirements `SYS-<AREA>-nnn` with areas BRG, FLT, SCN, GRD, LOG, TRC, RPT, SAF, DOC, ENV, CFG.
-- Faults `F-<GPS|PIT|IMU|RC|ACT|PWR|ENV|MAG>-nn`; test cases `TC-nnn` (TC-0xx rig checks, 1xx RC, 2xx GPS, 3xx pitot, 4xx IMU, 5xx actuator).
+- Faults `F-<GPS|PIT|IMU|RC|ACT|PWR|ENV|MAG>-nn`; test cases `TC-nnn` (TC-0xx rig checks, 1xx RC, 2xx GPS, 3xx pitot, 4xx IMU, 5xx actuator, 6xx power).
 - Every scenario file lists the SYS IDs it verifies. Never add a test without a requirement, or a requirement without a planned test.
 
 ## RC channel map (fixed, shared by ESP32 firmware and scenarios)
@@ -119,7 +121,7 @@ Also done (17 Dec 2026): ESP32-S3 wired (GPIO5/6, 560 Ω) and flashed on COM3, l
 
 Bench state: the FC runs the INAV-FIT baseline plus the `autoland-ge99` variant (every RTH, failsafe included, ends in a landing at GE99; `configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) with the ESP32-S3 receiver on UART6, so the GX12 does not reach it (`pixi run set-rx elrs` to fly by hand). The bridge leaves the FC in HITL mode at the end of a run (PR-001). `pixi run takeoff` disarms at the end of every run, in the air too, and starts every run with X-Plane's `reset_flight` (D-022): the flight loaded in X-Plane must start on the runway. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
 
-Prepared offline (18 Dec 2026), not yet flown: the RC link round (`--program outage`, TC-102 to TC-106, suites `rc-outage-sweep` and `rc-link-settings`), the sensor-fault layer (`bridge/faults.py`, `--fault`) and mission upload (`--program mission`) for TC-001, TC-201, TC-202 and TC-302 (suite `mission-sensors`), TC-101 counted on its own checks, and the per-suite config check. Next: fly those suites, then set real envelopes from nominal flights and isolate PR-001. Landing tuning is paused.
+Prepared offline (18 Dec 2026), not yet flown: the RC link round (`--program outage`, TC-102 to TC-106), mission upload and the first sensor faults (TC-001, TC-201, TC-202, TC-302), then a second round: arming and mode tests (TC-107, TC-108, `--ground-checks`, `--program modes`), degraded link and channel faults (TC-109 to TC-112, `--link-fault`), more sensor faults (TC-203, TC-204, TC-301, TC-303), IMU faults with `--use-imu` after the TC-004 rig check (TC-401, TC-402), battery sag (TC-601, needs the `battery-sim` variant) and a jammed elevon (TC-501, needs `pixi run surface-probe` first). Suites: `rc-outage-sweep`, `rc-link-settings`, `mission-sensors`, `arming-modes`, `degraded-link`, `sensor-faults-2`, `imu`, `battery-actuator`. Next: fly them, then set real envelopes from nominal flights and isolate PR-001. Landing tuning is paused.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

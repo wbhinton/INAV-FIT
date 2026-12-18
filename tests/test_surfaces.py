@@ -1,0 +1,111 @@
+"""Offline tests of the actuator-fault layer (F-ACT-01, TC-501, D-030)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from bridge.controls import OVERRIDE_JOYSTICK, ControlRatios
+from bridge.surfaces import (
+    CANDIDATES,
+    OVERRIDE_SURFACES,
+    ActuatorFaults,
+    Surface,
+    fit_surfaces,
+    load_surface_map,
+    parse_actuator_fault,
+)
+from bridge.xplane_udp import encode_dref
+from harness.surface_probe import probe_plan
+
+LEFT, RIGHT = CANDIDATES[0], CANDIDATES[1]
+
+
+def elevon_samples(noise: float = 0.0) -> list[tuple[str, float, dict[str, float]]]:
+    """A flying wing: each elevon is 20 deg per unit pitch, +-15 deg per unit roll."""
+    out = []
+    for axis, ratio, yoke in probe_plan():
+        left = 20 * yoke.pitch + 15 * yoke.roll + noise
+        right = 20 * yoke.pitch - 15 * yoke.roll - noise
+        values = {d: 0.0 for d in CANDIDATES}
+        values[LEFT], values[RIGHT] = left, right
+        out.append((axis, ratio, values))
+    return out
+
+
+def test_probe_plan_moves_one_axis_at_a_time() -> None:
+    plan = probe_plan()
+    assert len(plan) == 15
+    for axis, ratio, yoke in plan:
+        moved = {a for a in ("roll", "pitch", "yaw") if getattr(yoke, a) != 0.0}
+        assert moved == ({axis} if ratio else set())
+
+
+def test_fit_finds_the_two_elevons() -> None:
+    m = fit_surfaces(elevon_samples(), aircraft="wing")
+    assert [s.dataref for s in m.surfaces] == sorted([LEFT, RIGHT])
+    left = next(s for s in m.surfaces if s.dataref == LEFT)
+    assert left.k_pitch == pytest.approx(20) and left.k_roll == pytest.approx(15)
+    assert left.k_yaw == pytest.approx(0) and left.offset == pytest.approx(0)
+    assert (left.lo, left.hi) == (pytest.approx(-20), pytest.approx(20))
+
+
+def test_map_round_trips_through_toml(tmp_path: Path) -> None:
+    m = fit_surfaces(elevon_samples(), aircraft="wing")
+    path = tmp_path / "map.toml"
+    path.write_text(m.to_toml(), encoding="utf-8")
+    back = load_surface_map(path)
+    assert back.aircraft == "wing" and len(back.surfaces) == 2
+    assert back.surfaces[0].k_pitch == pytest.approx(m.surfaces[0].k_pitch, abs=1e-3)
+    (tmp_path / "empty.toml").write_text('aircraft = "x"\n')
+    with pytest.raises(ValueError):
+        load_surface_map(tmp_path / "empty.toml")
+
+
+def test_deflection_mixes_and_clamps() -> None:
+    s = Surface("d", 1.0, 15.0, 20.0, 0.0, -20.0, 20.0)
+    assert s.deflection(ControlRatios(0.2, 0.5, 0.0, 0.5)) == pytest.approx(14.0)
+    assert s.deflection(ControlRatios(1.0, 1.0, 0.0, 0.5)) == 20.0
+
+
+def test_jam_holds_one_surface_and_overrides_only_while_on() -> None:
+    m = fit_surfaces(elevon_samples())
+    faults = ActuatorFaults(m, [parse_actuator_fault("jam@10+5:0,5")])
+    r = ControlRatios(0.0, 0.5, 0.0, 0.6)
+    plain = faults.packets(r)
+    assert encode_dref(OVERRIDE_SURFACES, 1.0) not in plain
+    assert encode_dref(OVERRIDE_JOYSTICK, 1.0) in plain
+    assert faults.set_time(10.0) == [f"actuator fault on: jam@10+5:0,5 ({m.surfaces[0].dataref})"]
+    on = faults.packets(r)
+    assert encode_dref(OVERRIDE_SURFACES, 1.0) in on
+    assert encode_dref(m.surfaces[0].dataref, 5.0) in on
+    assert encode_dref(m.surfaces[1].dataref, 10.0) in on  # the other elevon still mixes
+    faults.set_time(15.0)
+    off = faults.packets(r)
+    assert encode_dref(OVERRIDE_SURFACES, 0.0) in off
+    assert encode_dref(OVERRIDE_SURFACES, 0.0) not in faults.packets(r)  # sent once
+
+
+def test_bad_actuator_faults_are_refused() -> None:
+    for bad in ("jam@10+5:0", "flutter@1+2:0,5", "jam@-1+2:0,5", "jam@1+0:0,5", "jam@1+2:-1,5"):
+        with pytest.raises(ValueError):
+            parse_actuator_fault(bad)
+    with pytest.raises(ValueError, match="2 surfaces"):
+        ActuatorFaults(fit_surfaces(elevon_samples()), [parse_actuator_fault("jam@1+2:2,5")])
+
+
+def test_fault_grader_judges_a_jam() -> None:
+    from dataclasses import replace
+
+    from harness.fault_grade import Jam, grade
+    from tests.test_mission import frow
+
+    jam = Jam("jam@20+30:0,5", 20.0, 30.0)
+    rows = [replace(frow(t), roll_deg=30.0 if 20 <= t < 50 else 5.0,
+                    elevation_m=899.0 - (20.0 if t >= 30 else 0.0)) for t in range(90)]  # fmt: skip
+    checks, _ = grade(rows, [], jams=[jam])
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    rolled = [replace(r, roll_deg=70.0) if r.t_s == 40 else r for r in rows]
+    failed = [c.name for c in grade(rolled, [], jams=[jam])[0] if not c.passed]
+    assert failed == ["jam@20+30:0,5: max bank (deg)"]

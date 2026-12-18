@@ -1,0 +1,28 @@
+# Arming and flight modes through the ESP32-S3 (about 25 min): TC-107 on the
+# runway (no flight), TC-108 in the air. harness/mode_tests.py has the steps
+# and the INAV 10 rules behind each; pixi run grade-modes grades a run.
+# FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05.
+# Run: pixi run suite suites/arming-modes.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "arming-modes"
+run_timeout_s = 600
+max_rig_errors = 2
+
+# TC-107 (RX-B1 to RX-B5, RX-C2): throttle high, ARM switch already on, nav switch
+# on, FAILSAFE switch on and no RC link each block arming; then a normal arm and
+# disarm. The run ends on the runway.
+[[run]]
+test = "TC-107"
+repeat = 3
+args = ["--ground-checks"]
+graders = ["modes"]
+
+# TC-108 (RX-C1 to RX-C5, RX-B7): every mode in and out, priority, the FAILSAFE
+# switch, switch chatter and the ARM switch dropped in flight (0.15 s: no disarm;
+# 1 s: disarm and in-flight rearm, recorded). About 2 min after T0 at 60 m.
+[[run]]
+test = "TC-108"
+repeat = 2
+args = ["--program", "modes", "--handover-agl", "60"]
+graders = ["modes"]

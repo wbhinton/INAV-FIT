@@ -16,6 +16,9 @@ checks what INAV 10 should do with that outage (``harness.rc_outage``):
 | | transient | bank under ``bank_deg`` and pitch within ``pitch_deg`` for ``transient_s`` after |
 | any | altitude | at least ``floor_agl_m`` above ground from the first outage to the end |
 
+A run with another link fault (``--link-fault``, D-029) states its own
+expectation in ``expect_failsafe``; "either" grades only the altitude.
+
 Between the two thresholds INAV may go either way (its 100 ms grid and the
 ELRS slot timing decide), so the run records what happened and grades only
 the altitude. The thresholds come from INAV 10 source: failsafe once no valid
@@ -95,6 +98,8 @@ def grade(
     after = rows[start:]
     outage_ms = metrics.get("outage_ms", 0.0)
     expect = expectation(outage_ms, env)
+    if "expect_failsafe" in metrics:  # set by the run (--expect, or a link fault)
+        expect = {0.0: "none", 1.0: "failsafe"}.get(metrics["expect_failsafe"], "either")
     entries = metrics.get("failsafe_entries", 0.0)
     facts.update(outage_ms=outage_ms, failsafe_entries=entries)
     facts["expect_failsafe"] = {"none": 0.0, "failsafe": 1.0, "either": 0.5}[expect]

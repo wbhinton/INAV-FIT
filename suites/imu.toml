@@ -1,0 +1,34 @@
+# IMU faults (about 40 min). They need HITL_USE_IMU (--use-imu): INAV then runs its
+# own AHRS from the simulated gyro and accelerometer instead of taking X-Plane's
+# attitude. That mode has not been flown on this bridge yet, so TC-004 flies it
+# without a fault first: if TC-004 fails, the fault runs say nothing.
+# Run: pixi run suite suites/imu.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "imu"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# TC-004: standard takeoff and 120 s POSHOLD loiter with INAV's own AHRS. Graded by
+# the run sequence itself (established, no ground contact); compare fc_roll_ddeg
+# with roll_deg in frames.csv by hand until real envelopes exist.
+[[run]]
+test = "TC-004"
+repeat = 2
+args = ["--use-imu", "--handover-agl", "60", "--test-seconds", "120"]
+
+# TC-401: gyro roll bias growing 1 deg/s per minute for 5 min in the loiter.
+[[run]]
+test = "TC-401"
+repeat = 2
+args = ["--use-imu", "--handover-agl", "60", "--test-seconds", "330",
+        "--fault", "gyro-drift@10+300:1,0,0"]
+graders = ["fault"]
+
+# TC-402: accelerometer x offset of 50 mg (about 3 deg of false pitch) for 60 s.
+[[run]]
+test = "TC-402"
+repeat = 2
+args = ["--use-imu", "--handover-agl", "60", "--test-seconds", "90",
+        "--fault", "acc-bias@10+60:50,0,0"]
+graders = ["fault"]

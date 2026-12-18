@@ -1,0 +1,117 @@
+# Degraded RC link (about 60 min): random and burst packet loss, bad-CRC frames and
+# wrong channel values, each held for a few seconds in NAV CRUISE at 60 m
+# (--program outage --link-fault, D-029). The seed of every random fault is part
+# of its command and is logged with the run (SYS-FLT-003).
+# Run: pixi run suite suites/degraded-link.toml --port COM11 --rx-port COM3 --check-config
+#
+# Expectations: INAV 10 fails safe only after 700 ms without a valid frame. At
+# 150 Hz, 30 % random loss would need about 105 losses in a row to get there,
+# so it must not fail safe; 95 % loss or long bursts might (recorded only).
+
+[suite]
+name = "degraded-link"
+run_timeout_s = 600
+max_rig_errors = 2
+
+# TC-109 (RX-E1, RX-P2): random packet loss for 20 s.
+[[run]]
+test = "TC-109"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "DROP 300 42",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-109"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "DROP 700 43",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-109"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "DROP 950 44",
+        "--expect", "either", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-109"  # the same 30 % loss at 50 Hz: three lost packets are a 60 ms gap
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "DROP 300 45",
+        "--expect", "none", "--handover-agl", "60", "--elrs-rate", "50"]
+graders = ["outage"]
+
+# TC-110 (RX-E2): burst loss (Gilbert model), short bursts and long ones.
+[[run]]
+test = "TC-110"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "BURST 20 200 46",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-110"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "20000", "--link-fault", "BURST 5 5 47",
+        "--expect", "either", "--handover-agl", "60"]
+graders = ["outage"]
+
+# TC-111 (RX-F1): frames with a bad CRC reach the FC. INAV drops them: half bad is
+# a lossy link; all bad for 3 s is no link at all and must fail safe.
+[[run]]
+test = "TC-111"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "10000", "--link-fault", "CORRUPT 500 48",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-111"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "3000", "--link-fault", "CORRUPT 1000 49",
+        "--expect", "failsafe", "--handover-agl", "60"]
+graders = ["outage"]
+
+# TC-112 (RX-G3 to RX-G8): wrong channel values from the handset.
+[[run]]
+test = "TC-112"  # throttle at 2159 us, outside rx_max_usec: invalid frames, so failsafe
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "3000", "--link-fault", "set:3:2159",
+        "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-112"  # NAV RTH switch at 2159 us: an invalid aux channel is held, no failsafe
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "5000", "--link-fault", "set:7:2159",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-112"  # roll stick stuck 100 us right for 5 s in NAV CRUISE: recorded
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "5000", "--link-fault", "set:1:1600",
+        "--expect", "either", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-112"  # one-update full-roll glitch every 0.5 s for 10 s
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "10000", "--link-fault", "glitch:1:2000:500",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-112"  # +-30 us stick noise for 10 s: recorded
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "10000", "--link-fault", "noise:30:50",
+        "--expect", "either", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-112"  # roll and pitch swapped (both centred in cruise): no effect expected
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "10000", "--link-fault", "swap:1:2",
+        "--expect", "none", "--handover-agl", "60"]
+graders = ["outage"]

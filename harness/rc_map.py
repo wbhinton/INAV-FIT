@@ -101,6 +101,7 @@ class RcCommand:
     mode: FlightMode = FlightMode.ANGLE
     nav: NavMode | None = None
     failsafe: bool = False
+    extra_nav: tuple[NavMode, ...] = ()  # more nav switches on at once (mode priority, RX-C3)
 
     def channels(self) -> tuple[int, ...]:
         """CH1-CH16 in us, sticks clamped to 1000-2000."""
@@ -109,7 +110,8 @@ class RcCommand:
         ch[THROTTLE], ch[YAW] = _stick(self.throttle), _stick(self.yaw)
         ch[ARM] = HIGH if self.arm else LOW
         ch[FLIGHT_MODE] = self.mode.value
-        if self.nav is not None:
-            ch[NAV_MODE_CHANNEL[self.nav]] = HIGH
+        for nav in (self.nav, *self.extra_nav):
+            if nav is not None:
+                ch[NAV_MODE_CHANNEL[nav]] = HIGH
         ch[FAILSAFE] = HIGH if self.failsafe else LOW
         return tuple(ch)

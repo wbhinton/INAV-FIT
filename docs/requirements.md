@@ -114,6 +114,8 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-FLT-002 | Apply sensor faults as transforms on the sensor stream between X-Plane and the FC, never by editing X-Plane truth. | STK-002, STK-003 | I |
 | SYS-FLT-003 | Draw all random fault parameters from a logged seed, so a run can be repeated. | STK-009 | T |
 | SYS-FLT-004 | Restore nominal behaviour within one frame of a fault ending. | STK-002 | T |
+| SYS-FLT-005 | Apply RC link and channel faults: packet loss, burst loss and bad-CRC frames through the ESP32-S3, and wrong channel values (held, out of range, glitches, noise, swapped channels) in what the harness sends (D-029). | STK-002 | T |
+| SYS-FLT-006 | Apply actuator faults by taking over the aircraft's control surfaces in X-Plane: one surface held at a set angle, the others mixed from the FC's outputs with a measured surface map (D-030). | STK-002 | T |
 | SYS-SCN-001 | Reset aircraft position, attitude, speed, weather and time of day before every test. | STK-009 | T |
 | SYS-SCN-002 | Upload a waypoint mission to the FC over MSP and verify it by read-back. | STK-001 | T |
 | SYS-SCN-003 | Arm, change flight modes and disarm without a human, via CRSF frames from the ESP32-S3 receiver emulator. | STK-001 | T |
@@ -121,6 +123,7 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-SCN-005 | Arm on the runway and take off through the RC link only, following the [standard run sequence](#standard-run-sequence), with no NAV LAUNCH and no air start. | STK-001, STK-009 | T |
 | SYS-SCN-006 | Start every fault schedule at T0, the moment the aircraft is established (start mode active, altitude and airspeed in band for a set time), and mark a run INVALID, not FAIL, if it is never established. | STK-003, STK-009 | T |
 | SYS-SCN-007 | End a scenario with RTH and INAV's fixed-wing autoland at a safehome on the test runway ([autoland.md](autoland.md)): the harness holds RTH with centred sticks and leaves the disarm to INAV's landing detection. | STK-001, STK-009 | T |
+| SYS-SCN-009 | Drive the arming and mode switches through the ESP32-S3 in timed steps, on the runway and in flight, and check the FC's reported arming state, arming blockers and active modes after each step (D-031). | STK-001, STK-003 | T |
 | SYS-SCN-008 | Run a suite of test runs unattended from one command (`pixi run suite`): each run in its own process with a time limit, continuing past failed runs, stopping after repeated rig errors, and writing one summary with every run's outcome (PASS, FAIL, INVALID, ERROR). | STK-001 | T |
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
 | SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
@@ -165,9 +168,9 @@ Sixteen candidate faults, eight of them MVP. Most can be injected by editing fie
 | F-RC-02 | Intermittent RC link | ESP32 drops a percentage of CRSF frames, or RSSI ramps down | No false failsafe below the threshold; clean failsafe above it | 2 |
 | F-RC-03 | RC link recovers mid-RTH | Restore link after N s | Pilot control returns only per INAV rules (stick motion or mode) | MVP |
 | F-ACT-01 | Jammed elevon | X-Plane control-surface override holds one elevon at a fixed angle | Aircraft rolls; controller saturates the other surface; check it stays in envelope | MVP |
-| F-PWR-01 | Battery sag | Ramp the voltage field below the warning and critical levels | Low-battery warning, then RTH or land per config | 2 |
+| F-PWR-01 | Battery sag | Ramp the voltage field below the warning and critical levels (`bat-sag`, needs the `battery-sim` variant) | Low-battery WARNING, then CRITICAL. INAV 10 only warns: it has no low-battery RTH or landing (checked in source, D-032) | 2 |
 | F-ENV-01 | Wind gust and shear | X-Plane weather through the Web API | Track error stays inside its band | 2 |
-| F-MAG-01 | Compass failure | Send all-zero mag readings | Heading from GPS course; only matters if a compass is configured | 3 |
+| F-MAG-01 | Compass failure | Send all-zero mag readings | Heading from GPS course; only matters if a compass is configured. The baseline has `mag_hardware = NONE`, so no test until a compass variant exists | 3 |
 
 Every RC-side test the ESP32-S3 makes possible, including proposed faults F-RC-04 to F-RC-12, is listed in the [ESP32-S3 test catalog](esp32-rx-test-catalog.md). Candidates move into this table when chosen.
 
@@ -175,11 +178,12 @@ Two design notes. First, INAV sends back mixer inputs, not per-surface commands,
 
 ## Test cases and pass/fail envelopes
 
-Fifteen draft test cases cover the MVP faults plus four baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
+Twenty-seven draft test cases cover the faults plus five baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
 
 | ID | Scenario | Fault | Pass envelope (guess) | Verifies |
 | --- | --- | --- | --- | --- |
 | TC-000 | Rig self-check: standard takeoff, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
+| TC-004 | IMU mode rig check: standard takeoff and 120 s POSHOLD loiter with `HITL_USE_IMU`, INAV running its own AHRS (`--use-imu`) | none | Established; no ground contact; FC attitude close to truth (envelope to set from these flights). Precondition for TC-401 and TC-402 | SYS-BRG-002 |
 | TC-001 | Nominal 4-waypoint mission, then RTH: the 1.2 km by 300 m box `missions/tc001-ge99-box.mission` at 80 m above home, uploaded and read back before arming (`--program mission`, `grade-mission`) | none | Mission finished; waypoints reached in order; cross-track under 15 m and altitude within 10 m of target over the middle of each leg (30 to 90 %); bank under 45 deg; never below 30 m AGL; lands at home (graded as TC-003, reported only) | SYS-SCN-002, SYS-GRD-001 |
 | TC-002 | Standard takeoff and climb-out, repeated | none | Armed within 1 s of the ARM command; airborne within 300 m of the brake release point (guess); established at the test altitude within 90 s of arming (guess); bank under 30 deg and no ground contact after liftoff | SYS-SCN-003, SYS-SCN-005, SYS-SCN-006 |
 | TC-003 | RTH and autoland on GE99 runway 05/23 in calm air, repeated | none | Final approach within 15 deg of 39.6 or 219.6 deg; touchdown from 100 m before to 300 m past the aim point and within 5 m of the centreline; sink under 2 m/s, bank under 10 deg at touchdown; no bounce above 1 m; stops on the runway; disarmed by INAV within 15 s of stopping (all guesses, [autoland.md](autoland.md)) | SYS-SCN-001, SYS-SCN-007, SYS-GRD-005 |
@@ -189,12 +193,23 @@ Fifteen draft test cases cover the MVP faults plus four baseline checks that pro
 | TC-104 | Failsafe timing across ELRS packet rates: a 1.5 s outage at F1000, 500, 250, D250 and 50 Hz, and 600 ms at 50 Hz (RX-P1, RX-P2) | F-RC-01 | As TC-103 at every rate: INAV's thresholds do not depend on the rate | SYS-FLT-001, SYS-GRD-002 |
 | TC-105 | Recovery with and without ELRS telemetry: a 5 s outage at 150 Hz with telemetry `STD` and `OFF` (RX-P4) | F-RC-03 | As TC-102; the failsafe-clear times of the two settings are compared in the suite report | SYS-FLT-004, SYS-GRD-002 |
 | TC-106 | Flapping link: 3 x (2 s off, 2 s on), and 10 x (0.6 s off, 0.4 s on) (RX-D9) | F-RC-02 | 2 s off: fails safe and stays in failsafe through the gaps. 0.6 s off: never fails safe. Attitude and floor as TC-102 | SYS-FLT-001, SYS-GRD-002 |
+| TC-107 | Arming checks on the runway (`--ground-checks`, RX-B1 to RX-B5): throttle high, ARM switch already on, NAV CRUISE switch on, FAILSAFE switch on and no RC link each block arming; then a normal arm and disarm | F-RC-01 | Each step's expected blocker (THR, ARMSW, NAV, BOXFS, RX) reported within 1.5 s and arming refused; ARMSW clears only with the switch off; normal arm and disarm within 1 s | SYS-SCN-003, SYS-SCN-009 |
+| TC-108 | Flight modes after T0 (`--program modes`, RX-C1 to RX-C5, RX-B7): CRUISE, ALTHOLD, POSHOLD, RTH, ANGLE, ACRO, MANUAL in and out; RTH over POSHOLD and POSHOLD over CRUISE; FAILSAFE switch; CRUISE switch flipped every 0.1 s for 3 s; ARM switch off for 0.15 s and for 1 s | F-RC-01 | Each mode reported within 1.5 s; priority as INAV's `navigation.c`; FAILSAFE switch fails safe and clears once the stick moves; chatter ends in CRUISE, armed; 0.15 s off never disarms (`switch_disarm_delay` 250 ms). Recorded only: MANUAL with RTH, WP without a mission, in-flight rearm after 1 s off | SYS-SCN-003, SYS-SCN-009 |
+| TC-109 | Random packet loss for 20 s in NAV CRUISE: 30, 70 and 95 % at 150 Hz, and 30 % at 50 Hz (`--link-fault 'DROP <permille> <seed>'`, RX-E1, RX-P2) | F-RC-02 | Up to 70 %: no failsafe, NAV CRUISE kept, bank under 20 deg. 95 %: recorded. Never below 30 m AGL | SYS-FLT-005, SYS-FLT-003 |
+| TC-110 | Burst packet loss for 20 s, short and long bursts (`BURST`, RX-E2) | F-RC-02 | Short bursts (mean 5 packets): as TC-109. Long bursts: recorded | SYS-FLT-005, SYS-FLT-003 |
+| TC-111 | Bad-CRC frames to the FC: half of them for 10 s, all of them for 3 s (`CORRUPT`, RX-F1) | F-RC-08 (proposed) | Half: no failsafe. All: failsafe within 1.0 s, recovery as TC-102 | SYS-FLT-005 |
+| TC-112 | Wrong channel values (RX-G3 to RX-G8): throttle at 2159 us for 3 s, NAV RTH switch at 2159 us, roll stuck at 1600 us, a full-roll glitch every 0.5 s, +-30 us noise, roll and pitch swapped | F-RC-11, F-RC-12 (proposed) | Throttle out of range: failsafe, as an outage. Aux out of range and the glitch: no failsafe, NAV CRUISE kept. Stuck roll and noise: recorded | SYS-FLT-005 |
 | TC-201 | GPS lost mid-mission for 30 s, 25 s after T0 on TC-001's first leg: fix and satellites to 0 (`gps-loss`), or `HITL_GPS_TIMEOUT` (`gps-timeout`) | F-GPS-01 | No bank over 45 deg from the loss to 30 s after GPS returns; altitude within 20 m while GPS is lost; mission (NAV WP enroute) resumes within 15 s of GPS return; never below 30 m AGL | SYS-FLT-001, SYS-FLT-004 |
 | TC-202 | 50 m GPS jump to the left of TC-001's first leg for 5 s, 25 s after T0 (`gps-jump@25+5:32,-38`) | F-GPS-02 | True cross-track error under 60 m and ground track never more than 90 deg off the leg, to 30 s after the jump ends; never below 30 m AGL | SYS-FLT-001 |
-| TC-301 | Pitot frozen during a climb | F-PIT-01 | True airspeed stays above stall + 20 % and below Vne for the whole test | SYS-FLT-001, SYS-GRD-001 |
+| TC-203 | GPS position drifting 2 m/s to the left of TC-001's first leg for 30 s (`gps-drift@25+30:2,309.6`), velocity drifting with it | F-GPS-03 | No bank over 45 deg to 30 s after; how far the aircraft is led off the leg is recorded; never below 30 m AGL | SYS-FLT-001 |
+| TC-204 | 4 satellites with the 3D fix kept for 30 s on TC-001's first leg (`gps-sats@25+30:4`), under `gps_min_sats` (6) | F-GPS-04 | As TC-201 | SYS-FLT-001, SYS-FLT-004 |
+| TC-301 | Pitot frozen for 40 s on the climbing leg of `missions/tc301-ge99-climb.mission` (80 to 160 m), 25 s after T0 (`pitot-freeze@25+40`) | F-PIT-01 | True airspeed stays above stall + 20 % and below Vne for the whole test; never below 30 m AGL | SYS-FLT-001, SYS-GRD-001 |
+| TC-303 | Pitot reading drained to zero over 20 s (icing) on the same climb (`pitot-drain@25+40:20`) | F-PIT-02 | As TC-301 | SYS-FLT-001, SYS-GRD-001 |
 | TC-302 | Pitot reported failed for 30 s in the POSHOLD loiter, 15 s after T0 (`pitot-fail@15+30`) | F-PIT-03 | FC reports the pitot UNHEALTHY (`MSP_SENSOR_STATUS`) within 1 s; true airspeed between 15 and 45 m/s (stall 12.5 m/s + 20 %, Vne a guess) to 30 s after the fault; pitot OK again within 2 s of the end; never below 30 m AGL | SYS-GRD-002 |
-| TC-401 | Gyro bias drift of 1 deg/s per minute for 5 min | F-IMU-01 | FC attitude error vs truth under 5 deg; mission completes | SYS-FLT-001, SYS-FLT-003 |
-| TC-501 | Left elevon jammed at +5 deg in cruise | F-ACT-01 | Bank stays under 60 deg; altitude loss under 50 m; RTH completes or test documents controllability limit | SYS-FLT-001 |
+| TC-401 | Gyro roll bias growing 1 deg/s per minute for 5 min in the POSHOLD loiter, with `--use-imu` (`gyro-drift@10+300:1,0,0`); after TC-004 passes | F-IMU-01 | FC attitude error vs truth under 5 deg while the fault is on; never below 30 m AGL | SYS-FLT-001 |
+| TC-402 | Accelerometer x offset of 50 mg for 60 s in the loiter, with `--use-imu` (`acc-bias@10+60:50,0,0`) | F-IMU-02 | As TC-401 | SYS-FLT-001 |
+| TC-501 | One elevon jammed at +5 deg for 30 s in the POSHOLD loiter at 80 m (`--actuator-fault jam@20+30:0,5`; surface 0 of the map from `pixi run surface-probe`) | F-ACT-01 | Bank stays under 60 deg and altitude loss under 50 m to 30 s after the jam; never below 30 m AGL | SYS-FLT-006 |
+| TC-601 | Battery sag from 12.6 V (3S) to 9.6 V over 60 s in the loiter (`--battery-v 12.6`, `bat-sag@10+90:9.6,60`, `battery-sim` variant) | F-PWR-01 | Battery WARNING and CRITICAL reported (`MSP2_INAV_ANALOG`) within 5 s of the ramp's end; armed and in the same nav mode throughout (INAV only warns) | SYS-FLT-001, SYS-GRD-002 |
 
 Each test case will live as a scenario file (YAML, guess) holding the start state, mission, fault schedule, envelopes and the requirement IDs it verifies, so the traceability matrix is generated from the same file the test runs from.
 

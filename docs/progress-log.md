@@ -18,8 +18,22 @@ Nothing in this entry has flown yet. All of it runs offline: `pixi run check` pa
 - **Sensor-fault layer** (D-027): `bridge/faults.py`, `--fault KIND@START+DURATION[:ARGS]` timed from T0 (`gps-loss`, `gps-timeout`, `gps-jump`, `pitot-fail`, `pitot-freeze`); the bridge polls `MSP_SENSOR_STATUS` in fault runs; `pixi run grade-fault`. Suite `mission-sensors` (14 runs: TC-001, TC-201, TC-202, TC-302).
 - **Checked in INAV 10 source:** a failsafe RTH does not clear on link return while the sticks are within `failsafe_stick_threshold` (default 50 µs); waypoint upload rules and the 100 m first-waypoint arming check; `HITL_PITOT_FAILURE` makes the pitot UNHEALTHY after 500 ms.
 
+### Later the same day: a second round, all four groups the owner picked
+
+Still offline only; `pixi run check` passes with 261 Python tests and 66 firmware tests.
+
+- **Sensor faults** (D-032): `pitot-drain`, `gps-drift`, `gps-sats`, `bat-sag`, `gyro-drift` and `acc-bias`, some ramped from their start. TC-203, TC-204, TC-301 (pitot frozen in a climb, new `missions/tc301-ge99-climb.mission`), TC-303, TC-401, TC-402, TC-601, and the TC-004 rig check for `--use-imu`. `--battery-v` simulates a 3S battery; the bridge reads its state from `MSP2_INAV_ANALOG`. New variant `battery-sim` (`feature VBAT`), not applied.
+- **Arming and modes** (D-031): `--ground-checks` (TC-107) runs arming checks on the runway and ends the run; `--program modes` (TC-108) steps through every mode, priority, the FAILSAFE switch, switch chatter and the ARM switch dropped in flight. `pixi run grade-modes`.
+- **Degraded link** (D-029): `--link-fault` holds an ESP32-S3 fault (`DROP`, `BURST`, `CORRUPT`) or a channel fault (`set`, `glitch`, `noise`, `swap`) in place of an outage; `--expect` says whether INAV should fail safe. TC-109 to TC-112.
+- **Actuator** (D-030): `--actuator-fault jam@START+DURATION:SURFACE,DEG` takes over X-Plane's control surfaces and holds one; `pixi run surface-probe` measures the surface map first. TC-501.
+- **Checked in INAV 10 source:** no low-battery RTH (only warnings); the HITL voltage needs `feature VBAT`; fewer than `gps_min_sats` (6) is no fix; ARM switch disarms after 250 ms and never in failsafe; in-flight rearm within 5 s of a switch disarm; ten ARM flips in 10 s force an emergency arm; a nav switch other than ALTHOLD blocks arming; a flight channel outside 885 to 2115 us makes the frame invalid.
+- New suites: `arming-modes` (5 runs), `degraded-link` (27), `sensor-faults-2` (12), `imu` (6), `battery-actuator` (4).
+
 ### Before the first flights
 
+- `battery-actuator` needs two bench steps first: apply the `battery-sim` variant (with `autoland-ge99`), and run `pixi run surface-probe` and check that surface 0 is an elevon.
+- `imu`: if TC-004 fails, INAV's own AHRS does not cope with our gyro and accelerometer conventions yet; fix that before reading TC-401 and TC-402.
+- Look at the TC-301 climb mission on a map too (160 m above home).
 - Look at the TC-001 box on a map (Configurator or mwp): WP3 and WP4 are 300 m northwest of the centreline at 80 m above home, and the terrain there is not checked.
 - Fly one run of each new program by hand first (`pixi run takeoff ... --program outage --outage-ms 8000`, `--program mission`, `--fault pitot-fail@15+30`) before the suites.
 - Every envelope number in the new graders is a guess.

@@ -1,0 +1,14 @@
+# Variant: battery voltage from the bridge (F-PWR-01, TC-601).
+# INAV 10 takes the voltage the bridge sends (HITL_SIMULATE_BATTERY) only while
+# the battery task runs, which needs feature VBAT (fc_tasks.c, sensors/battery.c).
+# The bridge sends it with pixi run takeoff --battery-v 12.6. Without that option
+# the FC reads its own ADC, about 0 V on USB power, and reports no battery.
+
+feature VBAT
+
+# A 3S pack, so the thresholds sit where a pilot's would: warning 10.5 V, critical 9.9 V.
+# Cell count fixed: auto-detection reads the voltage at plug-in, before HITL starts.
+set bat_cells = 3
+set vbat_max_cell_voltage = 420
+set vbat_warning_cell_voltage = 350
+set vbat_min_cell_voltage = 330

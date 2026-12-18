@@ -27,7 +27,8 @@ on those frames; everything else is sent every frame. The magnetometer
 reports magnetic north as a unit vector rotated into the body frame by the
 aircraft attitude, scaled by 16000, exactly as XITL computes it (yaw
 negated, conj(q) * v * q; INAV ignores it unless ``mag_hardware`` is set).
-Battery, current, rangefinder and RC input are not simulated.
+Battery voltage is simulated only when ``battery_dv`` is set; current,
+rangefinder and RC input are not.
 
 Pure code: it is tested offline and fault transforms (SYS-FLT-002) will sit
 between this encoder and the MSP link.
@@ -75,6 +76,13 @@ class SensorConfig:
     vel_ned: VelNedMode = VelNedMode.TRUE
     mag: bool = True  # False sends zeros, which INAV reads as a compass failure
     mute_beeper: bool = True
+    # Battery voltage to report in 0.1 V (1-255), or 0: not simulated. INAV uses
+    # it only with ``feature VBAT`` (``configs/inav/variants/battery-sim.txt``).
+    battery_dv: int = 0
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.battery_dv <= 255:
+            raise ValueError("battery_dv must be 0 (off) or 1-255 (0.1 V)")
 
 
 class _Gps(NamedTuple):
@@ -180,6 +188,8 @@ class SensorEncoder:
             flags |= SimFlag.AIRSPEED
         if new_gps:
             flags |= SimFlag.HAS_NEW_GPS_DATA
+        if cfg.battery_dv:
+            flags |= SimFlag.SIMULATE_BATTERY | SimFlag.EXT_BATTERY_VOLTAGE
 
         r = truth.rpos
         deg_s = math.degrees
@@ -212,6 +222,7 @@ class SensorEncoder:
             mag_y=_int16(my * 16000),
             mag_z=_int16(mz * 16000),
             airspeed_cms=max(0, min(0xFFFF, round_half_away(truth.tas_ms * 100))),
+            vbat_dv=cfg.battery_dv,
         )
 
     def _gps_fields(self, truth: TruthSample) -> _Gps:

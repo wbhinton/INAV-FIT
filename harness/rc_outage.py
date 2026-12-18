@@ -20,6 +20,15 @@ it brings control back the way a pilot would. After T0 it:
    stick ``nudge_us`` off centre until FAILSAFE clears,
 6. holds NAV CRUISE, sticks centred, for ``settle_s`` and finishes.
 
+With ``fault`` set, each "outage" is another link fault held for
+``outage_ms`` (D-029): an ESP32-S3 fault command (``DROP <permille> <seed>``,
+``BURST <enter> <exit> <seed>``, ``CORRUPT <permille> <seed>``; ``CLEAR``
+ends it), or a fault in the channel values the harness sends
+(``harness.rc_faults``: ``set:CH:US``, ``glitch:...``, ``noise:...``,
+``swap:A:B``), applied by the pilot through :meth:`RcOutage.transform_channels`.
+``expect`` tells the grader whether INAV should fail safe: ``auto`` decides
+from the length for plain outages and invalid flight channels.
+
 INAV 10 timing (``rx/rx.c``, ``flight/failsafe.c``): RC data is stale 100 ms
 after the last frame and the failsafe link goes down once no valid data has
 been processed for 200 ms + ``failsafe_delay`` x 100 ms (700 ms with the
@@ -35,13 +44,19 @@ names the current step; both are logged per tick.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from harness.link_loss import FAILSAFE_BOX
+from harness.rc_faults import ChannelFault, parse_channel_fault
 from harness.rc_map import MID, FlightMode, NavMode, RcCommand
 from harness.runway import Observation
 
-__all__ = ["OutageConfig", "RcOutage"]
+__all__ = ["EXPECT", "RX_FAULT_COMMANDS", "OutageConfig", "RcOutage"]
+
+RX_FAULT_COMMANDS = ("DROP", "BURST", "CORRUPT")  # ESP32-S3 faults that CLEAR ends
+EXPECT = {"none": 0.0, "failsafe": 1.0, "either": 0.5}  # grader codes; "auto" = by length
+RX_MIN_US, RX_MAX_US = 885, 2115  # INAV rx_min_usec / rx_max_usec defaults
 
 
 def _wrap180(deg: float) -> float:
@@ -64,8 +79,14 @@ class OutageConfig:
     clear_timeout_s: float = 3.0
     settle_s: float = 10.0
     nav_throttle_us: float = MID
+    fault: str = ""  # "" = OUTAGE; else an ESP32-S3 fault command or a channel fault
+    expect: str = "auto"  # none, failsafe, either, or auto
 
     def __post_init__(self) -> None:
+        if self.expect != "auto" and self.expect not in EXPECT:
+            raise ValueError(f"expect must be auto or one of {', '.join(EXPECT)}")
+        if self.fault and self.fault.split()[0] not in RX_FAULT_COMMANDS:
+            parse_channel_fault(self.fault)  # raises on a bad one
         if not 1 <= self.outage_ms <= 60000:
             raise ValueError("outage_ms must be 1 to 60000 (the ESP32-S3 OUTAGE limit)")
         if self.count < 1 or self.gap_ms < 0:
@@ -93,6 +114,40 @@ class RcOutage:
         self._last_end_s = 0.0  # host time the last outage is meant to end
         self._in_failsafe = False
         self._fault_on = False
+        c = self.config
+        self._rx_fault = bool(c.fault) and c.fault.split()[0] in RX_FAULT_COMMANDS
+        self._channel_fault: ChannelFault | None = (
+            parse_channel_fault(c.fault) if c.fault and not self._rx_fault else None
+        )
+        expect = c.expect if c.expect != "auto" else self._auto_expect()
+        if expect != "auto":
+            self.metrics["expect_failsafe"] = EXPECT[expect]
+        seed = self._seed()
+        if seed is not None:
+            self.metrics["fault_seed"] = float(seed)  # SYS-FLT-003
+
+    def _auto_expect(self) -> str:
+        """``auto``: plain outages are graded by length; so is a flight channel held
+        outside INAV's valid range, which makes every frame invalid."""
+        f = self._channel_fault
+        invalid_stick = (
+            f is not None and f.kind == "set" and f.args[0] <= 4
+            and not RX_MIN_US <= f.args[1] <= RX_MAX_US
+        )  # fmt: skip
+        if not self.config.fault or invalid_stick:
+            return "auto"
+        return "either"
+
+    def _seed(self) -> int | None:
+        if self._rx_fault:
+            return int(self.config.fault.split()[-1])
+        return self._channel_fault.seed if self._channel_fault is not None else None
+
+    def transform_channels(self, channels: Sequence[int], now_ms: float) -> tuple[int, ...]:
+        """The channels to send while a channel fault is on (the pilot calls this)."""
+        if self._channel_fault is None or not self._fault_on:
+            return tuple(channels)
+        return self._channel_fault.apply(channels, now_ms)
 
     @property
     def rc_fault(self) -> bool:
@@ -161,17 +216,24 @@ class RcOutage:
         if self.stage == "outages":
             self._watch_failsafe(obs)
             if self._sent < c.count and obs.t_s >= self._next_s:
-                self.rx_commands.append(f"OUTAGE {c.outage_ms}")
+                if self._rx_fault:
+                    self.rx_commands.append(c.fault)
+                elif self._channel_fault is not None:
+                    self._channel_fault.reset()
+                else:
+                    self.rx_commands.append(f"OUTAGE {c.outage_ms}")
                 self._sent += 1
                 self._fault_on = True
                 self._last_end_s = obs.t_s + c.outage_ms / 1000.0
                 self._next_s = self._last_end_s + c.gap_ms / 1000.0
                 self.events.append(
-                    (obs.t_s, f"outage {self._sent} of {c.count}: {c.outage_ms} ms, "
+                    (obs.t_s, f"{c.fault or 'outage'} {self._sent} of {c.count}: {c.outage_ms} ms, "
                               f"{obs.agl_m:.0f} m AGL, heading {obs.heading_deg:.0f}")
                 )  # fmt: skip
             if self._fault_on and obs.t_s >= self._last_end_s:
                 self._fault_on = False
+                if self._rx_fault:
+                    self.rx_commands.append("CLEAR")
             if self._sent >= c.count and obs.t_s >= self._last_end_s:
                 self.metrics["link_back_after_cut_s"] = obs.t_s - self._first_cut_s
                 self._goto("watch", t, obs, "last outage over")

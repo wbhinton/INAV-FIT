@@ -49,13 +49,16 @@ from bridge.controls import (
     release_packets,
 )
 from bridge.fc_status import (
+    MSP2_INAV_ANALOG,
     MSP2_INAV_STATUS,
     MSP_BOXIDS,
     MSP_NAV_STATUS,
     MSP_SENSOR_STATUS,
+    BatteryStatus,
     FcStatus,
     NavStatus,
     SensorStatus,
+    decode_analog,
     decode_box_ids,
     decode_inav_status,
     decode_nav_status,
@@ -72,6 +75,7 @@ from bridge.msp_simulator import (
 )
 from bridge.sensors import SensorConfig, SensorEncoder, VelNedMode
 from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link, stop_hitl
+from bridge.surfaces import ActuatorFaults
 from bridge.xplane_truth import DatagramSocket, TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT, encode_dref
 
@@ -158,8 +162,10 @@ class BridgeConfig:
     # programs poll at 20 Hz with 4: modes every 0.05-0.1 s.
     fc_poll_hz: float = 4.0
     nav_poll_every: int = 2
-    # Sensor-fault runs: half the nav slots read MSP_SENSOR_STATUS instead.
+    # Sensor-fault runs: half the nav slots read MSP_SENSOR_STATUS instead,
+    # and battery runs MSP2_INAV_ANALOG (the two take turns when both are on).
     sensor_status_poll: bool = False
+    analog_poll: bool = False
     # Default False: end without the HITL stop frame, leaving the FC in HITL
     # mode. After full sensor frames the stop frame hangs the FC until a USB
     # replug (problem report PR-001).
@@ -193,6 +199,7 @@ def run_bridge(
     log: bool = True,
     box_ids: Sequence[int] = (),
     observer: TickObserver | None = None,
+    actuators: ActuatorFaults | None = None,
 ) -> BridgeResult:
     """Run the loop for ``config.duration_s``; always releases controls and stops HITL."""
     result = BridgeResult()
@@ -204,6 +211,9 @@ def run_bridge(
     fc_status: FcStatus | None = None
     nav_status: NavStatus | None = None
     sensor_status: SensorStatus | None = None
+    battery: BatteryStatus | None = None
+    extra_polls = [cmd for cmd, on in ((MSP_SENSOR_STATUS, config.sensor_status_poll),
+                                       (MSP2_INAV_ANALOG, config.analog_poll)) if on]  # fmt: skip
     # Without USE_IMU the FC copies the attitude we send into its reply,
     # which tells a reply to this frame from a late reply to an earlier one.
     check_echo = not encoder.config.use_imu
@@ -223,10 +233,16 @@ def run_bridge(
             print(stamp, flush=True)
 
     def take_status(frame: MspFrame) -> None:
-        nonlocal fc_status, nav_status, sensor_status
+        nonlocal fc_status, nav_status, sensor_status, battery
         if frame.direction is not MspDirection.REPLY:
             return
         try:
+            if frame.cmd == MSP2_INAV_ANALOG:
+                bat = decode_analog(frame.payload)
+                if battery is None or bat.state != battery.state:
+                    event(f"FC battery: {bat.state_name} at {bat.voltage_cv / 100:.2f} V")
+                battery = bat
+                return
             if frame.cmd == MSP_SENSOR_STATUS:
                 hw = decode_sensor_status(frame.payload)
                 if sensor_status is None or hw != sensor_status:
@@ -305,15 +321,18 @@ def run_bridge(
             result.replies += 1
             rtts.append(t_reply - t_send)
             ratios = ratios_from_reply(reply)
-            for packet in control_packets(ratios):
+            packets = actuators.packets(ratios) if actuators else control_packets(ratios)
+            for packet in packets:
                 xplane.sendto(packet, xplane_addr)
             if tick % poll_ticks == 0:  # reply is read during a later tick
                 poll = tick // poll_ticks
                 nav = poll % config.nav_poll_every == config.nav_poll_every - 1
-                # With sensor_status_poll, every other nav slot reads sensor health.
-                hw = config.sensor_status_poll and (poll // config.nav_poll_every) % 2 == 1
-                link.send(MSP_SENSOR_STATUS if nav and hw else
-                          MSP_NAV_STATUS if nav else MSP2_INAV_STATUS)  # fmt: skip
+                # Every other nav slot reads sensor health and/or the battery.
+                slot = poll // config.nav_poll_every
+                if nav and extra_polls and slot % 2 == 1:
+                    link.send(extra_polls[(slot // 2) % len(extra_polls)])
+                else:
+                    link.send(MSP_NAV_STATUS if nav else MSP2_INAV_STATUS)
 
             if reply.armed != armed:
                 armed = reply.armed
@@ -373,6 +392,8 @@ def run_bridge(
                         "hw_healthy": sensor_status.healthy if sensor_status else -1,
                         "hw_gps": sensor_status.gps if sensor_status else -1,
                         "hw_pitot": sensor_status.pitot if sensor_status else -1,
+                        "bat_state": battery.state if battery else -1,
+                        "bat_cv": battery.voltage_cv if battery else -1,
                         "nav_desired_heading_cdeg": (
                             nav_status.desired_heading_cdeg if nav_status else -1
                         ),
@@ -384,7 +405,7 @@ def run_bridge(
                 event("run sequence finished")
                 break
     finally:
-        for packet in release_packets():
+        for packet in (actuators.release_packets() if actuators else []) + release_packets():
             xplane.sendto(packet, xplane_addr)
         if config.stop_hitl:
             replied = stop_hitl(link)

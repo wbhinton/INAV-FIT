@@ -1,0 +1,48 @@
+# More sensor faults (about 60 min): pitot frozen and draining in a climb (TC-301,
+# TC-303), slow GPS drift (TC-203) and too few satellites (TC-204), on missions
+# over GE99 with the faults timed from T0 (bridge/faults.py, D-027).
+# FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05.
+# Check missions/tc301-ge99-climb.mission on a map first: it climbs to 160 m.
+# Run: pixi run suite suites/sensor-faults-2.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "sensor-faults-2"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# TC-301: pitot frozen for 40 s from 25 s after T0, on the climbing leg.
+[[run]]
+test = "TC-301"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "pitot-freeze@25+40"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-303: pitot reading drains to zero over 20 s (icing), on the same climb.
+[[run]]
+test = "TC-303"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "pitot-drain@25+40:20"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-203: GPS position drifts 2 m/s to the left of leg 1 (bearing 309.6 deg) for
+# 30 s: up to 60 m. How far INAV is led off is recorded; stability is judged.
+[[run]]
+test = "TC-203"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "gps-drift@25+30:2,309.6"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-204: 4 satellites with the fix kept, for 30 s: under gps_min_sats (6).
+[[run]]
+test = "TC-204"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "gps-sats@25+30:4"]
+graders = ["fault"]
+report = ["mission", "landing"]
