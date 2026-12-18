@@ -54,7 +54,10 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
   - Leg 1: the aircraft reaches WP1 flying 233 deg and has to turn back to 40 deg. It is back within 10 m of the leg only about 62 s after T0, 6 s before WP2.
   - Last leg: from about 530 m before WP4 INAV leaves the line to join its loiter circle there (`navigation_fixedwing.c`, `loiterApproachActive`) and passes WP4 about 115 m abeam. Same on both flights.
   - Bank peaks 2.8 s after T0, when NAV WP takes over from the POSHOLD circle. Same on both flights; cause not traced.
-- The GPS fault runs (TC-201 to TC-204) cannot use leg 1 as it is flown now: at 25 s after T0 the aircraft is still turning. Do not run `mission-sensors` before the box and the grader are changed.
+- TC-001 box reversed (WP1, northwest corner, up the far side, back down the runway; 5 waypoints): WP1 is now about a 90 deg turn. Flown once (`runs/takeoff-20261218-162622`): within 3 m of the WP2-WP3 leg from 38 to 58 s after T0. `grade-mission` still FAIL on two checks: cross-track 15.3 m (limit 15) on the 300 m WP1-WP2 leg, which is all turn at a 150 m radius (now recorded, not judged), and bank 55.6 deg at 2.8 s after T0, as before ([PR-002](problem-reports/PR-002-bank-overshoot-loiter-to-mission.md), still judged).
+- The mission grader no longer judges the last 600 m before the final waypoint, where INAV joins its loiter.
+- TC-201 to TC-204 now start 40 s after T0. Graded at those times, the fault-free flight passes all four; before that TC-202 failed it at 190 m, because its cross-track check counted the turn onto the next leg.
+- TC-301 and TC-303 still fly the old box, so their first turn is the same reversal at WP1 and their fault times are not confirmed. Do not run `sensor-faults-2` before that is checked.
 
 ### Before the first flights
 

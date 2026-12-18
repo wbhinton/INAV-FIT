@@ -34,7 +34,7 @@ TAKEOFF_SPOT = destination(34.9089037, -83.4647627, 39.6, 16.5)  # docs/autoland
 
 def test_box_mission_loads_and_starts_near_the_takeoff_spot() -> None:
     m = load_mission(BOX)
-    assert [w.number for w in m.waypoints] == [1, 2, 3, 4]
+    assert [w.number for w in m.waypoints] == [1, 2, 3, 4, 5]
     assert m.waypoints[-1].flag == FLAG_LAST and all(w.flag == 0 for w in m.waypoints[:-1])
     assert all(w.alt_cm == 20000 and w.alt_relative and w.action == 1 for w in m.waypoints)
     assert first_wp_distance_m(m, *TAKEOFF_SPOT) < 100.0  # nav_wp_max_safe_distance
@@ -68,7 +68,7 @@ def test_upload_and_read_back_against_inav_rules() -> None:
     fc = FakeFc()
     m = load_mission(BOX)
     assert upload(MspSerialLink(fc), m) == []
-    assert fc.mission_valid and len(fc.waypoints) == 4
+    assert fc.mission_valid and len(fc.waypoints) == 5
 
 
 def test_upload_reports_refusal_and_bad_read_back() -> None:
@@ -155,6 +155,32 @@ def test_mission_grade() -> None:
     assert "max cross-track on legs (m)" not in failed  # faulted rows are the fault grader's
 
 
+def test_mission_grade_records_but_does_not_judge_cross_track_on_short_legs() -> None:
+    """The 300 m legs of the TC-001 box are all turn: 15.3 m off on a clean flight."""
+    short = [WPS[0], Wp(2, *destination(WPS[0].lat, WPS[0].lon, 39.6, 300.0), 80.0, True),
+             Wp(3, 34.9196313, -83.4582096, 80.0, True)]  # fmt: skip
+    lat, lon = destination(*destination(WPS[0].lat, WPS[0].lon, 39.6, 150.0), 129.6, 40.0)
+    rows = [Row(0.0, "arm", "", 34.909, -83.464, 819.0, 0.0, 0.0, -1, False),
+            Row(1.0, "test", "mission", lat, lon, 899.0, 80.0, 10.0, 2, False)]  # fmt: skip
+    checks, facts = grade(rows, short, {"mission_finished_s": 120.0})
+    assert next(c for c in checks if c.name.startswith("max cross-track")).value == 0.0
+    assert facts["leg_1_2_cross_m"] == pytest.approx(40.0, abs=0.5)
+
+
+def test_mission_grade_leaves_out_the_loiter_entry_on_the_last_leg() -> None:
+    """INAV drifted 115 m off before the final waypoint on 18 Dec 2026, by design."""
+
+    def cross(drift_from: int, wps: list[Wp]) -> float:
+        rows = leg_rows(0.0, 0.0)[:drift_from] + leg_rows(100.0, 0.0)[drift_from:]
+        checks, _ = grade(rows, wps, {"mission_finished_s": 120.0})
+        return next(c.value for c in checks if c.name.startswith("max cross-track"))
+
+    assert cross(6, WPS) < 1.0  # from 480 m before the last waypoint
+    assert cross(4, WPS) == pytest.approx(100.0, abs=1.0)  # from 720 m: still judged
+    onward = [*WPS, Wp(3, 34.9196313, -83.4582096, 80.0, True)]
+    assert cross(6, onward) == pytest.approx(100.0, abs=1.0)  # not the last leg
+
+
 def frow(t: float, pitot: int = 1, tas: float = 31.0, modes: tuple[str, ...] = ("NAV WP",),
          state: int = 5, elev: float = 899.0) -> FRow:  # fmt: skip
     return FRow(t, tas, 5.0, 70.0, elev, 34.91, -83.46, 20.0, 20.0, frozenset(modes), state, 2,
@@ -193,6 +219,28 @@ def test_fault_grade_gps_loss() -> None:
 def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:
     checks, _ = fault_grade([frow(t) for t in range(10)], [FaultSpec("gps-jump", 25, 5, (32, -38))])
     assert checks[0].name.endswith("test reached the fault") and not checks[0].passed
+
+
+def test_fault_grade_gps_jump_judges_only_the_leg_it_hits() -> None:
+    """A fault-free TC-001 flight graded 190 m off: the turn onto the next leg counted."""
+    from dataclasses import replace
+
+    f = [FaultSpec("gps-jump", 40.0, 5.0, (32.0, -38.0))]
+    wps = [*WPS, Wp(3, 34.9196313, -83.4582096, 80.0, True)]
+    a, b = WPS
+
+    def at(t: float, frac: float, right_m: float = 0.0, wp: int = 2) -> FRow:
+        lat, lon = a.lat + frac * (b.lat - a.lat), a.lon + frac * (b.lon - a.lon)
+        lat, lon = destination(lat, lon, 39.6 + 90.0, right_m)
+        return replace(frow(t), lat=lat, lon=lon, wp_number=wp)
+
+    rows = [at(t, 0.3 + (t - 38) / 39) for t in range(38, 58)]
+    rows += [at(t, 0.85, wp=3) for t in range(58, 80)]  # still turning, over 100 m off leg 3
+    assert all(c.passed for c in fault_grade(rows, f, wps)[0])
+    led_off = [at(r.t_s, 0.5, 70.0) if r.t_s == 46 else r for r in rows]
+    failed = [c.name for c in fault_grade(led_off, f, wps)[0] if not c.passed]
+    assert failed == ["gps-jump@40+5:32,-38: max cross-track (m)"]
+    assert math.isinf(fault_grade(rows, f, [])[0][0].value)
 
 
 CLIMB = [WPS[0], Wp(2, WPS[1].lat, WPS[1].lon, 160.0, True)]

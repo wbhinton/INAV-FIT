@@ -13,7 +13,11 @@ uploaded waypoints are in ``summary.json``) and checks:
 | floor | at least ``floor_agl_m`` above ground while the mission runs |
 
 Legs are judged between ``leg_from`` and ``leg_to`` of their length, so the
-turns at each waypoint (a fixed wing overshoots them) are left out. Rows with
+turns at each waypoint (a fixed wing overshoots them) are left out. So is the
+last leg from ``loiter_join_m`` before the final waypoint: INAV holds there,
+and starts joining the loiter circle at its radius / tan 15 deg
+(``navigation_fixedwing.c``; 550 m at 32 m/s and 35 deg of bank). On legs
+shorter than ``min_leg_m`` the cross-track is recorded, not judged. Rows with
 a sensor fault on, and ``recovery_s`` after one, are left out too: the fault
 graders judge those (TC-201, TC-202). Relative waypoint altitudes are taken
 above the truth elevation at arming, which is where INAV sets home.
@@ -49,6 +53,8 @@ class Envelope:
     bank_deg: float = 45.0
     floor_agl_m: float = 30.0
     recovery_s: float = 15.0
+    min_leg_m: float = 400.0  # shorter legs are all turn (150 m radius at each end)
+    loiter_join_m: float = 600.0  # INAV leaves the last leg here to join its loiter
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +85,10 @@ def _local(lat0: float, lon0: float, lat: float, lon: float) -> tuple[float, flo
     north = math.radians(lat - lat0) * EARTH_RADIUS_M
     east = math.radians(lon - lon0) * EARTH_RADIUS_M * math.cos(math.radians(lat0))
     return east, north
+
+
+def _distance(r: Row, w: Wp) -> float:
+    return math.hypot(*_local(w.lat, w.lon, r.lat, r.lon))
 
 
 def along_cross(a: Wp, b: Wp, lat: float, lon: float) -> tuple[float, float]:
@@ -131,13 +141,18 @@ def grade(
         target = b.alt_m + (home_m if b.relative else 0.0)
         on_leg = [r for r in flying if r.wp_number == b.number and clean(r)]
         judged = 0
+        leg_cross = 0.0
         for r in on_leg:
             along, cross = along_cross(a, b, r.lat, r.lon)
-            if env.leg_from <= along <= env.leg_to:
+            joining = b is wps[-1] and _distance(r, b) <= env.loiter_join_m
+            if env.leg_from <= along <= env.leg_to and not joining:
                 judged += 1
-                worst_cross = max(worst_cross, abs(cross))
+                leg_cross = max(leg_cross, abs(cross))
                 worst_alt = max(worst_alt, abs(r.elevation_m - target))
         facts[f"leg_{a.number}_{b.number}_rows"] = float(judged)
+        facts[f"leg_{a.number}_{b.number}_cross_m"] = leg_cross
+        if math.hypot(*_local(a.lat, a.lon, b.lat, b.lon)) >= env.min_leg_m:
+            worst_cross = max(worst_cross, leg_cross)
     add("max cross-track on legs (m)", worst_cross, f"<= {env.cross_track_m:.0f}",
         worst_cross <= env.cross_track_m)  # fmt: skip
     add("max altitude error on legs (m)", worst_alt, f"<= {env.alt_m:.0f}",

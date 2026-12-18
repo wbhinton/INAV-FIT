@@ -1,6 +1,6 @@
 # Mission and sensor-fault round (about 75 min): the rest of milestone G1.
-# TC-001 flies the 4-waypoint box over GE99 (missions/tc001-ge99-box.mission, 200 m
-# above home); TC-201 and TC-202 fault the GPS on its first long leg; TC-302 fails
+# TC-001 flies the 5-waypoint box over GE99 (missions/tc001-ge99-box.mission, 200 m
+# above home); TC-201 and TC-202 fault the GPS on its first long leg (WP2 to WP3); TC-302 fails
 # the pitot in the POSHOLD loiter. Faults are timed from T0 (bridge/faults.py).
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
 # weather clear and calm. Check the box clears the terrain on the map before the
@@ -27,13 +27,13 @@ repeat = 3
 args = ["--handover-agl", "60", "--test-seconds", "75", "--fault", "pitot-fail@15+30"]
 graders = ["fault"]
 
-# TC-201: no GPS fix for 30 s on the first long leg (T0 + 25 s), then the rest of
+# TC-201: no GPS fix for 30 s on the first long leg (T0 + 40 s), then the rest of
 # the mission. Fix lost (gps-loss) and GPS module silent (gps-timeout).
 [[run]]
 test = "TC-201"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@25+30"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+30"]
 graders = ["fault"]
 report = ["mission", "landing"]
 
@@ -41,16 +41,16 @@ report = ["mission", "landing"]
 test = "TC-201"
 repeat = 2
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land", "--fault", "gps-timeout@25+30"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-timeout@40+30"]
 graders = ["fault"]
 report = ["mission", "landing"]
 
-# TC-202: GPS position 50 m to the left of leg 1 (bearing 309.6 deg: 32 m north,
+# TC-202: GPS position 50 m to the left of the WP2-WP3 leg (bearing 309.6 deg: 32 m north,
 # 38 m west) for 5 s.
 [[run]]
 test = "TC-202"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land", "--fault", "gps-jump@25+5:32,-38"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-jump@40+5:32,-38"]
 graders = ["fault"]
 report = ["mission", "landing"]

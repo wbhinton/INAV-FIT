@@ -13,7 +13,8 @@ row) and checks each fault in the schedule against its test case:
 | ``gps-loss``, ``gps-timeout`` (TC-201) | bank | under ``bank_deg`` to ``after_s`` past the end |
 | | altitude | within ``gps_alt_m`` of the altitude at the start, while the fault is on |
 | | mission back | NAV WP flying a waypoint again within ``resume_s`` of the end |
-| ``gps-jump`` (TC-202) | cross-track | under ``jump_cross_track_m`` to ``after_s`` past the end |
+| ``gps-jump`` (TC-202) | cross-track | under ``jump_cross_track_m`` to ``after_s`` past the end, |
+| | | on the leg flown when the jump starts (the turn onto the next is far off it) |
 | | track | course within ``max_track_deg`` of the leg, same window, turns at waypoints left out |
 | ``gps-sats`` (TC-204) | as ``gps-loss`` | below ``gps_min_sats`` INAV has no fix |
 | ``gps-drift`` (TC-203) | bank | under ``bank_deg`` to ``after_s`` past the end; how far the |
@@ -208,14 +209,19 @@ def grade(
                 back <= env.resume_s)  # fmt: skip
         elif f.kind == "gps-jump":
             by_number = {w.number: w for w in wps}
-            worst_cross = worst_track = 0.0
-            for r in _window(rows, start, stop + env.after_s):
+            span = _window(rows, start, stop + env.after_s)
+            jump_leg = span[0].wp_number if span else -1
+            on_leg = jump_leg in by_number and jump_leg - 1 in by_number
+            worst_cross = 0.0 if on_leg else math.inf  # no leg: nothing was tested
+            worst_track = 0.0
+            for r in span:
                 b = by_number.get(r.wp_number)
                 a = by_number.get(r.wp_number - 1)
                 if a is None or b is None:
                     continue
                 along, cross = along_cross(a, b, r.lat, r.lon)
-                worst_cross = max(worst_cross, abs(cross))
+                if r.wp_number == jump_leg:
+                    worst_cross = max(worst_cross, abs(cross))
                 if 0.1 <= along <= 0.9 and math.hypot(r.vel_north_ms, r.vel_east_ms) > 5.0:
                     east, north = _en(a, b)
                     leg = math.degrees(math.atan2(east, north))

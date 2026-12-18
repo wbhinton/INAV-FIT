@@ -29,13 +29,13 @@ args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission"
 graders = ["fault"]
 report = ["mission", "landing"]
 
-# TC-203: GPS position drifts 2 m/s to the left of leg 1 (bearing 309.6 deg) for
+# TC-203: GPS position drifts 2 m/s to the left of the WP2-WP3 leg (bearing 309.6 deg) for
 # 30 s: up to 60 m. How far INAV is led off is recorded; stability is judged.
 [[run]]
 test = "TC-203"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land", "--fault", "gps-drift@25+30:2,309.6"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-drift@40+30:2,309.6"]
 graders = ["fault"]
 report = ["mission", "landing"]
 
@@ -44,6 +44,6 @@ report = ["mission", "landing"]
 test = "TC-204"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land", "--fault", "gps-sats@25+30:4"]
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-sats@40+30:4"]
 graders = ["fault"]
 report = ["mission", "landing"]

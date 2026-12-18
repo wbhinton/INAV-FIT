@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <mission>
-	<!-- TC-001: 4-waypoint box over and northwest of GE99 runway 05/23, level at 200 m
-	     above home to clear the hills northwest of the runway (INAV terrain map).
-	     WP1 is 85 m ahead of the takeoff spot: INAV will not arm with the first waypoint
-	     over nav_wp_max_safe_distance (100 m). Legs 1200 m along the runway and 300 m
-	     across. Hand over at 200 m too, or leg 1 is flown climbing. -->
+	<!-- TC-001: box over and northwest of GE99 runway 05/23, level at 200 m above home to
+	     clear the hills on INAV's terrain map. WP1 is 85 m ahead of the takeoff spot: INAV
+	     will not arm with the first waypoint over nav_wp_max_safe_distance (100 m).
+	     After the takeoff the aircraft comes back to WP1 heading about 230 deg, so the box
+	     goes northwest first (a 90 deg turn): 300 m across, 1200 m parallel to the runway,
+	     300 m back and 1200 m down the runway. Hand over at 200 m too. -->
 	<version value="2.3-pre8"/>
 	<mwp cx="-83.4593981" cy="34.9144155" home-x="-83.4642865" home-y="34.9093503" zoom="16.025322737570786"/>
 	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
-	<missionitem no="2" action="WAYPOINT" lat="34.9179116" lon="-83.4556743" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
 	<missionitem no="3" action="WAYPOINT" lat="34.9196313" lon="-83.4582096" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
-	<missionitem no="4" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+	<missionitem no="4" action="WAYPOINT" lat="34.9179116" lon="-83.4556743" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="5" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
 </mission>
