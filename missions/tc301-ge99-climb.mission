@@ -2,7 +2,7 @@
 <mission>
 	<!-- TC-301 and TC-303: the TC-001 box with a climb on the first long leg
 	     (80 m to 160 m above home over 1200 m, about 4 deg) and a descent on the
-	     last, so a pitot fault 25 s after T0 lands in a climb. Same waypoint
+	     last, so a pitot fault 20 to 45 s after T0 stays in the climb. Same waypoint
 	     positions as tc001-ge99-box.mission. -->
 	<version value="INAV-FIT"/>
 	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>

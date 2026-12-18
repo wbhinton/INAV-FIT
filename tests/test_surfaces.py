@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import struct
+import time
 from pathlib import Path
 
 import pytest
@@ -17,7 +19,7 @@ from bridge.surfaces import (
     parse_actuator_fault,
 )
 from bridge.xplane_udp import encode_dref
-from harness.surface_probe import probe_plan
+from harness.surface_probe import probe_plan, subscribe
 
 LEFT, RIGHT = CANDIDATES[0], CANDIDATES[1]
 
@@ -49,6 +51,52 @@ def test_fit_finds_the_two_elevons() -> None:
     assert left.k_pitch == pytest.approx(20) and left.k_roll == pytest.approx(15)
     assert left.k_yaw == pytest.approx(0) and left.offset == pytest.approx(0)
     assert (left.lo, left.hi) == (pytest.approx(-20), pytest.approx(20))
+
+
+def test_candidates_cover_the_surfwing() -> None:
+    """Its .acf has ailerons on wings 8 and 9, elevators on 16 and 17, a rudder on 18."""
+    surfwing = [f"sim/flightmodel2/wing/{s}" for s in (
+        "aileron1_deg[8]", "aileron1_deg[9]", "elevator1_deg[16]", "elevator1_deg[17]",
+        "rudder1_deg[18]")]  # fmt: skip
+    assert set(surfwing) <= set(CANDIDATES)
+    samples = [(axis, ratio, {d: 10 * ratio for d in reversed(surfwing)})
+               for axis, ratio, _ in probe_plan()]  # fmt: skip
+    assert [s.dataref for s in fit_surfaces(samples).surfaces] == surfwing
+
+
+class LossyXPlane:
+    """Answers RREF requests, but drops every third and never knows ``unknown``."""
+
+    def __init__(self, unknown: str = "") -> None:
+        self.unknown = unknown.encode()
+        self.requests = 0
+        self.queue: list[bytes] = []
+
+    def sendto(self, data: bytes, address: tuple[str, int], /) -> int:
+        self.requests += 1
+        _, index = struct.unpack_from("<ii", data, 5)
+        dataref = data[13:].split(b"\0")[0]
+        if self.requests % 3 and dataref != self.unknown:
+            self.queue.append(b"RREF," + struct.pack("<if", index, 1.0))
+        return len(data)
+
+    def recvfrom(self, bufsize: int, /) -> tuple[bytes, tuple[str, int]]:
+        if not self.queue:
+            time.sleep(0.005)
+            raise TimeoutError
+        return self.queue.pop(0), ("127.0.0.1", 49000)
+
+
+def test_probe_asks_again_for_dropped_requests() -> None:
+    latest: dict[int, float] = {}
+    assert subscribe(LossyXPlane(), ("127.0.0.1", 49000), latest) == []
+    assert len(latest) == len(CANDIDATES)
+
+
+def test_probe_names_datarefs_that_never_answer() -> None:
+    # The last candidate, so every other one is asked for within the time limit.
+    xplane = LossyXPlane(unknown=CANDIDATES[-1])
+    assert CANDIDATES[-1] in subscribe(xplane, ("127.0.0.1", 49000), {}, timeout_s=0.3)
 
 
 def test_map_round_trips_through_toml(tmp_path: Path) -> None:

@@ -195,14 +195,44 @@ def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:
     assert checks[0].name.endswith("test reached the fault") and not checks[0].passed
 
 
+CLIMB = [WPS[0], Wp(2, WPS[1].lat, WPS[1].lon, 160.0, True)]
+
+
 def test_fault_grade_pitot_freeze_uses_the_airspeed_band() -> None:
     f = [FaultSpec("pitot-freeze", 10.0, 30.0)]
     rows = [frow(t) for t in range(0, 60)]
-    checks, _ = fault_grade(rows, f)
+    checks, _ = fault_grade(rows, f, CLIMB)
     assert all(c.passed for c in checks)
     slow = [frow(t, tas=13.0 if t == 30 else 31.0) for t in range(0, 60)]
-    checks, _ = fault_grade(slow, f)
+    checks, _ = fault_grade(slow, f, CLIMB)
     assert [c.name for c in checks if not c.passed] == ["pitot-freeze@10+30: min TAS (m/s)"]
+
+
+@pytest.mark.parametrize("kind", ["pitot-freeze", "pitot-drain"])
+def test_fault_grade_pitot_fault_must_stay_in_the_climb(kind: str) -> None:
+    """TC-301, TC-303: a fault that outlasts the climb did not test the climb (D-034)."""
+    from dataclasses import replace
+
+    def at(t: float, frac: float) -> FRow:
+        a, b = CLIMB
+        return replace(frow(t), lat=a.lat + frac * (b.lat - a.lat),
+                       lon=a.lon + frac * (b.lon - a.lon))  # fmt: skip
+
+    args = (5.0,) if kind == "pitot-drain" else ()
+    # Along the leg from 14 s, at 39 s a leg: 90 % of it is reached at 49 s.
+    rows = [at(t, (t - 14) / 39) for t in range(14, 53)]
+    rows += [replace(frow(t), wp_number=3) for t in range(53, 80)]
+
+    def off_leg(start: float, duration: float, wps: list[Wp]) -> float:
+        checks, _ = fault_grade(rows, [FaultSpec(kind, start, duration, args)], wps)
+        (check,) = [c for c in checks if c.name.endswith("off the climbing leg")]
+        assert check.passed == (check.value == 0)
+        return check.value
+
+    assert off_leg(20, 25, CLIMB) == 0
+    assert off_leg(25, 40, CLIMB) == 15  # level from 50 s, then past WP2
+    assert off_leg(20, 25, WPS) == 25  # a level leg
+    assert off_leg(20, 25, []) == 25  # no mission
 
 
 def test_fault_grade_battery_sag() -> None:

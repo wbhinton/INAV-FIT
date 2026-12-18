@@ -18,7 +18,9 @@ row) and checks each fault in the schedule against its test case:
 | ``gps-sats`` (TC-204) | as ``gps-loss`` | below ``gps_min_sats`` INAV has no fix |
 | ``gps-drift`` (TC-203) | bank | under ``bank_deg`` to ``after_s`` past the end; how far the |
 | | | aircraft was led off its leg is recorded, not judged |
-| ``pitot-freeze``, ``pitot-drain`` (TC-301, TC-303) | airspeed | as ``pitot-fail`` |
+| ``pitot-freeze``, ``pitot-drain`` (TC-301, TC-303) | in the climb | every row with the |
+| | | fault on is on a climbing mission leg, before INAV levels off |
+| | airspeed | as ``pitot-fail`` |
 | ``bat-sag`` (TC-601) | simulated | battery OK just before the sag (NOT_PRESENT: no battery) |
 | | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
 | | | after the ramp ends |
@@ -60,6 +62,7 @@ __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams",
 HW_OK, HW_UNHEALTHY = 1, 3
 BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
 WP_ENROUTE = 5  # navSystemStatus_State_e
+CLIMB_ENDS = 0.9  # INAV reaches the waypoint altitude with 10 % of the leg to go
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +182,10 @@ def grade(
                 add(f"{tag}: pitot OK again (s)", back, f"<= {env.recover_s:.0f}",
                     back <= env.recover_s)  # fmt: skip
         elif f.kind in ("pitot-freeze", "pitot-drain"):
+            # Judged by position on the leg, not climb rate: the fault may upset that.
+            off_leg = sum(not _on_climb(r, wps) for r in rows if start <= r.t_s < stop)
+            add(f"{tag}: fault rows off the climbing leg", float(off_leg), "== 0",
+                off_leg == 0)  # fmt: skip
             _airspeed_band(add, tag, _window(rows, start, end_t), env)
         elif f.kind in ("gps-loss", "gps-timeout", "gps-sats"):
             span = _window(rows, start, stop + env.after_s)
@@ -271,6 +278,16 @@ def _airspeed_band(add: Callable[[str, float, str, bool], None], tag: str,
 
 def _nav_modes(modes: frozenset[str]) -> frozenset[str]:
     return frozenset(m for m in modes if m.startswith("NAV") or m == "FAILSAFE")
+
+
+def _on_climb(r: Row, wps: Sequence[Wp]) -> bool:
+    """Flying a mission leg that climbs, and not yet at the part flown level."""
+    by_number = {w.number: w for w in wps}
+    a, b = by_number.get(r.wp_number - 1), by_number.get(r.wp_number)
+    if a is None or b is None or "NAV WP" not in r.modes:
+        return False
+    climbs = a.relative == b.relative and b.alt_m > a.alt_m
+    return climbs and along_cross(a, b, r.lat, r.lon)[0] <= CLIMB_ENDS
 
 
 def _max_cross(span: Sequence[Row], wps: Sequence[Wp]) -> float:

@@ -46,7 +46,7 @@ __all__ = [
 
 OVERRIDE_SURFACES = "sim/operation/override/override_control_surfaces"
 SURFACE_KINDS = ("aileron1", "aileron2", "elevator1", "elevator2", "rudder1", "rudder2")
-WING_ELEMENTS = 8
+WING_ELEMENTS = 48  # every wing X-Plane 12 has; the Surfwing's surfaces are on 8 to 18
 CANDIDATES = tuple(
     f"sim/flightmodel2/wing/{kind}_deg[{i}]" for kind in SURFACE_KINDS for i in range(WING_ELEMENTS)
 )
@@ -121,8 +121,10 @@ def fit_surfaces(
     """A map from probe samples: (axis moved, its ratio, steady deflection per
     dataref). Each axis is moved alone, so each gain is a straight-line slope;
     the offset is the deflection with every axis centred. Datarefs that move
-    less than ``min_travel_deg`` are not surfaces of this aircraft."""
-    datarefs = sorted({d for _, _, values in samples for d in values})
+    less than ``min_travel_deg`` are not surfaces of this aircraft. Surfaces come
+    in ``CANDIDATES`` order (by kind, then wing number)."""
+    moved = {d for _, _, values in samples for d in values}
+    datarefs = [d for d in CANDIDATES if d in moved]
     surfaces = []
     for d in datarefs:
         seen = [values[d] for _, _, values in samples if d in values]
