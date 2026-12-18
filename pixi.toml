@@ -35,6 +35,9 @@ apply-config = "python -m harness.apply_config"
 takeoff = "python -m harness.takeoff"
 grade-landing = "python -m harness.landing_grade"
 grade-link-loss = "python -m harness.link_loss_grade"
+grade-outage = "python -m harness.outage_grade"
+grade-mission = "python -m harness.mission_grade"
+grade-fault = "python -m harness.fault_grade"
 suite = "python -m harness.suite"
 # ESP32-S3 firmware (esp32-rx/). fw-test compiles the pure logic (lib/rxcore) with the
 # host g++ and runs its unit tests; fw-build and fw-flash need PlatformIO (see the README).

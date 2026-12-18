@@ -22,6 +22,8 @@ graders = ["landing"]
 test = "TC-101"
 repeat = 5
 # Hand over at 60 m so the 30 m floor holds in cruise; the cut comes after 20 s of
-# NAV CRUISE heading 220 deg. The landing is graded as TC-003 alongside.
+# NAV CRUISE heading 220 deg. TC-101 counts only its own checks (cut to the landing
+# pattern, D-024); the landing is graded as TC-003 and reported, not counted.
 args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
-graders = ["link-loss", "landing"]
+graders = ["link-loss"]
+report = ["landing"]

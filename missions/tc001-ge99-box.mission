@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mission>
+	<!-- TC-001: 4-waypoint box over and northwest of GE99 runway 05/23, 80 m above home.
+	     WP1 is 85 m ahead of the takeoff spot: INAV will not arm with the first waypoint
+	     over nav_wp_max_safe_distance (100 m). Generated from the runway geometry in
+	     docs/autoland.md; legs 1200 m along the runway and 300 m across. -->
+	<version value="INAV-FIT"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9179116" lon="-83.4556743" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9196313" lon="-83.4582096" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="4" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="80" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+</mission>

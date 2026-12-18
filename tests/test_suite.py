@@ -98,3 +98,61 @@ def test_load_suite(tmp_path: Path) -> None:
 def test_the_first_hour_suite_loads() -> None:
     s = load_suite(Path("suites/first-hour.toml"))
     assert [(e.test, e.repeat) for e in s.entries] == [("TC-002", 3), ("TC-003", 5), ("TC-101", 5)]
+
+
+def test_report_graders_are_shown_but_not_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness import suite as suite_mod
+    from harness.landing_grade import Check, Grade
+
+    def fails(run: Path) -> Grade:
+        return Grade(False, [Check("touchdown off centreline (m)", 6.5, "<= 5.0", False)], {})
+
+    def passes(run: Path) -> Grade:
+        return Grade(True, [Check("failsafe after the cut (s)", 0.8, "<= 1.0", True)], {})
+
+    monkeypatch.setitem(suite_mod.GRADERS, "landing", fails)
+    monkeypatch.setitem(suite_mod.GRADERS, "link-loss", passes)
+    fake = FakeTakeoff(tmp_path, [(0, "COMPLETE")])
+    s = suite(Entry("TC-101", 1, (), ("link-loss",), ("landing",)))
+    results, stopped = run_suite(s, [], tmp_path, launch=fake, echo=lambda _: None)
+    assert results[0].outcome == "PASS" and results[0].failed_checks == []
+    assert results[0].noted_checks == ["landing: touchdown off centreline (m) 6.5 (<= 5.0)"]
+    write_reports(tmp_path, s, results, stopped, {})
+    md = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "(not counted) landing: touchdown" in md
+
+
+@pytest.mark.parametrize(
+    "name", ["first-hour", "rc-outage-sweep", "rc-link-settings", "mission-sensors"]
+)
+def test_every_suite_file_loads_and_parses_its_takeoff_args(name: str) -> None:
+    from harness.takeoff import build_parser
+
+    s = load_suite(Path(f"suites/{name}.toml"))
+    parser = build_parser()
+    for entry in s.entries:
+        args = parser.parse_args(["--port", "COM11", "--rx-port", "COM3", *entry.args])
+        if args.mission is not None:
+            assert Path(args.mission).exists()
+
+
+def test_newest_applied_config_by_name(tmp_path: Path) -> None:
+    from harness.provenance import last_applied_config
+
+    for stem in ("2026-12-17-board-before-baseline", "2026-12-17-board", "2026-12-17-board-2",
+                 "2026-12-17-board-10", "2026-12-16-board-12"):  # fmt: skip
+        (tmp_path / f"{stem}.txt").write_text("")
+    newest = last_applied_config(tmp_path)
+    assert newest is not None and newest.stem == "2026-12-17-board-10"
+    assert last_applied_config(tmp_path / "none") is None
+
+
+def test_compare_diffs_ignores_comments_and_spacing() -> None:
+    from harness.provenance import compare_diffs
+
+    applied = "# INAV/SKYSTARSF722HDPRO 10.0.0\r\n\nset  failsafe_delay = 5\nfeature GPS\n"
+    on_fc = "# diff all\nset failsafe_delay = 5\nfeature GPS\nset nav_rth_altitude = 6000\n"
+    assert compare_diffs(applied, applied.replace("#", "# x")) == []
+    assert compare_diffs(applied, on_fc) == ["+ set nav_rth_altitude = 6000"]

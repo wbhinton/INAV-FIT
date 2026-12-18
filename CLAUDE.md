@@ -81,7 +81,10 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run takeoff --port COM11 --rx-port COM3` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b; `--program link-loss` flies TC-101 |
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |
-| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv` |
+| `pixi run grade-outage runs/<run>` | Grade a timed RC outage run (TC-102 to TC-106, `--program outage --outage-ms N`, D-025) |
+| `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, `--program mission --mission FILE`, D-026) |
+| `pixi run grade-fault runs/<run>` | Grade a sensor-fault run (TC-201, TC-202, TC-302, `--fault KIND@START+DURATION`, D-027) |
+| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors` |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 
@@ -116,7 +119,7 @@ Also done (17 Dec 2026): ESP32-S3 wired (GPIO5/6, 560 Ω) and flashed on COM3, l
 
 Bench state: the FC runs the INAV-FIT baseline plus the `autoland-ge99` variant (every RTH, failsafe included, ends in a landing at GE99; `configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) with the ESP32-S3 receiver on UART6, so the GX12 does not reach it (`pixi run set-rx elrs` to fly by hand). The bridge leaves the FC in HITL mode at the end of a run (PR-001). `pixi run takeoff` disarms at the end of every run, in the air too, and starts every run with X-Plane's `reset_flight` (D-022): the flight loaded in X-Plane must start on the runway. `MSP_NAV_STATUS`'s desired heading is stale in fixed-wing RTH: do not analyse it.
 
-Next (see the progress log's "Where we stopped"): TC-101 verdict from its own checks in the suite, finer failsafe timing, TC-102, then the GPS fault layer and mission upload (TC-201, TC-202). Also `diff all` logged with every run, nominal flights to set real envelopes, isolate PR-001. Landing tuning is paused.
+Prepared offline (18 Dec 2026), not yet flown: the RC link round (`--program outage`, TC-102 to TC-106, suites `rc-outage-sweep` and `rc-link-settings`), the sensor-fault layer (`bridge/faults.py`, `--fault`) and mission upload (`--program mission`) for TC-001, TC-201, TC-202 and TC-302 (suite `mission-sensors`), TC-101 counted on its own checks, and the per-suite config check. Next: fly those suites, then set real envelopes from nominal flights and isolate PR-001. Landing tuning is paused.
 
 Open items:
 - Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.

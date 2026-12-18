@@ -2,16 +2,20 @@
 
 It answers MSP_FC_VARIANT with "INAV" and MSP_SIMULATOR with a reply whose
 attitude echoes the request's, as INAV does without HITL_USE_IMU. It also
-answers MSP_BOXIDS, MSP2_INAV_STATUS and MSP_NAV_STATUS from settable fields.
+answers MSP_BOXIDS, MSP2_INAV_STATUS, MSP_NAV_STATUS and MSP_SENSOR_STATUS from
+settable fields, and keeps a waypoint mission the way INAV 10 does
+(MSP_SET_WP, MSP_WP, MSP_WP_GETINFO; ``navigation.c`` ``setWaypoint``).
 """
 
 from __future__ import annotations
 
 import struct
 
-from bridge.fc_status import MSP2_INAV_STATUS, MSP_BOXIDS, MSP_NAV_STATUS
+from bridge.fc_status import MSP2_INAV_STATUS, MSP_BOXIDS, MSP_NAV_STATUS, MSP_SENSOR_STATUS
 from bridge.msp import MspDirection, MspV2Parser, encode_frame
-from bridge.msp_simulator import MSP_SIMULATOR, decode_simulator_request
+from bridge.msp_simulator import MSP_SIMULATOR, SimulatorInput, decode_simulator_request
+
+MSP_WP_GETINFO, MSP_WP, MSP_SET_WP = 20, 118, 209
 
 
 class FakeFc:
@@ -38,6 +42,13 @@ class FakeFc:
         self.arming_flags = 1 << 4  # HITL
         self.nav = bytes(9)
         self.status_requests = 0
+        self.sensor_requests = 0
+        self.sensors = bytes([1, 1, 1, 0, 1, 1, 0, 1, 0])  # healthy, gyro ... pitot OK
+        self.last_request: SimulatorInput | None = None
+        self.waypoints: list[bytes] = []  # 21-byte MSP_WP records, from number 1
+        self.mission_valid = False
+        self.wp_mode = False  # INAV refuses uploads in NAV WP
+        self.corrupt_readback = False
 
     @property
     def in_waiting(self) -> int:
@@ -58,6 +69,26 @@ class FakeFc:
             elif frame.cmd == MSP_NAV_STATUS:
                 self.status_requests += 1
                 self._reply(MSP_NAV_STATUS, self.nav)
+            elif frame.cmd == MSP_SENSOR_STATUS:
+                self.sensor_requests += 1
+                self._reply(MSP_SENSOR_STATUS, self.sensors)
+            elif frame.cmd == MSP_SET_WP:
+                self._set_wp(frame.payload)
+                self._reply(MSP_SET_WP, b"")
+            elif frame.cmd == MSP_WP_GETINFO:
+                self._reply(
+                    MSP_WP_GETINFO, bytes([0, 15, int(self.mission_valid), len(self.waypoints)])
+                )
+            elif frame.cmd == MSP_WP:
+                n = frame.payload[0]
+                rec = (
+                    self.waypoints[n - 1]
+                    if 1 <= n <= len(self.waypoints)
+                    else bytes([n]) + bytes(20)
+                )
+                if self.corrupt_readback and n == 2:
+                    rec = rec[:9] + bytes([rec[9] ^ 1]) + rec[10:]  # 1e-7 deg of longitude
+                self._reply(MSP_WP, rec)
         return len(data)
 
     def read(self, size: int = 1, /) -> bytes:
@@ -79,6 +110,7 @@ class FakeFc:
         if self._silent_after and self.sim_frames > self._silent_after:
             return
         req = decode_simulator_request(payload)
+        self.last_request = req
         reply = struct.pack(
             "<hhhhBihhh",
             *self._commands,
@@ -89,6 +121,17 @@ class FakeFc:
             req.yaw_ddeg,
         )
         self._reply(MSP_SIMULATOR, reply + self._osd)
+
+    def _set_wp(self, payload: bytes) -> None:
+        """INAV 10 ``setWaypoint``: 1 starts a new mission, then only the next one."""
+        n, flag = payload[0], payload[20]
+        if self.wp_mode or not 1 <= n <= 15:
+            return
+        if n == 1:
+            self.waypoints, self.mission_valid = [], False
+        if n == len(self.waypoints) + 1:
+            self.waypoints.append(bytes(payload[:21]))
+            self.mission_valid = flag == 0xA5
 
     def _reply(self, cmd: int, payload: bytes) -> None:
         self._out += encode_frame(MspDirection.REPLY, cmd, payload)

@@ -52,16 +52,20 @@ from bridge.fc_status import (
     MSP2_INAV_STATUS,
     MSP_BOXIDS,
     MSP_NAV_STATUS,
+    MSP_SENSOR_STATUS,
     FcStatus,
     NavStatus,
+    SensorStatus,
     decode_box_ids,
     decode_inav_status,
     decode_nav_status,
+    decode_sensor_status,
 )
 from bridge.link_stats import Summary, summarize
 from bridge.msp import MspDirection, MspFrame
 from bridge.msp_simulator import (
     MSP_SIMULATOR,
+    SimulatorInput,
     SimulatorReply,
     decode_simulator_reply,
     encode_simulator_request,
@@ -71,9 +75,26 @@ from bridge.serial_link import MspSerialLink, identify_fc, open_serial_link, sto
 from bridge.xplane_truth import DatagramSocket, TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT, encode_dref
 
-__all__ = ["BridgeConfig", "BridgeResult", "TickObserver", "main", "run_bridge", "save_run"]
+__all__ = [
+    "BridgeConfig",
+    "BridgeResult",
+    "FrameEncoder",
+    "TickObserver",
+    "main",
+    "run_bridge",
+    "save_run",
+]
 
 Row = dict[str, int | float | str]
+
+
+class FrameEncoder(Protocol):
+    """``SensorEncoder``, or one wrapped with sensor faults (``bridge.faults``)."""
+
+    @property
+    def config(self) -> SensorConfig: ...
+
+    def encode(self, truth: TruthSample) -> SimulatorInput: ...
 
 
 class TickObserver(Protocol):
@@ -131,9 +152,14 @@ class BridgeConfig:
     truth_timeout_s: float = 0.5
     fc_timeout_s: float = 0.5
     status_every_s: float = 5.0
-    # FC status polls per second, alternating MSP2_INAV_STATUS and
-    # MSP_NAV_STATUS; 4 uses a small part of the spare MSP budget (D-013).
+    # FC status polls per second; 4 uses a small part of the spare MSP budget
+    # (D-013). Every ``nav_poll_every``-th poll is MSP_NAV_STATUS, the rest
+    # MSP2_INAV_STATUS (modes and arming flags): 2 alternates them. RC fault
+    # programs poll at 20 Hz with 4: modes every 0.05-0.1 s.
     fc_poll_hz: float = 4.0
+    nav_poll_every: int = 2
+    # Sensor-fault runs: half the nav slots read MSP_SENSOR_STATUS instead.
+    sensor_status_poll: bool = False
     # Default False: end without the HITL stop frame, leaving the FC in HITL
     # mode. After full sensor frames the stop frame hangs the FC until a USB
     # replug (problem report PR-001).
@@ -161,7 +187,7 @@ def run_bridge(
     reader: TruthReader,
     xplane: DatagramSocket,
     xplane_addr: tuple[str, int],
-    encoder: SensorEncoder,
+    encoder: FrameEncoder,
     config: BridgeConfig,
     rows: list[Row] | None = None,
     log: bool = True,
@@ -177,6 +203,7 @@ def run_bridge(
     poll_ticks = max(1, round(config.rate_hz / config.fc_poll_hz))
     fc_status: FcStatus | None = None
     nav_status: NavStatus | None = None
+    sensor_status: SensorStatus | None = None
     # Without USE_IMU the FC copies the attitude we send into its reply,
     # which tells a reply to this frame from a late reply to an earlier one.
     check_echo = not encoder.config.use_imu
@@ -196,10 +223,16 @@ def run_bridge(
             print(stamp, flush=True)
 
     def take_status(frame: MspFrame) -> None:
-        nonlocal fc_status, nav_status
+        nonlocal fc_status, nav_status, sensor_status
         if frame.direction is not MspDirection.REPLY:
             return
         try:
+            if frame.cmd == MSP_SENSOR_STATUS:
+                hw = decode_sensor_status(frame.payload)
+                if sensor_status is None or hw != sensor_status:
+                    event(f"FC sensors: healthy {hw.healthy} gps {hw.gps} pitot {hw.pitot}")
+                sensor_status = hw
+                return
             if frame.cmd == MSP2_INAV_STATUS:
                 new = decode_inav_status(frame.payload, box_ids)
                 if fc_status is None or new.modes() != fc_status.modes():
@@ -276,7 +309,11 @@ def run_bridge(
                 xplane.sendto(packet, xplane_addr)
             if tick % poll_ticks == 0:  # reply is read during a later tick
                 poll = tick // poll_ticks
-                link.send(MSP2_INAV_STATUS if poll % 2 == 0 else MSP_NAV_STATUS)
+                nav = poll % config.nav_poll_every == config.nav_poll_every - 1
+                # With sensor_status_poll, every other nav slot reads sensor health.
+                hw = config.sensor_status_poll and (poll // config.nav_poll_every) % 2 == 1
+                link.send(MSP_SENSOR_STATUS if nav and hw else
+                          MSP_NAV_STATUS if nav else MSP2_INAV_STATUS)  # fmt: skip
 
             if reply.armed != armed:
                 armed = reply.armed
@@ -332,6 +369,10 @@ def run_bridge(
                         "nav_mode": nav_status.mode if nav_status else -1,
                         "nav_state": nav_status.state if nav_status else -1,
                         "nav_error": nav_status.error if nav_status else -1,
+                        "nav_wp_number": nav_status.wp_number if nav_status else -1,
+                        "hw_healthy": sensor_status.healthy if sensor_status else -1,
+                        "hw_gps": sensor_status.gps if sensor_status else -1,
+                        "hw_pitot": sensor_status.pitot if sensor_status else -1,
                         "nav_desired_heading_cdeg": (
                             nav_status.desired_heading_cdeg if nav_status else -1
                         ),

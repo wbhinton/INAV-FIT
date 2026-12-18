@@ -136,6 +136,10 @@ class Observation:
     hitl: bool | None
     elevation_m: float = 0.0  # truth MSL altitude of the aircraft
     vs_ms: float = 0.0  # truth vertical speed, positive up
+    # MSP_NAV_STATUS, polled; -1 until the first reply
+    nav_state: int = -1
+    nav_wp_number: int = -1  # waypoint INAV is flying to, from 1
+    nav_error: int = -1
 
 
 @dataclass(frozen=True, slots=True)

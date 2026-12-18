@@ -1,0 +1,63 @@
+# RC link round, part 1 (about 45 min): where INAV's failsafe starts, and getting
+# control back after it (TC-102, TC-103). Every run takes off, loiters, flies NAV
+# CRUISE outbound at 60 m and asks the ESP32-S3 for timed outages (harness/rc_outage.py).
+# FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
+# weather clear and calm.
+# Run: pixi run suite suites/rc-outage-sweep.toml --port COM11 --rx-port COM3 --check-config
+#
+# INAV 10 with failsafe_delay = 5 never fails safe below 700 ms without RC data and
+# always does above about 800 ms (harness/outage_grade.py): 300-600 ms must not
+# trigger it, 1000 ms and more must; 700 and 800 ms are recorded, not judged.
+
+[suite]
+name = "rc-outage-sweep"
+run_timeout_s = 600
+max_rig_errors = 2
+
+[[run]]
+test = "TC-103"  # outage threshold sweep (RX-D2), ELRS 150 Hz
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "300", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "500", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "600", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "700", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "800", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "1000", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-103"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-102"  # link lost for 8 s (past the receiver's 3.5 s disconnect), back during RTH
+repeat = 5
+args = ["--program", "outage", "--outage-ms", "8000", "--handover-agl", "60"]
+graders = ["outage"]

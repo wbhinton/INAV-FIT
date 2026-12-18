@@ -45,6 +45,7 @@ __all__ = [
     "config_files",
     "load_cli_file",
     "main",
+    "read_diff_all",
 ]
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -222,9 +223,15 @@ def snapshot_path(target: str, today: date) -> Path:
     return path
 
 
-def _diff_all(port: str) -> str:
-    time.sleep(2.0)  # let the FC drop the old USB port before reopening
-    transport = _open(port, wait_s=20.0)
+def read_diff_all(port: str, after_reboot: bool = False) -> str:
+    """``diff all`` through the CLI. Leaving the CLI reboots the FC (and ends HITL mode)."""
+    return _diff_all(port, after_reboot)
+
+
+def _diff_all(port: str, after_reboot: bool = True) -> str:
+    if after_reboot:
+        time.sleep(2.0)  # let the FC drop the old USB port before reopening
+    transport = _open(port, wait_s=20.0 if after_reboot else 0.0)
     try:
         time.sleep(1.0)  # INAV ignores the CLI until it has finished booting
         cli = CliSession(transport, timeout_s=10.0)

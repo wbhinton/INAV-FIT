@@ -1,0 +1,195 @@
+"""Offline tests of mission upload (SYS-SCN-002), the mission program and its
+grader (TC-001), and the sensor-fault grader (TC-201, TC-202, TC-302)."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pytest
+
+from bridge.faults import FaultSpec
+from bridge.serial_link import MspSerialLink
+from harness.fault_grade import Row as FRow
+from harness.fault_grade import grade as fault_grade
+from harness.mission import (
+    FLAG_LAST,
+    Waypoint,
+    decode_wp,
+    destination,
+    encode_wp,
+    first_wp_distance_m,
+    load_mission,
+    upload,
+)
+from harness.mission_flight import NAV_ERROR_FINISH, MissionConfig, MissionFlight
+from harness.mission_grade import Row, Wp, along_cross, grade
+from harness.rc_map import NavMode
+from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, distance_m
+from tests.fake_fc import FakeFc
+
+BOX = Path(__file__).resolve().parents[1] / "missions" / "tc001-ge99-box.mission"
+TAKEOFF_SPOT = destination(34.9089037, -83.4647627, 39.6, 16.5)  # docs/autoland.md
+
+
+def test_box_mission_loads_and_starts_near_the_takeoff_spot() -> None:
+    m = load_mission(BOX)
+    assert [w.number for w in m.waypoints] == [1, 2, 3, 4]
+    assert m.waypoints[-1].flag == FLAG_LAST and all(w.flag == 0 for w in m.waypoints[:-1])
+    assert all(w.alt_cm == 8000 and w.alt_relative and w.action == 1 for w in m.waypoints)
+    assert first_wp_distance_m(m, *TAKEOFF_SPOT) < 100.0  # nav_wp_max_safe_distance
+
+
+def test_owner_mission_files_load() -> None:
+    for path in sorted(BOX.parent.glob("heavenslanding-*.mission")):
+        try:
+            m = load_mission(path)
+        except ValueError as exc:  # more than INAV 10's 15 waypoints
+            assert "15" in str(exc)
+            continue
+        assert m.waypoints[-1].flag == FLAG_LAST
+
+
+def test_wire_format_round_trips() -> None:
+    wp = Waypoint(3, 1, 349130632, -834605710, 8000, 0, 0, 0, FLAG_LAST)
+    raw = encode_wp(wp)
+    assert len(raw) == 21 and raw[0] == 3 and raw[-1] == 0xA5
+    assert decode_wp(raw) == wp
+    with pytest.raises(ValueError):
+        decode_wp(raw[:20])
+
+
+def test_destination_agrees_with_distance() -> None:
+    lat, lon = destination(34.91, -83.46, 309.6, 300.0)
+    assert distance_m(34.91, -83.46, lat, lon) == pytest.approx(300.0, abs=0.5)
+
+
+def test_upload_and_read_back_against_inav_rules() -> None:
+    fc = FakeFc()
+    m = load_mission(BOX)
+    assert upload(MspSerialLink(fc), m) == []
+    assert fc.mission_valid and len(fc.waypoints) == 4
+
+
+def test_upload_reports_refusal_and_bad_read_back() -> None:
+    fc = FakeFc()
+    fc.wp_mode = True  # INAV refuses uploads in NAV WP
+    problems = upload(MspSerialLink(fc), load_mission(BOX))
+    assert "not valid" in " ".join(problems) and "holds 0 waypoints" in " ".join(problems)
+    fc = FakeFc()
+    fc.corrupt_readback = True
+    problems = upload(MspSerialLink(fc), load_mission(BOX))
+    assert problems and problems[0].startswith("waypoint 2: read back")
+
+
+def obs(t: float, modes: set[int], wp: int = -1, err: int = 0) -> Observation:
+    return Observation(
+        t_s=t, lat_deg=34.91, lon_deg=-83.46, agl_m=80.0, tas_ms=32.0, groundspeed_ms=32.0,
+        heading_deg=40.0, roll_deg=0.0, pitch_deg=0.0, armed=True, yoke_roll=0.0,
+        yoke_pitch=0.0, yoke_yaw=0.0, arming_flags=0, active_modes=frozenset({0, 1} | modes),
+        hitl=True, nav_state=5, nav_wp_number=wp, nav_error=err,
+    )  # fmt: skip
+
+
+def test_mission_program_flies_until_finished() -> None:
+    prog = MissionFlight(MissionConfig(hold_after_s=5.0))
+    seq = RunwaySequence(RunwayConfig(), program=prog)
+    seq.phase, seq._phase_start = Phase.TEST, 0.0
+    cmd = seq.step(obs(0.0, {NavMode.POSHOLD.value}))
+    assert cmd.nav is NavMode.WP
+    wp = {NavMode.WP.value}
+    seq.step(obs(1.0, wp, 1))
+    seq.step(obs(20.0, wp, 2))
+    seq.step(obs(60.0, wp, 4))
+    seq.step(obs(90.0, wp, 4, NAV_ERROR_FINISH))
+    assert prog.metrics["wp2_target_s"] == 20.0 and prog.metrics["mission_finished_s"] == 90.0
+    seq.step(obs(94.0, wp, 4, NAV_ERROR_FINISH))
+    assert seq.phase is Phase.TEST
+    seq.step(obs(95.0, wp, 4, NAV_ERROR_FINISH))
+    assert seq.phase is Phase.END
+
+
+def test_mission_program_invalid_without_wp_mode() -> None:
+    prog = MissionFlight()
+    seq = RunwaySequence(RunwayConfig(), program=prog)
+    seq.phase, seq._phase_start = Phase.TEST, 0.0
+    seq.step(obs(0.0, {NavMode.POSHOLD.value}))
+    seq.step(obs(3.5, {NavMode.POSHOLD.value}))
+    assert "not in NAV WP" in seq.reason
+
+
+WPS = [Wp(1, 34.9096070, -83.4640532, 80.0, True), Wp(2, 34.9179116, -83.4556743, 80.0, True)]
+
+
+def leg_rows(offset_m: float, alt_err_m: float, faulted: bool = False) -> list[Row]:
+    rows = [Row(0.0, "arm", "", 34.909, -83.464, 819.0, 0.0, 0.0, -1, False)]
+    for i in range(1, 10):
+        frac = i / 10
+        lat = WPS[0].lat + frac * (WPS[1].lat - WPS[0].lat)
+        lon = WPS[0].lon + frac * (WPS[1].lon - WPS[0].lon)
+        lat, lon = destination(lat, lon, 39.6 + 90.0, offset_m)  # to the right of the leg
+        rows.append(Row(float(i), "test", "mission", lat, lon, 819.0 + 80.0 + alt_err_m, 80.0,
+                        10.0, 2, faulted))  # fmt: skip
+    return rows
+
+
+def test_along_cross_signs() -> None:
+    a, b = WPS
+    along, cross = along_cross(a, b, (a.lat + b.lat) / 2, (a.lon + b.lon) / 2)
+    assert along == pytest.approx(0.5, abs=0.01) and abs(cross) < 0.5
+
+
+def test_mission_grade() -> None:
+    m = {"mission_finished_s": 120.0}
+    rows = leg_rows(5.0, 3.0)
+    rows.insert(1, Row(0.5, "test", "mission", 34.909, -83.464, 899.0, 80.0, 0.0, 1, False))
+    checks, facts = grade(rows, WPS, m)
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    assert facts["home_elevation_m"] == 819.0
+    checks, _ = grade(leg_rows(25.0, 3.0), WPS, m)
+    failed = {c.name for c in checks if not c.passed}
+    assert "max cross-track on legs (m)" in failed and "waypoints flown in order" in failed
+    checks, _ = grade(leg_rows(25.0, 15.0, faulted=True), WPS, {})
+    failed = {c.name for c in checks if not c.passed}
+    assert "mission finished after T0 (s)" in failed
+    assert "max cross-track on legs (m)" not in failed  # faulted rows are the fault grader's
+
+
+def frow(t: float, pitot: int = 1, tas: float = 31.0, modes: tuple[str, ...] = ("NAV WP",),
+         state: int = 5, elev: float = 899.0) -> FRow:  # fmt: skip
+    return FRow(t, tas, 5.0, 70.0, elev, 34.91, -83.46, 20.0, 20.0, frozenset(modes), state, 2,
+                pitot)  # fmt: skip
+
+
+def test_fault_grade_pitot() -> None:
+    f = [FaultSpec("pitot-fail", 15.0, 30.0)]
+    rows = [frow(t) for t in range(0, 15)] + [frow(15.4)] + [frow(15.8, 3)]
+    rows += [frow(t, 3) for t in range(16, 45)] + [frow(45.5, 1)] + [frow(t) for t in range(46, 60)]
+    checks, _ = fault_grade(rows, f)
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    slow = [r if r.t_s != 30 else frow(30, 3, tas=12.0) for r in rows]
+    checks, _ = fault_grade(slow, f)
+    assert [c.name for c in checks if not c.passed] == ["pitot-fail@15+30: min TAS (m/s)"]
+    never = [frow(r.t_s, 1) for r in rows]
+    checks, _ = fault_grade(never, f)
+    assert math.isinf(checks[0].value) and not checks[0].passed
+
+
+def test_fault_grade_gps_loss() -> None:
+    f = [FaultSpec("gps-loss", 25.0, 30.0)]
+    rows = [frow(t) for t in range(0, 25)]
+    rows += [
+        frow(t, modes=("NAV WP",), state=14, elev=899.0 - (t - 25) * 0.5) for t in range(25, 55)
+    ]
+    rows += [frow(t, elev=885.0) for t in range(55, 70)]
+    checks, facts = fault_grade(rows, f)
+    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
+    assert facts["gps-loss@25+30: nav states seen"] == 2.0  # 14, then 5 as it ends
+    lost = rows[:55] + [frow(t, state=14) for t in range(55, 90)]
+    checks, _ = fault_grade(lost, f)
+    assert [c.name for c in checks if not c.passed] == ["gps-loss@25+30: mission flying again (s)"]
+
+
+def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:
+    checks, _ = fault_grade([frow(t) for t in range(10)], [FaultSpec("gps-jump", 25, 5, (32, -38))])
+    assert checks[0].name.endswith("test reached the fault") and not checks[0].passed

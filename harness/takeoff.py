@@ -33,6 +33,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from bridge.controls import ControlRatios
+from bridge.faults import FaultingEncoder, FaultInjector, FaultSpec, parse_fault
 from bridge.fc_status import MSP_BOXIDS, FcStatus, NavStatus, decode_box_ids
 from bridge.msp_simulator import SimulatorReply
 from bridge.run import BridgeConfig, run_bridge, save_run
@@ -41,11 +42,17 @@ from bridge.serial_link import Transport, identify_fc, open_serial_link
 from bridge.xplane_truth import TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT
 from harness.link_loss import LinkLoss, LinkLossConfig
+from harness.mission import Mission, first_wp_distance_m, load_mission, upload
+from harness.mission_flight import MissionFlight
+from harness.provenance import harness_commit, last_applied_config
 from harness.rc_map import NavMode, RcCommand
-from harness.runway import Observation, RunwayConfig, RunwaySequence, Verdict
+from harness.rc_outage import OutageConfig, RcOutage
+from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, Verdict
 from harness.rx_link import RxLink, RxLinkError
 from harness.slowflight import GlideSweep, SlowFlight
 from harness.xplane_reset import reset_flight
+
+MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
 
 __all__ = ["RunwayPilot", "main", "observation"]
 
@@ -56,6 +63,7 @@ def observation(
     reply: SimulatorReply,
     ratios: ControlRatios,
     fc_status: FcStatus | None,
+    nav_status: NavStatus | None = None,
 ) -> Observation:
     r = truth.rpos
     return Observation(
@@ -77,16 +85,26 @@ def observation(
         hitl=fc_status.hitl if fc_status else None,
         elevation_m=r.elevation_m,
         vs_ms=r.vel_up_ms,
+        nav_state=nav_status.state if nav_status else -1,
+        nav_wp_number=nav_status.wp_number if nav_status else -1,
+        nav_error=nav_status.error if nav_status else -1,
     )
 
 
 class RunwayPilot:
     """The bridge's ``TickObserver``: one sequence step and one RC update per tick."""
 
-    def __init__(self, sequence: RunwaySequence, rx: RxLink, log: bool = True) -> None:
+    def __init__(
+        self,
+        sequence: RunwaySequence,
+        rx: RxLink,
+        log: bool = True,
+        faults: FaultInjector | None = None,
+    ) -> None:
         self.sequence = sequence
         self.rx = rx
         self.log = log
+        self.faults = faults
         self._t0_ns = time.perf_counter_ns()
         self._events_shown = 0
         self._link_on = True  # the transmitter is on when the sequence starts
@@ -111,19 +129,32 @@ class RunwayPilot:
             self._print(f"[{now:7.2f} s] ESP32: {event.line}")
             if event.kind == "W":  # watchdog: the transmitter is off until TX ON
                 self.sequence.abort(now, "ESP32 watchdog turned the transmitter off")
-        cmd: RcCommand = self.sequence.step(observation(now, truth, reply, ratios, fc_status))
+        obs = observation(now, truth, reply, ratios, fc_status, nav_status)
+        cmd: RcCommand = self.sequence.step(obs)
         channels = cmd.channels()
         self.rx.hold(channels)
         want = self.sequence.link_on
         if want != self._link_on:  # an RC link fault starts or ends (TC-101)
             self.rx.command("TX ON" if want else "TX OFF")
             self._link_on = want
+        program = self.sequence.program
+        pending: list[str] = getattr(program, "rx_commands", [])
+        while pending:  # timed outages and the like (TC-102 to TC-106)
+            self.rx.command(pending.pop(0))
+        if self.faults is not None:  # sensor faults, timed from T0, only in step 8
+            t0 = self.sequence.t0_s
+            in_test = self.sequence.phase is Phase.TEST and t0 is not None
+            for msg in self.faults.set_time(now - t0 if in_test and t0 is not None else None):
+                self.sequence.events.append((now, msg))
         for t, msg in self.sequence.events[self._events_shown :]:
             self._print(f"[{t:7.2f} s] {msg}")
         self._events_shown = len(self.sequence.events)
         return {
             "phase": self.sequence.phase.value,
             "rc_link": int(self._link_on),
+            "rc_fault": int(bool(getattr(program, "rc_fault", False))),
+            "program_stage": str(getattr(program, "stage", "")),
+            "faults": self.faults.label if self.faults is not None else "",
             **{f"rc_ch{i + 1}": v for i, v in enumerate(channels[:12])},
         }
 
@@ -148,16 +179,18 @@ def open_rx(port: str) -> Transport:
     return transport
 
 
-def setup_rx(rx: RxLink, elrs_rate: str) -> dict[str, str]:
+def setup_rx(rx: RxLink, elrs_rate: str, elrs_tlm: str = "STD") -> dict[str, str]:
     """Safe defaults with the transmitter off; returns the board's PING fields."""
     info = rx.ping()
-    for cmd in ("TX OFF", "PROFILE ELRS", f"ELRS {elrs_rate}", "CLEAR", "WDOG 500"):
+    for cmd in ("TX OFF", "PROFILE ELRS", f"ELRS {elrs_rate}", f"TLM {elrs_tlm}", "CLEAR",
+                "WDOG 500"):  # fmt: skip
         rx.command(cmd)
     rx.command("CH " + " ".join(str(v) for v in RcCommand().channels()))
     return info
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line; suite files are checked against it offline."""
     defaults = RunwayConfig()
     parser = argparse.ArgumentParser(description="Runway takeoff and handover (TC-002).")
     parser.add_argument("--port", required=True, help="FC COM port, e.g. COM11")
@@ -179,11 +212,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--no-reset", action="store_true", help="skip X-Plane's reset_flight before the run"
     )
     parser.add_argument(
+        "--elrs-tlm", default="STD", help="ESP32-S3 ELRS telemetry ratio: STD, OFF, RACE or 2-128"
+    )
+    parser.add_argument(
         "--program",
-        choices=("hold", "slowflight", "glide", "link-loss"),
+        choices=("hold", "slowflight", "glide", "link-loss", "outage", "mission"),
         default="hold",
         help="step 8: hold the start mode for --test-seconds, E0 slow flight, E0b glide sweep,"
-        " or TC-101 (RC link cut in cruise; use with --end land)",
+        " TC-101 (RC link cut in cruise; use with --end land), timed RC outages in cruise"
+        " (TC-102 to TC-106), or fly the --mission in NAV WP (TC-001)",
+    )
+    outage_defaults = OutageConfig()
+    parser.add_argument("--outage-ms", type=int, default=outage_defaults.outage_ms,
+                        help="outage: length of each outage")  # fmt: skip
+    parser.add_argument("--outage-count", type=int, default=outage_defaults.count,
+                        help="outage: how many (more than 1: a flapping link)")  # fmt: skip
+    parser.add_argument("--outage-gap-ms", type=int, default=outage_defaults.gap_ms,
+                        help="outage: link on between outages")  # fmt: skip
+    parser.add_argument("--mission", type=Path, help="mission file to upload before arming")
+    parser.add_argument(
+        "--fault",
+        action="append",
+        default=[],
+        type=parse_fault,
+        help="sensor fault KIND@START+DURATION[:ARGS], seconds after T0, e.g. pitot-fail@20+30"
+        " (repeatable; kinds in bridge/faults.py)",
     )
     link_defaults = LinkLossConfig()
     parser.add_argument(
@@ -203,6 +256,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--land-timeout", type=float, default=defaults.land_timeout_s)
     parser.add_argument("--note", default="")
     parser.add_argument("--out", type=Path, default=Path("runs"))
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    defaults = RunwayConfig()
+    link_defaults = LinkLossConfig()
+    outage_defaults = OutageConfig()
+    parser = build_parser()
     args = parser.parse_args(argv)
 
     config = replace(
@@ -216,10 +277,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         end_action=args.end,
         land_timeout_s=args.land_timeout,
     )
+    faults: list[FaultSpec] = args.fault
+    mission: Mission | None = None
+    if args.program == "mission" and args.mission is None:
+        parser.error("--program mission needs --mission FILE")
+    if args.mission is not None:
+        mission = load_mission(args.mission)
     bridge_cfg = BridgeConfig(duration_s=args.max_seconds)
-    if args.program == "link-loss":  # FC modes every 0.2 s, not 0.5 s: failsafe timing
-        bridge_cfg = replace(bridge_cfg, fc_poll_hz=10.0)
+    mode_poll_s = 0.5  # longest gap between MSP2_INAV_STATUS replies
+    if args.program in ("link-loss", "outage"):
+        # Failsafe timing: modes at 15 Hz, never more than 0.1 s apart.
+        bridge_cfg = replace(bridge_cfg, fc_poll_hz=20.0, nav_poll_every=4)
+        mode_poll_s = 0.1
+    elif faults or mission is not None:
+        # Modes every 0.2 s; nav status, and with faults sensor health, every 0.4 s.
+        bridge_cfg = replace(bridge_cfg, fc_poll_hz=10.0, sensor_status_poll=bool(faults))
+        mode_poll_s = 0.2
     sensor_cfg = SensorConfig()
+    injector = FaultInjector(schedule=tuple(faults)) if faults else None
     xplane_addr = (args.xplane_host, XPLANE_PORT)
 
     # Step 1, before either serial port is open: the reset takes 10-25 s, and
@@ -252,7 +327,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.program == "link-loss"
         else None
     )
-    sequence = RunwaySequence(config, program=slow or glide or link_loss)
+    outage = (
+        RcOutage(
+            replace(
+                outage_defaults,
+                outbound_heading_deg=args.outbound_heading,
+                outage_ms=args.outage_ms,
+                count=args.outage_count,
+                gap_ms=args.outage_gap_ms,
+            )
+        )
+        if args.program == "outage"
+        else None
+    )
+    flight = MissionFlight() if args.program == "mission" else None
+    sequence = RunwaySequence(config, program=slow or glide or link_loss or outage or flight)
+    mission_problems: list[str] = []
     rx_info: dict[str, str] = {}
     rx_status: dict[str, str] = {}
     result = None
@@ -260,8 +350,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     box_ids: tuple[int, ...] = ()
     rows: list[dict[str, int | float | str]] = []
     try:
-        rx_info = setup_rx(rx, args.elrs_rate)
-        print(f"ESP32-S3: esp32-rx {rx_info.get('firmware')}, transmitter off, safe defaults")
+        rx_info = setup_rx(rx, args.elrs_rate, args.elrs_tlm)
+        print(f"ESP32-S3: esp32-rx {rx_info.get('firmware')}, transmitter off, safe defaults,"
+              f" ELRS {args.elrs_rate}, telemetry {args.elrs_tlm}")  # fmt: skip
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("0.0.0.0", 0))
         with open_serial_link(args.port) as link, TruthReader(sock, xplane_addr) as reader:
@@ -273,16 +364,33 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("FC did not list its modes; cannot check them.", file=sys.stderr)
                 return 1
             reader.subscribe()
-            if reader.read(2.0) is None:
+            start = reader.read(2.0)
+            if start is None:
                 print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
                 return 1
+            if mission is not None:  # step 2, disarmed (SYS-SCN-002)
+                away = first_wp_distance_m(mission, start.rpos.lat_deg, start.rpos.lon_deg)
+                if away > MAX_SAFE_WP_M:
+                    print(f"Mission {mission.name}: first waypoint {away:.0f} m away;"
+                          f" INAV will not arm over {MAX_SAFE_WP_M:.0f} m.",
+                          file=sys.stderr)  # fmt: skip
+                    return 1
+                mission_problems = upload(link, mission)
+                if mission_problems:
+                    for problem in mission_problems:
+                        print(f"Mission upload: {problem}", file=sys.stderr)
+                    return 1
+                print(f"Mission {mission.name}: {len(mission.waypoints)} waypoints uploaded and"
+                      f" read back; first {away:.0f} m away")  # fmt: skip
             rx.command("TX ON")
             if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
                 print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                 return 1
             print("RC link up. Starting the run sequence.")
-            pilot = RunwayPilot(sequence, rx)
-            result = run_bridge(link, reader, sock, xplane_addr, SensorEncoder(sensor_cfg),
+            pilot = RunwayPilot(sequence, rx, faults=injector)
+            encoder = SensorEncoder(sensor_cfg)
+            result = run_bridge(link, reader, sock, xplane_addr,
+                                FaultingEncoder(encoder, injector) if injector else encoder,
                                 bridge_cfg, rows, box_ids=box_ids, observer=pilot)  # fmt: skip
     except (RxLinkError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -313,17 +421,47 @@ def main(argv: Sequence[str] | None = None) -> int:
         for gp in glide.points:
             print(f"  {gp.pitch_cmd_deg:9.0f} {gp.tas_ms:7.1f} {gp.pitch_deg:10.1f}"
                   f" {gp.vs_ms:6.1f} {gp.glide_ratio:12.1f}")  # fmt: skip
+    sequence.metrics["mode_poll_s"] = mode_poll_s
+    applied = last_applied_config()
     summary = {
         "note": args.note,
+        "harness_commit": harness_commit(),
+        "fc_config": applied.name if applied else "?",
         "fc": fc,
         "box_ids": list(box_ids),
         "verdict": sequence.verdict.value,
         "reason": sequence.reason,
         "metrics": sequence.metrics,
         "program": args.program,
+        "elrs": {"rate": args.elrs_rate, "tlm": args.elrs_tlm},
         "link_loss_config": (
             {k: str(v) for k, v in asdict(link_loss.config).items()} if link_loss else None
         ),
+        "outage_config": asdict(outage.config) if outage else None,
+        "mission_config": asdict(flight.config) if flight else None,
+        "mission": (
+            {
+                "file": str(args.mission),
+                "name": mission.name,
+                "upload_problems": mission_problems,
+                "waypoints": [
+                    {
+                        "number": w.number,
+                        "action": w.action,
+                        "lat": w.lat_deg,
+                        "lon": w.lon_deg,
+                        "alt_m": w.alt_cm / 100.0,
+                        "relative": w.alt_relative,
+                        "geo": w.is_geo,
+                    }
+                    for w in mission.waypoints
+                ],
+            }
+            if mission is not None
+            else None
+        ),
+        "faults": [asdict(f) for f in faults],
+        "bridge_config": asdict(bridge_cfg),
         "speed_points": [asdict(pt) for pt in slow.points] if slow is not None else [],
         "glide_points": [asdict(gp) for gp in glide.points] if glide is not None else [],
         "events": [f"{t:.2f} {msg}" for t, msg in sequence.events],

@@ -143,7 +143,7 @@ Configuration requirements, detailed in the [INAV 10 HITL Setup Guide](inav-setu
 | ID | Requirement (the harness shall...) | Traces to | Verify |
 | --- | --- | --- | --- |
 | SYS-CFG-001 | Configure the FC only from versioned CLI files: a baseline, the nav defaults, the ESP32-S3 receiver file and at most one variant per run. | STK-007, STK-009 | I |
-| SYS-CFG-002 | Compare the FC's `diff all` against the expected files before each run and mark the run INVALID on any mismatch. | STK-009 | T |
+| SYS-CFG-002 | Compare the FC's `diff all` against the expected configuration before each suite and stop the suite on any mismatch (`pixi run suite --check-config`); record the harness commit and the expected snapshot with every run (D-028). | STK-009 | T |
 | SYS-CFG-003 | Use one fixed RC channel map, with one channel per flight mode, shared by the ESP32-S3 firmware and the scenario files. | STK-001 | I |
 
 ## Fault catalog
@@ -175,20 +175,24 @@ Two design notes. First, INAV sends back mixer inputs, not per-surface commands,
 
 ## Test cases and pass/fail envelopes
 
-Eleven draft test cases cover the MVP faults plus three baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
+Fifteen draft test cases cover the MVP faults plus four baseline checks that prove the rig itself works. Every number in the envelope column is a guess, to be replaced by values from your INAV config and airframe once we baseline nominal flights.
 
 | ID | Scenario | Fault | Pass envelope (guess) | Verifies |
 | --- | --- | --- | --- | --- |
 | TC-000 | Rig self-check: standard takeoff, 60 s level flight, disarm | none | Loop 50 Hz or more, zero dropped frames over 5 s, FC attitude within 2 deg of truth | SYS-BRG-001, SYS-BRG-002, SYS-SCN-003 |
-| TC-001 | Nominal 4-waypoint mission, then RTH | none | Cross-track under 15 m, altitude within 10 m of target, lands or loiters at home | SYS-SCN-002, SYS-GRD-001 |
+| TC-001 | Nominal 4-waypoint mission, then RTH: the 1.2 km by 300 m box `missions/tc001-ge99-box.mission` at 80 m above home, uploaded and read back before arming (`--program mission`, `grade-mission`) | none | Mission finished; waypoints reached in order; cross-track under 15 m and altitude within 10 m of target over the middle of each leg (30 to 90 %); bank under 45 deg; never below 30 m AGL; lands at home (graded as TC-003, reported only) | SYS-SCN-002, SYS-GRD-001 |
 | TC-002 | Standard takeoff and climb-out, repeated | none | Armed within 1 s of the ARM command; airborne within 300 m of the brake release point (guess); established at the test altitude within 90 s of arming (guess); bank under 30 deg and no ground contact after liftoff | SYS-SCN-003, SYS-SCN-005, SYS-SCN-006 |
 | TC-003 | RTH and autoland on GE99 runway 05/23 in calm air, repeated | none | Final approach within 15 deg of 39.6 or 219.6 deg; touchdown from 100 m before to 300 m past the aim point and within 5 m of the centreline; sink under 2 m/s, bank under 10 deg at touchdown; no bounce above 1 m; stops on the runway; disarmed by INAV within 15 s of stopping (all guesses, [autoland.md](autoland.md)) | SYS-SCN-001, SYS-SCN-007, SYS-GRD-005 |
 | TC-101 | RC link lost in cruise: NAV CRUISE outbound at 60 m AGL, then the ESP32-S3 transmitter off until the run ends; INAV's failsafe RTH and autoland bring the aircraft home | F-RC-01 | FAILSAFE and NAV RTH reported within `failsafe_delay` + 0.5 s of the cut; banked at least 20 deg toward the RTH target within 2 s of failsafe, and course within 30 deg of it no later than a turn at `nav_fw_bank_angle` would take plus 5 s (a fixed 10 s cannot hold a 140 deg turn at 35 deg bank and 32 m/s); from the cut to INAV's landing pattern (nav state LAND_IN_PROGRESS) no bank over 45 deg and no altitude below 30 m AGL; INAV lands and disarms by itself. The landing is graded as TC-003 (D-024) | SYS-FLT-001, SYS-GRD-002, SYS-SCN-007 |
-| TC-102 | RC link lost, then restored during RTH | F-RC-01, F-RC-03 | Same as TC-101, then control returns per INAV recovery rules with no attitude transient over 20 deg | SYS-FLT-004 |
-| TC-201 | GPS lost mid-mission for 30 s | F-GPS-01 | No bank over 45 deg; altitude within 20 m; mission resumes within 15 s of GPS return | SYS-FLT-001, SYS-FLT-004 |
-| TC-202 | 50 m GPS jump for 5 s during a straight leg | F-GPS-02 | Cross-track error under 60 m; no turn of more than 90 deg off track | SYS-FLT-001 |
+| TC-102 | RC link lost for 8 s in cruise (past the receiver's 3.5 s disconnect), restored during the failsafe RTH, sticks centred for 5 s, then a roll stick nudge (`--program outage --outage-ms 8000`, `grade-outage`) | F-RC-01, F-RC-03 | FAILSAFE within 1.0 s of the cut and RTH; failsafe still held 5 s after the link returns with centred sticks (`failsafe_stick_threshold`); cleared within 1.0 s of the nudge; NAV CRUISE back within 2 s; bank under 45 deg and pitch under 20 deg within 5 s of the link returning, then bank under 20 deg; never below 30 m AGL | SYS-FLT-004, SYS-GRD-002 |
+| TC-103 | RC outage length sweep in cruise: one outage of 300, 500, 600, 700, 800, 1000 or 1500 ms (catalog RX-D2) | F-RC-02 | Up to 600 ms: no failsafe. 1000 ms and over: FAILSAFE within 1.0 s of the cut, then as TC-102. 700 and 800 ms straddle INAV's threshold: recorded, not judged. Never below 30 m AGL | SYS-FLT-001, SYS-GRD-002 |
+| TC-104 | Failsafe timing across ELRS packet rates: a 1.5 s outage at F1000, 500, 250, D250 and 50 Hz, and 600 ms at 50 Hz (RX-P1, RX-P2) | F-RC-01 | As TC-103 at every rate: INAV's thresholds do not depend on the rate | SYS-FLT-001, SYS-GRD-002 |
+| TC-105 | Recovery with and without ELRS telemetry: a 5 s outage at 150 Hz with telemetry `STD` and `OFF` (RX-P4) | F-RC-03 | As TC-102; the failsafe-clear times of the two settings are compared in the suite report | SYS-FLT-004, SYS-GRD-002 |
+| TC-106 | Flapping link: 3 x (2 s off, 2 s on), and 10 x (0.6 s off, 0.4 s on) (RX-D9) | F-RC-02 | 2 s off: fails safe and stays in failsafe through the gaps. 0.6 s off: never fails safe. Attitude and floor as TC-102 | SYS-FLT-001, SYS-GRD-002 |
+| TC-201 | GPS lost mid-mission for 30 s, 25 s after T0 on TC-001's first leg: fix and satellites to 0 (`gps-loss`), or `HITL_GPS_TIMEOUT` (`gps-timeout`) | F-GPS-01 | No bank over 45 deg from the loss to 30 s after GPS returns; altitude within 20 m while GPS is lost; mission (NAV WP enroute) resumes within 15 s of GPS return; never below 30 m AGL | SYS-FLT-001, SYS-FLT-004 |
+| TC-202 | 50 m GPS jump to the left of TC-001's first leg for 5 s, 25 s after T0 (`gps-jump@25+5:32,-38`) | F-GPS-02 | True cross-track error under 60 m and ground track never more than 90 deg off the leg, to 30 s after the jump ends; never below 30 m AGL | SYS-FLT-001 |
 | TC-301 | Pitot frozen during a climb | F-PIT-01 | True airspeed stays above stall + 20 % and below Vne for the whole test | SYS-FLT-001, SYS-GRD-001 |
-| TC-302 | Pitot reported failed in cruise | F-PIT-03 | FC flags pitot failure within 1 s; airspeed band as TC-301 | SYS-GRD-002 |
+| TC-302 | Pitot reported failed for 30 s in the POSHOLD loiter, 15 s after T0 (`pitot-fail@15+30`) | F-PIT-03 | FC reports the pitot UNHEALTHY (`MSP_SENSOR_STATUS`) within 1 s; true airspeed between 15 and 45 m/s (stall 12.5 m/s + 20 %, Vne a guess) to 30 s after the fault; pitot OK again within 2 s of the end; never below 30 m AGL | SYS-GRD-002 |
 | TC-401 | Gyro bias drift of 1 deg/s per minute for 5 min | F-IMU-01 | FC attitude error vs truth under 5 deg; mission completes | SYS-FLT-001, SYS-FLT-003 |
 | TC-501 | Left elevon jammed at +5 deg in cruise | F-ACT-01 | Bank stays under 60 deg; altitude loss under 50 m; RTH completes or test documents controllability limit | SYS-FLT-001 |
 

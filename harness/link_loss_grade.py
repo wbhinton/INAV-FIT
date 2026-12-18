@@ -19,7 +19,7 @@ The landing pattern starts at the first ``nav_state`` 9 (LAND_IN_PROGRESS)
 after the cut: INAV reports its wind loiter and pattern that way. The landing
 itself is graded by ``harness.landing_grade`` (TC-003). Mode times are as
 seen by the bridge's status polls, so each is late by up to ``MODE_POLL_S``
-(10 polls a second alternating two commands in link-loss runs), reported as
+(0.1 s in runs that record ``mode_poll_s``, 0.2 s in older ones), reported as
 ``mode_poll_s``.
 
 Pure functions plus a small CLI: ``pixi run grade-link-loss runs/takeoff-...``.
@@ -42,7 +42,7 @@ from harness.runway import distance_m
 __all__ = ["MODE_POLL_S", "Envelope", "Grade", "Row", "grade", "grade_run", "load_rows", "main"]
 
 LAND_IN_PROGRESS = 9  # INAV navSystemStatus_State_e
-MODE_POLL_S = 0.2  # MSP2_INAV_STATUS every other poll at fc_poll_hz = 10 (harness.takeoff)
+MODE_POLL_S = 0.2  # runs that do not record mode_poll_s; newer link runs record 0.1
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +102,7 @@ def grade(
         return next((r.t_s - t_cut for r in after if pred_name in r.modes), None)
 
     limit_s = env.failsafe_delay_s + env.failsafe_margin_s
-    facts["mode_poll_s"] = MODE_POLL_S
+    facts["mode_poll_s"] = metrics.get("mode_poll_s", MODE_POLL_S)
     for name, label in (("FAILSAFE", "failsafe"), ("NAV RTH", "NAV RTH")):
         t = first(name)
         add(f"{label} after cut (s)", math.inf if t is None else t, f"<= {limit_s:.1f}",

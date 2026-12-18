@@ -49,14 +49,31 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol
 
-from harness import landing_grade, link_loss_grade
+from harness import (
+    fault_grade,
+    landing_grade,
+    link_loss_grade,
+    mission_grade,
+    outage_grade,
+)
+from harness.provenance import compare_diffs, harness_commit, last_applied_config
 
 __all__ = ["Entry", "RunResult", "Suite", "load_suite", "main", "run_suite", "write_reports"]
 
-GRADERS: dict[str, Callable[[Path], landing_grade.Grade | link_loss_grade.Grade | None]] = {
+
+class _Grade(Protocol):
+    @property
+    def checks(self) -> Sequence[landing_grade.Check]: ...
+
+
+GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "landing": landing_grade.grade_run,
     "link-loss": link_loss_grade.grade_run,
+    "outage": outage_grade.grade_run,
+    "mission": mission_grade.grade_run,
+    "fault": fault_grade.grade_run,
 }
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes
@@ -68,7 +85,8 @@ class Entry:
     test: str
     repeat: int
     args: tuple[str, ...]
-    graders: tuple[str, ...] = ()
+    graders: tuple[str, ...] = ()  # decide PASS or FAIL
+    report: tuple[str, ...] = ()  # run and reported, not counted (TC-101's landing, D-024)
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +108,7 @@ class RunResult:
     verdict: str = ""  # the run sequence's: COMPLETE or INVALID
     reason: str = ""
     failed_checks: list[str] = field(default_factory=list)
+    noted_checks: list[str] = field(default_factory=list)  # failed in report-only graders
     metrics: dict[str, float] = field(default_factory=dict)
 
 
@@ -99,11 +118,13 @@ def load_suite(path: Path) -> Suite:
     entries = []
     for i, raw in enumerate(data.get("run", [])):
         graders = tuple(raw.get("graders", ()))
-        unknown = [g for g in graders if g not in GRADERS]
+        report = tuple(raw.get("report", ()))
+        unknown = [g for g in graders + report if g not in GRADERS]
         if unknown or "test" not in raw:
             raise ValueError(f"run {i + 1}: needs 'test'; unknown graders {unknown}")
         entries.append(Entry(raw["test"], int(raw.get("repeat", 1)),
-                             tuple(str(a) for a in raw.get("args", ())), graders))  # fmt: skip
+                             tuple(str(a) for a in raw.get("args", ())), graders,
+                             report))  # fmt: skip
     if not entries:
         raise ValueError(f"{path}: no [[run]] entries")
     return Suite(
@@ -139,13 +160,14 @@ def _judge(result: RunResult, entry: Entry, run_dir: Path) -> None:
     if result.exit_code != EXIT_COMPLETE:
         result.outcome = "ERROR"
         return
-    for name in entry.graders:
+    for name in entry.graders + entry.report:
+        into = result.failed_checks if name in entry.graders else result.noted_checks
         grade = GRADERS[name](run_dir)
         if grade is None:
-            result.failed_checks.append(f"{name}: nothing to grade")
+            into.append(f"{name}: nothing to grade")
             continue
-        result.failed_checks += [f"{name}: {c.name} {c.value:.1f} ({c.limit})"
-                                 for c in grade.checks if not c.passed]  # fmt: skip
+        into += [f"{name}: {c.name} {c.value:.1f} ({c.limit})"
+                 for c in grade.checks if not c.passed]  # fmt: skip
     result.outcome = "FAIL" if result.failed_checks else "PASS"
 
 
@@ -193,14 +215,6 @@ def run_suite(
     return results, ""
 
 
-def _git(*args: str) -> str:
-    try:
-        return subprocess.run(["git", *args], capture_output=True, text=True, check=False,
-                              timeout=10).stdout.strip()  # fmt: skip
-    except (OSError, subprocess.TimeoutExpired):
-        return "?"
-
-
 def write_reports(
     out_dir: Path,
     suite: Suite,
@@ -212,10 +226,12 @@ def write_reports(
     with (out_dir / "results.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(["test", "index", "outcome", "exit_code", "seconds", "verdict",
-                         "reason", "failed_checks", "run_dir", *keys])  # fmt: skip
+                         "reason", "failed_checks", "noted_checks", "run_dir",
+                         *keys])  # fmt: skip
         for r in results:
             writer.writerow([r.test, r.index, r.outcome, r.exit_code, f"{r.seconds:.0f}",
-                             r.verdict, r.reason, " | ".join(r.failed_checks), r.run_dir,
+                             r.verdict, r.reason, " | ".join(r.failed_checks),
+                             " | ".join(r.noted_checks), r.run_dir,
                              *(f"{r.metrics[k]:.3f}" if k in r.metrics else ""
                                for k in keys)])  # fmt: skip
     lines = [f"# Suite {suite.name}", ""]
@@ -238,7 +254,8 @@ def write_reports(
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for n, r in enumerate(results, 1):
-        why = "; ".join(([r.reason] if r.reason else []) + r.failed_checks)
+        why = "; ".join(([r.reason] if r.reason else []) + r.failed_checks
+                        + [f"(not counted) {c}" for c in r.noted_checks])  # fmt: skip
         lines.append(f"| {n} | {r.test} {r.index} | {r.outcome} | {r.seconds:.0f} s | "
                      f"`{Path(r.run_dir).name if r.run_dir else '-'}` | {why} |")  # fmt: skip
     (out_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -250,18 +267,42 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--port", required=True, help="FC COM port, e.g. COM11")
     parser.add_argument("--rx-port", required=True, help="ESP32-S3 COM port, e.g. COM3")
     parser.add_argument("--out", type=Path, default=Path("runs"))
+    parser.add_argument(
+        "--check-config",
+        action="store_true",
+        help="read diff all from the FC first and stop unless it matches the newest"
+        " configs/applied snapshot (SYS-CFG-002; leaving the CLI reboots the FC)",
+    )
     args = parser.parse_args(argv)
     suite = load_suite(args.suite)
     out_dir = args.out / f"suite-{suite.name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy(args.suite, out_dir / args.suite.name)
-    applied = sorted(Path("configs/applied").glob("*.txt"), key=lambda p: p.stat().st_mtime)
-    dirty = " (uncommitted changes)" if _git("status", "--porcelain") else ""
+    applied = last_applied_config()
     context = {
         "started": datetime.now().isoformat(timespec="seconds"),
-        "harness commit": _git("rev-parse", "--short", "HEAD") + dirty,
-        "last FC config applied": applied[-1].name if applied else "?",
+        "harness commit": harness_commit(),
+        "last FC config applied": applied.name if applied else "?",
     }
+    if args.check_config:
+        if applied is None:
+            print("No configs/applied snapshot to compare with.", file=sys.stderr)
+            return 1
+        from harness.apply_config import read_diff_all  # needs pyserial and the FC
+
+        diff = read_diff_all(args.port)
+        (out_dir / "diff-all.txt").write_text(diff.replace("\r", "") + "\n", encoding="utf-8")
+        mismatch = compare_diffs(applied.read_text(encoding="utf-8"), diff)
+        if mismatch:
+            print(f"FC config differs from {applied.name} (- expected, + on the FC):",
+                  file=sys.stderr)  # fmt: skip
+            for line in mismatch:
+                print(f"  {line}", file=sys.stderr)
+            print("Apply the config (pixi run apply-config) or pick the right snapshot.",
+                  file=sys.stderr)  # fmt: skip
+            return 1
+        context["FC config check"] = f"diff all matches {applied.name} (diff-all.txt)"
+        print(f"FC config matches {applied.name}; the FC is rebooting after the CLI.")
     print(f"Suite {suite.name}: {sum(e.repeat for e in suite.entries)} runs -> {out_dir}")
     results, stopped = run_suite(suite, ["--port", args.port, "--rx-port", args.rx_port], out_dir)
     context["finished"] = datetime.now().isoformat(timespec="seconds")

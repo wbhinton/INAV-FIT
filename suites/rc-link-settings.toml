@@ -1,0 +1,82 @@
+# RC link round, part 2 (about 35 min): does the pilot's ELRS setup change what
+# INAV does with a bad link? Packet rate (TC-104), telemetry ratio (TC-105) and a
+# flapping link (TC-106). Same flight as rc-outage-sweep.toml; the ESP32-S3's
+# receiver model takes the rate and telemetry ratio per run (D-019).
+# Run: pixi run suite suites/rc-link-settings.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "rc-link-settings"
+run_timeout_s = 600
+max_rig_errors = 2
+
+# TC-104 (RX-P1): a 1.5 s outage fails safe at every rate, about 0.8 s after it starts.
+[[run]]
+test = "TC-104"
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60", "--elrs-rate", "F1000"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-104"
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60", "--elrs-rate", "500"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-104"
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60", "--elrs-rate", "250"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-104"
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60", "--elrs-rate", "D250"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-104"
+repeat = 1
+args = ["--program", "outage", "--outage-ms", "1500", "--handover-agl", "60", "--elrs-rate", "50"]
+graders = ["outage"]
+
+# TC-104 (RX-P2): at 50 Hz a 600 ms outage leaves the FC up to two 20 ms slots more
+# without frames; still under INAV's 700 ms, so still no failsafe.
+[[run]]
+test = "TC-104"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "600", "--handover-agl", "60", "--elrs-rate", "50"]
+graders = ["outage"]
+
+# TC-105 (RX-P4): a 5 s outage at 150 Hz outlasts the receiver's 3.5 s disconnect.
+# With telemetry the transmitter resyncs at once; with telemetry off it keeps its
+# 5 s SYNC interval, so control can come back up to 5 s later. Compare the
+# failsafe_cleared times in results.csv.
+[[run]]
+test = "TC-105"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "5000", "--handover-agl", "60", "--elrs-tlm", "STD"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-105"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "5000", "--handover-agl", "60", "--elrs-tlm", "OFF"]
+graders = ["outage"]
+
+# TC-106 (RX-D9): flapping link. 2 s off / 2 s on fails safe once and stays in
+# failsafe (sticks centred); 0.6 s off / 0.4 s on never reaches 700 ms without
+# data, so INAV must not fail safe at all.
+[[run]]
+test = "TC-106"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "2000", "--outage-count", "3", "--outage-gap-ms",
+        "2000", "--handover-agl", "60"]
+graders = ["outage"]
+
+[[run]]
+test = "TC-106"
+repeat = 2
+args = ["--program", "outage", "--outage-ms", "600", "--outage-count", "10", "--outage-gap-ms",
+        "400", "--handover-agl", "60"]
+graders = ["outage"]

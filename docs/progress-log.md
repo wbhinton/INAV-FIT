@@ -2,6 +2,28 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-18: Next test rounds prepared offline (RC link, missions, sensor faults)
+
+Nothing in this entry has flown yet. All of it runs offline: `pixi run check` passes with 222 Python tests and 66 firmware tests.
+
+### Done
+
+- **Housekeeping.**
+  - `main` fast-forwarded to `runway-takeoff`.
+  - Suites can name report-only graders (`report = [...]`): TC-101 now counts only its own checks, and its landing is shown as "not counted".
+  - Link runs read FC modes every 0.1 s (was 0.2 s); the link-loss grader reads the period from the run.
+  - Every run records the harness commit and the `configs/applied` snapshot; `pixi run suite --check-config` compares `diff all` once before the suite (D-028, SYS-CFG-002 amended).
+- **RC link round** (D-025): `--program outage --outage-ms N [--outage-count K --outage-gap-ms G]` and `pixi run grade-outage`. New TC-103 (outage sweep), TC-104 (packet rates), TC-105 (telemetry on/off), TC-106 (flapping link); TC-102 made concrete. `--elrs-tlm` sets the ESP32-S3 telemetry ratio. Suites `rc-outage-sweep` (19 runs) and `rc-link-settings` (15 runs).
+- **Mission round** (D-026): `harness/mission.py` uploads an mwp mission over MSP with read-back; `--program mission --mission FILE` flies it in NAV WP; `pixi run grade-mission`. New `missions/tc001-ge99-box.mission`: 1.2 km along runway 05, 300 m to the northwest, 80 m above home, first waypoint 85 m from the takeoff spot (INAV refuses to arm over 100 m).
+- **Sensor-fault layer** (D-027): `bridge/faults.py`, `--fault KIND@START+DURATION[:ARGS]` timed from T0 (`gps-loss`, `gps-timeout`, `gps-jump`, `pitot-fail`, `pitot-freeze`); the bridge polls `MSP_SENSOR_STATUS` in fault runs; `pixi run grade-fault`. Suite `mission-sensors` (14 runs: TC-001, TC-201, TC-202, TC-302).
+- **Checked in INAV 10 source:** a failsafe RTH does not clear on link return while the sticks are within `failsafe_stick_threshold` (default 50 µs); waypoint upload rules and the 100 m first-waypoint arming check; `HITL_PITOT_FAILURE` makes the pitot UNHEALTHY after 500 ms.
+
+### Before the first flights
+
+- Look at the TC-001 box on a map (Configurator or mwp): WP3 and WP4 are 300 m northwest of the centreline at 80 m above home, and the terrain there is not checked.
+- Fly one run of each new program by hand first (`pixi run takeoff ... --program outage --outage-ms 8000`, `--program mission`, `--fault pitot-fail@15+30`) before the suites.
+- Every envelope number in the new graders is a guess.
+
 ## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites
 
 ### Done
@@ -56,7 +78,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 ### Where we stopped
 
-- Branch `runway-takeoff`, pushed; `main` not yet fast-forwarded to it (owner to decide).
+- Branch `runway-takeoff`, pushed; `main` fast-forwarded to it on 18 Dec.
 - FC: baseline + `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`): 600 m final, pitch2throttle modifier 200, glide from 8 m, intercept 30 deg, tracking deadband 1 m (no effect; put back to INAV's 2 m with the next config apply). ESP32-S3 receiver active.
 - X-Plane: GE99 runway 05, weather overridden to clear and calm.
 - Landing tuning paused (owner): limits kept as guessed, so TC-003 fails on the centreline checks by design for now. Unexplained: two approach heights (touchdown 141-143 m or 247-255 m past the aim point).

@@ -19,17 +19,21 @@ from dataclasses import dataclass
 
 __all__ = [
     "BOX_NAMES",
+    "HW_SENSOR_STATES",
     "MSP2_INAV_STATUS",
     "MSP_BOXIDS",
     "MSP_NAV_STATUS",
+    "MSP_SENSOR_STATUS",
     "NAV_ERRORS",
     "NAV_MODES",
     "NAV_STATES",
     "FcStatus",
     "NavStatus",
+    "SensorStatus",
     "decode_box_ids",
     "decode_inav_status",
     "decode_nav_status",
+    "decode_sensor_status",
 ]
 
 MSP_BOXIDS = 119
@@ -178,3 +182,35 @@ def decode_nav_status(payload: bytes) -> NavStatus:
     if len(payload) < 9:
         raise ValueError(f"MSP_NAV_STATUS payload too short: {len(payload)} bytes")
     return NavStatus(*struct.unpack_from("<BBBBBHH", payload))
+
+
+MSP_SENSOR_STATUS = 151
+# hardwareSensorStatus_e (sensors/diagnostics.h)
+HW_SENSOR_STATES = ("NONE", "OK", "UNAVAILABLE", "UNHEALTHY")
+
+
+@dataclass(frozen=True, slots=True)
+class SensorStatus:
+    """``MSP_SENSOR_STATUS``: overall health, then one ``HW_SENSOR_*`` per sensor.
+
+    A sensor is healthy at NONE (0, not selected) or OK (1). A HITL pitot
+    failure (``HITL_PITOT_FAILURE``) shows as UNHEALTHY (3) 500 ms after the
+    last reading (``PITOT_HARDWARE_TIMEOUT_MS``, ``pitotmeter.c``).
+    """
+
+    healthy: int
+    gyro: int
+    acc: int
+    mag: int
+    baro: int
+    gps: int
+    rangefinder: int
+    pitot: int
+    opflow: int
+
+
+def decode_sensor_status(payload: bytes) -> SensorStatus:
+    """Decode ``MSP_SENSOR_STATUS`` (9 bytes, ``fc_msp.c``)."""
+    if len(payload) < 9:
+        raise ValueError(f"MSP_SENSOR_STATUS payload too short: {len(payload)} bytes")
+    return SensorStatus(*payload[:9])
