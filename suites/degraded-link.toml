@@ -73,19 +73,20 @@ args = ["--program", "outage", "--outage-ms", "3000", "--link-fault", "CORRUPT 1
         "--expect", "failsafe", "--handover-agl", "60"]
 graders = ["outage"]
 
-# TC-112 (RX-G3 to RX-G8): wrong channel values from the handset.
+# TC-112 (RX-G3 to RX-G8): wrong channel values from the handset. The two 2159 us
+# runs use a full-resolution rate: at 150 Hz ELRS clamps them to valid values.
 [[run]]
 test = "TC-112"  # throttle at 2159 us, outside rx_max_usec: invalid frames, so failsafe
 repeat = 2
 args = ["--program", "outage", "--outage-ms", "3000", "--link-fault", "set:3:2159",
-        "--handover-agl", "60"]
+        "--handover-agl", "60", "--elrs-rate", "100F"]
 graders = ["outage"]
 
 [[run]]
 test = "TC-112"  # NAV RTH switch at 2159 us: an invalid aux channel is held, no failsafe
 repeat = 2
 args = ["--program", "outage", "--outage-ms", "5000", "--link-fault", "set:7:2159",
-        "--expect", "none", "--handover-agl", "60"]
+        "--expect", "none", "--handover-agl", "60", "--elrs-rate", "100F"]
 graders = ["outage"]
 
 [[run]]

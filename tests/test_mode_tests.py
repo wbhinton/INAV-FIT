@@ -135,6 +135,7 @@ def test_flight_steps_pass_against_the_inav_rules() -> None:
     assert len(script.results) == len(flight_steps())
     rearm = next(r for r in script.results if r.catalog == "RX-B7" and not r.judged)
     assert rearm.passed and "disarmed" in rearm.note
+    assert rearm.seconds >= 2.0  # the ARM switch comes back 2 s into the step
 
 
 def test_no_rearm_stops_the_script_and_ends_with_disarm() -> None:
@@ -142,6 +143,7 @@ def test_no_rearm_stops_the_script_and_ends_with_disarm() -> None:
     run(script, InavModel(flying=True, armed=True, rearm_works=False))
     assert script.done and script.end_action == "disarm"
     assert len(script.results) < len(flight_steps())
+    assert not script.results[-1].passed  # armed before the drop is not a rearm
     assert not grade([vars(r) for r in script.results], len(flight_steps())).passed
 
 
@@ -161,3 +163,25 @@ def test_sequence_runs_ground_checks_then_ends() -> None:
     phases = [msg.split("-> ")[1] for _, msg in seq.events if msg.startswith("phase")]
     assert phases[:1] == ["ground"] and "arm" not in phases
     assert seq.verdict is Verdict.COMPLETE and seq.phase is Phase.DONE
+
+
+def test_switch_chatter_is_judged_after_it_stops() -> None:
+    from dataclasses import replace
+
+    step = next(s for s in flight_steps() if s.catalog == "RX-C5")
+    base = InavModel(flying=True, armed=True).update(RcCommand(arm=True, throttle=1500), True, 0.0)
+    cruise, poshold = NavMode.CRUISE.value, NavMode.POSHOLD.value
+
+    def passes(mode_at: dict[float, int], disarm_at: float = 99.0) -> bool:
+        script, t = ModeScript([step]), 0.0
+        while not script.done:
+            mode = next(m for since, m in sorted(mode_at.items(), reverse=True) if t >= since)
+            script.step(replace(base, t_s=t, active_modes=frozenset({0, mode}),
+                                armed=t < disarm_at), t)  # fmt: skip
+            t = round(t + 0.02, 2)
+        return script.results[0].passed
+
+    assert passes({0.0: poshold, 3.2: cruise})
+    assert not passes({0.0: cruise, 0.1: poshold})  # stuck in POSHOLD after the first flip
+    assert not passes({0.0: cruise, 6.0: poshold})  # drops out of CRUISE later
+    assert not passes({0.0: cruise}, disarm_at=2.0)

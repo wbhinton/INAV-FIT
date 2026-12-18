@@ -398,6 +398,10 @@ def run_bridge(
                             nav_status.desired_heading_cdeg if nav_status else -1
                         ),
                         **{f"sent_{k}": getattr(frame, k) for k in SENT_FIELDS},
+                        **{
+                            f"surface{i}_deg": reader.extra_value(d)
+                            for i, d in (actuators.readback if actuators else {}).items()
+                        },
                         **extra,
                     }
                 )

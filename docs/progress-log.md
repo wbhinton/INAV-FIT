@@ -29,6 +29,12 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - **Checked in INAV 10 source:** no low-battery RTH (only warnings); the HITL voltage needs `feature VBAT`; fewer than `gps_min_sats` (6) is no fix; ARM switch disarms after 250 ms and never in failsafe; in-flight rearm within 5 s of a switch disarm; ten ARM flips in 10 s force an emergency arm; a nav switch other than ALTHOLD blocks arming; a flight channel outside 885 to 2115 us makes the frame invalid.
 - New suites: `arming-modes` (5 runs), `degraded-link` (27), `sensor-faults-2` (12), `imu` (6), `battery-actuator` (4).
 
+### Review fixes before flying (D-033)
+
+- TC-601 passed with no battery simulated, and TC-501 with a jam that did nothing: both now have to show the fault itself.
+- TC-112's 2159 us values never reached the FC at 150 Hz (ELRS clamps them): those runs use `100F`, and `pixi run takeoff` refuses the combination.
+- TC-108's switch-chatter and in-flight rearm steps matched at 0.00 s: they now wait for the chatter to stop and for the disarm.
+
 ### Before the first flights
 
 - `battery-actuator` needs two bench steps first: apply the `battery-sim` variant (with `autoland-ge99`), and run `pixi run surface-probe` and check that surface 0 is an elevon.

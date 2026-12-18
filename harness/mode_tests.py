@@ -87,7 +87,8 @@ def both(*conds: Condition) -> Condition:
 @dataclass(frozen=True)
 class Step:
     """Hold ``command(t)`` for ``hold_s``; ``expect`` must come true within
-    ``within_s`` (and stay so if ``always``)."""
+    ``within_s`` (and stay so if ``always``). It counts only from ``from_s`` into
+    the step, and only once ``first``, if set, has been seen."""
 
     name: str
     catalog: str
@@ -95,7 +96,9 @@ class Step:
     command: Callable[[float], RcCommand]
     expect: Condition
     within_s: float = 1.5
-    always: bool = False  # the expectation must hold for the whole step
+    always: bool = False  # the expectation must hold from ``from_s`` to the end of the step
+    from_s: float = 0.0
+    first: Condition | None = None
     link_on: bool = True
     judged: bool = True
 
@@ -317,7 +320,8 @@ def flight_steps() -> list[Step]:
             8.0,
             _chatter(0.1, 3.0),
             both(has(cr), armed(True)),
-            within_s=5.0,
+            always=True,
+            from_s=4.0,  # 1 s after the last flip: a match during the chatter proves nothing
         ),
         Step("POSHOLD before the ARM tests", "RX-C1", 6.0, _fixed(_nav(NavMode.POSHOLD)), has(ph)),
         Step(
@@ -330,6 +334,7 @@ def flight_steps() -> list[Step]:
             _arm_drop(1.0),
             armed(True),
             within_s=5.0,
+            first=armed(False),  # still armed from before is not a rearm
             judged=False,
         ),
         Step("POSHOLD to finish", "RX-C1", 8.0, _fixed(_nav(NavMode.POSHOLD)), has(ph)),
@@ -356,6 +361,7 @@ class ModeScript:
     _start_t: float | None = None
     _met_at: float | None = None
     _broken: bool = False
+    _first_seen: bool = False
     _saw_disarm: bool = False
 
     @property
@@ -373,15 +379,18 @@ class ModeScript:
         if self._start_t is None:
             self._start_t = t
             self._met_at, self._broken, self._saw_disarm = None, False, False
+            self._first_seen = False
             self.stage = step.name
             self.events.append((obs.t_s, f"step {self._index + 1}: {step.name} ({step.catalog})"))
         since = t - self._start_t
-        ok = step.expect(obs)
+        if step.first is None or step.first(obs):
+            self._first_seen = True
+        ok = self._first_seen and since >= step.from_s and step.expect(obs)
         if not obs.armed:
             self._saw_disarm = True
         if ok and self._met_at is None and since <= step.within_s:
             self._met_at = since
-        if step.always and not ok and since > 0.3:  # allow one status poll to arrive
+        if step.always and not ok and since > step.from_s + 0.3:  # allow one status poll to arrive
             self._broken = True
         if since >= step.hold_s:
             self._finish(obs, step, since)

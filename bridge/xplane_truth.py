@@ -98,11 +98,14 @@ class TruthReader:
         sock: DatagramSocket,
         xplane: tuple[str, int] = ("127.0.0.1", XPLANE_PORT),
         rate_hz: int = 100,
+        extra: Sequence[str] = (),
     ) -> None:
         self._sock = sock
         self._xplane = xplane
         self._rate_hz = rate_hz
-        self._rref = [float("nan")] * len(DATAREFS)
+        # More datarefs to stream, read with ``extra_value`` (jammed surfaces, TC-501).
+        self._datarefs = (*(d for _, d in DATAREFS), *extra)
+        self._rref = [float("nan")] * len(self._datarefs)
         self.packets = 0
         self.bad_packets = 0
         self.unreachable = 0
@@ -117,8 +120,12 @@ class TruthReader:
 
     def _send_requests(self, rate: int) -> None:
         self._sock.sendto(encode_rpos_request(rate), self._xplane)
-        for index, (_, dataref) in enumerate(DATAREFS):
+        for index, dataref in enumerate(self._datarefs):
             self._sock.sendto(encode_rref_request(rate, index, dataref), self._xplane)
+
+    def extra_value(self, dataref: str) -> float:
+        """Latest value of an ``extra`` dataref; ``nan`` until X-Plane sends one."""
+        return self._rref[self._datarefs.index(dataref, len(DATAREFS))]
 
     def read(self, timeout_s: float) -> TruthSample | None:
         """Return the next sample, or ``None`` if no RPOS arrives in time."""
@@ -167,7 +174,7 @@ class TruthReader:
                         self._rref[index] = value
                 return None
             if kind == "RPOS":
-                return TruthSample(now, decode_rpos(packet), *self._rref)
+                return TruthSample(now, decode_rpos(packet), *self._rref[: len(DATAREFS)])
         except ValueError:
             pass
         self.bad_packets += 1

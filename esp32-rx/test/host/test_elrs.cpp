@@ -227,6 +227,23 @@ TEST(elrs_full_res_16ch_sends_everything_no_lq_overwrite) {
   CHECK_EQ(ch[15], static_cast<uint16_t>(h[15] & ~1u));
 }
 
+TEST(elrs_out_of_range_values_need_full_resolution) {
+  // TC-112: 2159 us on a stick and a switch, outside INAV's rx_max_usec (2115).
+  const auto h = handsetUs({{3, 2159}, {7, 2159}});
+  uint64_t t = 0;
+  Run low;
+  connected("150", t, h, low);
+  CHECK(!low.values.empty());
+  CHECK_EQ(low.values.back()[2], 1811);  // 2012 us: valid, the fault is gone
+  CHECK_EQ(low.values.back()[6], 1792);  // 2000 us: the switch is simply on
+  t = 0;
+  Run full;
+  connected("100F", t, h, full);
+  CHECK(!full.values.empty());
+  CHECK_EQ(full.values.back()[2], static_cast<uint16_t>(h[2] & ~1u));
+  CHECK_EQ(full.values.back()[6], static_cast<uint16_t>(h[6] & ~1u));
+}
+
 TEST(elrs_switch_mode_must_suit_the_rate) {
   ElrsLink link;
   link.setRate("250");

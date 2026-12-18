@@ -101,11 +101,76 @@ def test_fault_grader_judges_a_jam() -> None:
     from harness.fault_grade import Jam, grade
     from tests.test_mission import frow
 
-    jam = Jam("jam@20+30:0,5", 20.0, 30.0)
+    jam = Jam("jam@20+30:0,5", 20.0, 30.0, 0, 5.0)
     rows = [replace(frow(t), roll_deg=30.0 if 20 <= t < 50 else 5.0,
-                    elevation_m=899.0 - (20.0 if t >= 30 else 0.0)) for t in range(90)]  # fmt: skip
+                    elevation_m=899.0 - (20.0 if t >= 30 else 0.0),
+                    surface_deg={0: 5.0 if 20 <= t < 50 else -2.0}) for t in range(90)]  # fmt: skip
     checks, _ = grade(rows, [], jams=[jam])
     assert all(c.passed for c in checks), [c for c in checks if not c.passed]
     rolled = [replace(r, roll_deg=70.0) if r.t_s == 40 else r for r in rows]
     failed = [c.name for c in grade(rolled, [], jams=[jam])[0] if not c.passed]
     assert failed == ["jam@20+30:0,5: max bank (deg)"]
+
+
+def test_fault_grader_fails_a_jam_that_did_nothing() -> None:
+    from dataclasses import replace
+
+    from harness.fault_grade import Jam, grade
+    from tests.test_mission import frow
+
+    jam = Jam("jam@20+30:0,5", 20.0, 30.0, 0, 5.0)
+    name = "jam@20+30:0,5: surface off the jam angle (deg)"
+    still_mixing = [replace(frow(t), surface_deg={0: -2.0}) for t in range(90)]
+    let_go_early = [replace(frow(t), surface_deg={0: 5.0 if t < 40 else 0.0}) for t in range(90)]
+    no_reading = [replace(frow(t), surface_deg={0: float("nan")}) for t in range(90)]
+    not_logged = [frow(t) for t in range(90)]
+    for rows in (still_mixing, let_go_early, no_reading, not_logged):
+        assert [c.name for c in grade(rows, [], jams=[jam])[0] if not c.passed] == [name]
+
+
+def test_bridge_logs_the_surface_angle_xplane_reports(tmp_path: Path) -> None:
+    """From the RREF request to the graded row: what X-Plane says, not what we sent."""
+    import json
+    import struct
+
+    from bridge.run import BridgeConfig, run_bridge, save_run
+    from bridge.sensors import SensorEncoder
+    from bridge.serial_link import MspSerialLink
+    from bridge.xplane_truth import DATAREFS, TruthReader
+    from harness.fault_grade import load_run
+    from tests.fake_fc import FakeFc
+    from tests.test_run import StreamingXPlane
+
+    class SurfaceXPlane(StreamingXPlane):
+        """Also streams 3.25 deg for the first extra dataref, whatever is written to it."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.sent: list[bytes] = []
+
+        def sendto(self, data: bytes, address: tuple[str, int], /) -> int:
+            self.sent.append(data)
+            return super().sendto(data, address)
+
+        def settimeout(self, value: float | None, /) -> None:
+            self._queue.append(b"RREF," + struct.pack("<if", len(DATAREFS), 3.25))
+            super().settimeout(value)
+
+    faults = ActuatorFaults(fit_surfaces(elevon_samples()), [parse_actuator_fault("jam@0+5:1,5")])
+    dataref = faults.surface_map.surfaces[1].dataref
+    assert faults.readback == {1: dataref}
+    xp = SurfaceXPlane()
+    reader = TruthReader(xp, extra=list(faults.readback.values()))
+    reader.subscribe()
+    assert any(p[:4] == b"RREF" and dataref.encode() in p for p in xp.sent)
+    rows: list[dict[str, int | float | str]] = []
+    run_bridge(MspSerialLink(FakeFc()), reader, xp, ("127.0.0.1", 49000), SensorEncoder(),
+               BridgeConfig(rate_hz=100, duration_s=0.3), rows, log=False,
+               actuators=faults)  # fmt: skip
+    assert rows and rows[-1]["surface1_deg"] == pytest.approx(3.25)
+    jam = {"kind": "jam", "start_s": 0.0, "duration_s": 5.0, "surface": 1, "deg": 5.0}
+    run = save_run(tmp_path, "takeoff", [{**r, "phase": "test"} for r in rows],
+                   {"actuator_faults": [jam]})  # fmt: skip
+    assert json.loads((run / "summary.json").read_text())["actuator_faults"] == [jam]
+    graded, _, _ = load_run(run)
+    assert graded[-1].surface_deg == {1: pytest.approx(3.25)}

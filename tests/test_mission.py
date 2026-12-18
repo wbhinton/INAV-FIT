@@ -220,6 +220,20 @@ def test_fault_grade_battery_sag() -> None:
     assert failed == ["bat-sag@10+90:9.6,60: rows disarmed or with another nav mode"]
 
 
+def test_fault_grade_battery_sag_fails_without_a_simulated_battery() -> None:
+    """No ``feature VBAT``: NOT_PRESENT (3) must not count as WARNING or CRITICAL."""
+    from dataclasses import replace
+
+    from bridge.fc_status import BATTERY_STATES
+
+    f = [FaultSpec("bat-sag", 10.0, 90.0, (9.6, 60.0))]
+    absent = BATTERY_STATES.index("NOT_PRESENT")
+    rows = [replace(frow(t), bat_state=absent) for t in range(110)]
+    failed = [c.name.split(": ")[1] for c in fault_grade(rows, f)[0] if not c.passed]
+    assert failed == ["battery state before the sag", "battery WARNING reported (s after start)",
+                      "battery CRITICAL reported (s after start)"]  # fmt: skip
+
+
 def test_fault_grade_imu_attitude_error() -> None:
     from dataclasses import replace
 

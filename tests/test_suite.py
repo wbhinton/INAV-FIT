@@ -126,6 +126,8 @@ def test_report_graders_are_shown_but_not_counted(
 
 @pytest.mark.parametrize("name", sorted(p.stem for p in Path("suites").glob("*.toml")))
 def test_every_suite_file_loads_and_parses_its_takeoff_args(name: str) -> None:
+    from harness.rc_faults import check_rate
+    from harness.rc_outage import OutageConfig, RcOutage
     from harness.takeoff import build_parser
 
     s = load_suite(Path(f"suites/{name}.toml"))
@@ -134,6 +136,9 @@ def test_every_suite_file_loads_and_parses_its_takeoff_args(name: str) -> None:
         args = parser.parse_args(["--port", "COM11", "--rx-port", "COM3", *entry.args])
         if args.mission is not None:
             assert Path(args.mission).exists()
+        fault = RcOutage(OutageConfig(fault=args.link_fault)).channel_fault
+        if fault is not None:
+            check_rate(fault, args.elrs_rate)  # the bad value must reach the FC
 
 
 def test_newest_applied_config_by_name(tmp_path: Path) -> None:

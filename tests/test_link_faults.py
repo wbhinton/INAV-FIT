@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from harness.outage_grade import Row, grade
-from harness.rc_faults import ChannelFault, parse_channel_fault
+from harness.rc_faults import ChannelFault, check_rate, parse_channel_fault
 from harness.rc_map import RcCommand
 from harness.rc_outage import OutageConfig, RcOutage
 from tests.test_rc_outage import CRUISE, in_test, obs, to_outage
@@ -87,3 +87,14 @@ def test_grader_follows_the_run_expectation() -> None:
     assert [c.name for c in checks] == ["min AGL from the first outage (m)"]
     checks, _ = grade(rows, {"outage_ms": 5000.0})  # auto: 5 s must fail safe
     assert not all(c.passed for c in checks)
+
+
+def test_out_of_range_values_need_a_full_resolution_rate() -> None:
+    """Below full resolution ELRS clamps 2159 us to a valid value (firmware test
+    ``elrs_out_of_range_values_need_full_resolution``)."""
+    for text in ("set:3:2159", "set:7:2159", "glitch:1:900:500"):
+        with pytest.raises(ValueError, match="100F"):
+            check_rate(parse_channel_fault(text), "150")
+        check_rate(parse_channel_fault(text), "100F")
+    for text in ("set:1:1600", "glitch:1:2000:500", "noise:30:50", "swap:1:2"):
+        check_rate(parse_channel_fault(text), "150")

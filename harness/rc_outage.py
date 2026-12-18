@@ -143,6 +143,10 @@ class RcOutage:
             return int(self.config.fault.split()[-1])
         return self._channel_fault.seed if self._channel_fault is not None else None
 
+    @property
+    def channel_fault(self) -> ChannelFault | None:
+        return self._channel_fault
+
     def transform_channels(self, channels: Sequence[int], now_ms: float) -> tuple[int, ...]:
         """The channels to send while a channel fault is on (the pilot calls this)."""
         if self._channel_fault is None or not self._fault_on:

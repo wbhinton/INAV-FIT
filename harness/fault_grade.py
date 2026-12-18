@@ -19,12 +19,15 @@ row) and checks each fault in the schedule against its test case:
 | ``gps-drift`` (TC-203) | bank | under ``bank_deg`` to ``after_s`` past the end; how far the |
 | | | aircraft was led off its leg is recorded, not judged |
 | ``pitot-freeze``, ``pitot-drain`` (TC-301, TC-303) | airspeed | as ``pitot-fail`` |
-| ``bat-sag`` (TC-601) | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
+| ``bat-sag`` (TC-601) | simulated | battery OK just before the sag (NOT_PRESENT: no battery) |
+| | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
 | | | after the ramp ends |
 | | no reaction | armed, and the same nav mode, from the start to the end |
 | ``gyro-drift``, ``acc-bias`` (TC-401, TC-402) | attitude | FC roll and pitch within |
 | | | ``attitude_err_deg`` of truth while the fault is on |
-| ``jam`` actuator fault (TC-501) | bank | under ``jam_bank_deg`` to ``after_s`` past the end |
+| ``jam`` actuator fault (TC-501) | held | X-Plane reports the surface within ``jam_tol_deg`` |
+| | | of the jam angle from ``jam_settle_s`` after the start to the end |
+| | bank | under ``jam_bank_deg`` to ``after_s`` past the end |
 | | altitude | loses under ``jam_alt_loss_m`` from the start to ``after_s`` past the end |
 | any | floor | at least ``floor_agl_m`` above ground from the first fault on |
 
@@ -43,17 +46,19 @@ import csv
 import json
 import math
 import sys
-from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from bridge.faults import FaultSpec
+from bridge.fc_status import BATTERY_STATES
 from harness.landing_grade import Check, _wrap180
 from harness.mission_grade import Wp, along_cross
 
 __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
 
 HW_OK, HW_UNHEALTHY = 1, 3
+BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
 WP_ENROUTE = 5  # navSystemStatus_State_e
 
 
@@ -75,6 +80,8 @@ class Envelope:
     attitude_err_deg: float = 5.0  # TC-401, TC-402
     jam_bank_deg: float = 60.0  # TC-501
     jam_alt_loss_m: float = 50.0  # TC-501
+    jam_tol_deg: float = 1.0  # TC-501: surface angle read back from X-Plane
+    jam_settle_s: float = 0.5  # time for the jam to reach X-Plane and come back
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +104,7 @@ class Row:
     fc_pitch_deg: float = math.nan  # nose up, like truth
     bat_state: int = -1  # BATTERY_STATES index (MSP2_INAV_ANALOG)
     armed: bool = True
+    surface_deg: Mapping[int, float] = field(default_factory=dict)  # read back from X-Plane
 
 
 def _window(rows: Sequence[Row], start: float, end: float) -> list[Row]:
@@ -110,6 +118,8 @@ class Jam:
     name: str
     start_s: float
     duration_s: float
+    surface: int
+    deg: float
 
 
 def grade(
@@ -134,6 +144,14 @@ def grade(
         if end_t < j.start_s:
             add(f"{j.name}: test reached the fault", end_t, f">= {j.start_s:.0f} s", False)
             continue
+        # The jam must be seen on the aircraft: bank and altitude alone also pass
+        # when X-Plane ignored it.
+        held = [r.surface_deg.get(j.surface, math.nan) for r in rows
+                if j.start_s + env.jam_settle_s <= r.t_s < j.start_s + j.duration_s]  # fmt: skip
+        off = max((math.inf if math.isnan(a) else abs(a - j.deg) for a in held),
+                  default=math.inf)  # fmt: skip
+        add(f"{j.name}: surface off the jam angle (deg)", off, f"<= {env.jam_tol_deg:.0f}",
+            off <= env.jam_tol_deg)  # fmt: skip
         span = _window(rows, j.start_s, j.start_s + j.duration_s + env.after_s)
         bank = max((abs(r.roll_deg) for r in span), default=0.0)
         add(f"{j.name}: max bank (deg)", bank, f"<= {env.jam_bank_deg:.0f}",
@@ -210,8 +228,14 @@ def grade(
         elif f.kind == "bat-sag":
             ramp_end = min(stop, start + f.args[1])
             by = ramp_end + env.battery_report_s
-            for state, name in ((1, "WARNING"), (2, "CRITICAL")):
-                seen = next((r.t_s for r in rows if r.t_s >= start and r.bat_state >= state),
+            before = next((r.bat_state for r in reversed(rows)
+                           if r.t_s < start and r.bat_state >= 0), -1)  # fmt: skip
+            add(f"{tag}: battery state before the sag", float(before), "== 0 (OK)",
+                before == BAT_OK)  # fmt: skip
+            # Exact states: NOT_PRESENT (3) is above CRITICAL but means no battery.
+            for state in (BAT_WARNING, BAT_CRITICAL):
+                name = BATTERY_STATES[state]
+                seen = next((r.t_s for r in rows if r.t_s >= start and r.bat_state == state),
                             math.inf)  # fmt: skip
                 add(f"{tag}: battery {name} reported (s after start)", seen - start,
                     f"<= {by - start:.0f}", seen <= by)  # fmt: skip
@@ -270,7 +294,8 @@ def load_jams(run: Path) -> list[Jam]:
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     return [
         Jam(f"{a['kind']}@{float(a['start_s']):g}+{float(a['duration_s']):g}"
-            f":{a['surface']},{float(a['deg']):g}", float(a["start_s"]), float(a["duration_s"]))
+            f":{a['surface']},{float(a['deg']):g}", float(a["start_s"]), float(a["duration_s"]),
+            int(a["surface"]), float(a["deg"]))
         for a in summary.get("actuator_faults") or []
     ]  # fmt: skip
 
@@ -292,6 +317,7 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
         for w in (summary.get("mission") or {}).get("waypoints", [])
         if w.get("geo", True)
     ]
+    jams = load_jams(run)
     rows: list[Row] = []
     t0: float | None = None
     with (run / "frames.csv").open(newline="") as fh:
@@ -321,6 +347,10 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         fc_pitch_deg=-float(row.get("fc_pitch_ddeg") or "nan") / 10.0,
                         bat_state=int(row.get("bat_state") or -1),
                         armed=row.get("fc_armed", "1") != "0",
+                        surface_deg={
+                            j.surface: float(row.get(f"surface{j.surface}_deg") or "nan")
+                            for j in jams
+                        },
                     )
                 )
             except (KeyError, ValueError):

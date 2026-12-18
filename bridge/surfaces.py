@@ -211,6 +211,12 @@ class ActuatorFaults:
     def label(self) -> str:
         return "+".join(f.name for f in self.active)
 
+    @property
+    def readback(self) -> dict[int, str]:
+        """Surfaces the schedule jams and their datarefs: the bridge logs what
+        X-Plane reports for them, so the grader can tell a jam that did nothing."""
+        return {f.surface: self.surface_map.surfaces[f.surface].dataref for f in self.schedule}
+
     def deflections(self, ratios: ControlRatios) -> list[tuple[str, float]]:
         jammed = {f.surface: f.deg for f in self.active}
         return [

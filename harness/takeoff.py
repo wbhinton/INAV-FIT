@@ -47,6 +47,7 @@ from harness.mission import Mission, first_wp_distance_m, load_mission, upload
 from harness.mission_flight import MissionFlight
 from harness.mode_tests import ModeScript, flight_steps, ground_steps
 from harness.provenance import harness_commit, last_applied_config
+from harness.rc_faults import check_rate
 from harness.rc_map import NavMode, RcCommand
 from harness.rc_outage import OutageConfig, RcOutage
 from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, Verdict
@@ -413,6 +414,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     expect=args.expect,
                 )
             )
+            if outage.channel_fault is not None:
+                check_rate(outage.channel_fault, args.elrs_rate)
         except ValueError as exc:
             parser.error(str(exc))
     elif args.link_fault or args.expect != "auto":
@@ -440,7 +443,11 @@ def main(argv: Sequence[str] | None = None) -> int:
               f" ELRS {args.elrs_rate}, telemetry {args.elrs_tlm}")  # fmt: skip
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("0.0.0.0", 0))
-        with open_serial_link(args.port) as link, TruthReader(sock, xplane_addr) as reader:
+        readback = list(actuators.readback.values()) if actuators else []
+        with (
+            open_serial_link(args.port) as link,
+            TruthReader(sock, xplane_addr, extra=readback) as reader,
+        ):
             fc = identify_fc(link)
             print(f"FC: {fc}")
             boxes = link.request(MSP_BOXIDS)

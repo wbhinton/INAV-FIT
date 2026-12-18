@@ -17,6 +17,11 @@ INAV 10 (``rx/rx.c``): a flight channel (CH1-CH4) outside ``rx_min_usec``
 to ``rx_max_usec`` (885 to 2115 by default) makes the frame invalid, which
 counts towards failsafe like a lost frame; an aux channel outside it is held
 at its last good value. The seed is logged with the run (SYS-FLT-003).
+
+ELRS limits what the FC can see: below full resolution the sticks are clamped
+to 988-2012 us and the switches to 1000-2000 us, so an out-of-range value
+arrives as a valid one. Only the full-resolution rates (``100F``, ``333F``, ...)
+carry it; :func:`check_rate` refuses the others.
 """
 
 from __future__ import annotations
@@ -25,11 +30,12 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-__all__ = ["KINDS", "ChannelFault", "parse_channel_fault"]
+__all__ = ["KINDS", "ChannelFault", "check_rate", "parse_channel_fault"]
 
 KINDS = {"set": 2, "glitch": 3, "noise": 2, "swap": 2}  # kind -> argument count
 US_MIN, US_MAX = 881, 2159  # what the ESP32-S3 accepts (CRSF 0-2047 as INAV reads it)
 STICKS = range(4)
+ELRS_MIN, ELRS_MAX = 988, 2012  # widest a normal (not full-resolution) packet carries
 
 
 @dataclass
@@ -95,3 +101,15 @@ def parse_channel_fault(text: str) -> ChannelFault:
         return ChannelFault(kind, tuple(int(a) for a in rest))
     except ValueError as exc:
         raise ValueError(f"bad channel fault {text!r}: {exc}") from exc
+
+
+def check_rate(fault: ChannelFault, elrs_rate: str) -> None:
+    """Refuse a value that this ELRS rate would clamp before the FC sees it.
+    Full-resolution rates are the ones named ``...F`` (``elrs.cpp``, ``kRates``)."""
+    if fault.kind not in ("set", "glitch") or elrs_rate.endswith("F"):
+        return
+    if not ELRS_MIN <= fault.args[1] <= ELRS_MAX:
+        raise ValueError(
+            f"{fault.name}: ELRS {elrs_rate} clamps to {ELRS_MIN}-{ELRS_MAX} us, so the FC would"
+            " see a valid value; use a full-resolution rate, e.g. --elrs-rate 100F"
+        )
