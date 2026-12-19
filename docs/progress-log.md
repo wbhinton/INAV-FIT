@@ -102,6 +102,32 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - The mission program no longer ends a return home while the fault is on, and `grade-fault` counts INAV's autoland as part of the return.
 - The FC's firmware, `f1cd5c6f`, is INAV's tag `10.0.0-rc2`. The code behind PR-002, PR-003 and PR-004 was read in that version.
 
+### Where we stopped
+
+- Branch `main`, pushed. Nothing is running.
+- FC: baseline + `autoland-ge99` + `gps-fix-estimation` (`configs/applied/2026-12-18-skystarsf722hdpro.txt`), ESP32-S3 receiver active. Every failsafe RTH now holds above home for 30 s before it lands.
+- X-Plane: NK FPV Surfwing on GE99 runway 05, calm, NVIDIA driver 621.47. Leave its window alone during runs, and install no driver updates.
+- G1 (5 of 5 unattended):
+
+| Test | Stands at |
+| --- | --- |
+| TC-201 | **Done**, 5 of 5 on the current FC configuration |
+| TC-001 | 1 of 1 from the aligned start, on the previous configuration |
+| TC-302 | 3 of 3, on the previous configuration |
+| TC-002 | 3 of 3 on 17 Dec, on the previous configuration |
+| TC-101 | 5 of 5 on its own checks on 17 Dec, before the 30 s hold; refly |
+| TC-000 | No run logged |
+
+### Next
+
+- Fly TC-001 five times on the current configuration, then TC-101, TC-302 and TC-002, and TC-000.
+- Fly the GPS-loss tests in wind. The bank margin is only 2 to 3 deg (up to 43.0 of 45) in calm air.
+- `sensor-faults-2`: TC-204 has one pass; TC-301 and TC-303 wait for the owner's altitude check of `missions/tc301-ge99-climb.mission`.
+- `battery-actuator` needs the `battery-sim` variant and `pixi run surface-probe` first.
+- Draft the upstream INAV reports for PR-002, PR-003 and PR-004; the owner sees them before anything is posted.
+- Not looked into: a short stall in run `203417` (3 late FC replies, 189 s after T0, during the landing), which also left a negative round trip in the bridge statistics.
+- Landing tuning is still paused: every landing misses the centreline limits, and bank reaches 55 deg in the descending loiter.
+
 ## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites
 
 ### Done
