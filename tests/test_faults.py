@@ -46,6 +46,13 @@ def test_flags_for_gps_timeout_and_pitot_failure() -> None:
     assert out.gps_fix == 2 and out.airspeed_cms == 3100  # the data itself is untouched
 
 
+def test_gps_timeout_sends_no_gps_data() -> None:
+    """INAV navigates on any new GPS data, timed out or not (18 Dec 2026 flights)."""
+    out = apply_faults(FRAME, [FaultSpec("gps-timeout", 0, 1)])
+    assert FRAME.flags & SimFlag.HAS_NEW_GPS_DATA and not out.flags & SimFlag.HAS_NEW_GPS_DATA
+    assert out.flags & SimFlag.ENABLE and out.flags & SimFlag.GPS_TIMEOUT
+
+
 def test_gps_jump_moves_the_position_by_metres() -> None:
     out = apply_faults(FRAME, [FaultSpec("gps-jump", 0, 1, (30.0, -40.0))])
     north = math.radians((out.lat_e7 - FRAME.lat_e7) / 1e7) * 6371000.0

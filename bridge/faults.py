@@ -8,7 +8,7 @@ aircraft established (SYS-SCN-006), and one of these kinds:
 | Kind | Fault | What the FC receives |
 | --- | --- | --- |
 | ``gps-loss`` | F-GPS-01 | fix 0 and 0 satellites (INAV skips the rest of the GPS block) |
-| ``gps-timeout`` | F-GPS-01 | the ``HITL_GPS_TIMEOUT`` flag: INAV marks the GPS as lost |
+| ``gps-timeout`` | F-GPS-01 | no GPS data, and the ``HITL_GPS_TIMEOUT`` flag: a silent module |
 | ``gps-jump`` | F-GPS-02 | the GPS position moved ``north_m``, ``east_m`` |
 | ``pitot-fail`` | F-PIT-03 | the ``HITL_PITOT_FAILURE`` flag: INAV stops taking airspeed |
 | ``pitot-freeze`` | F-PIT-01 | the airspeed held at its value when the fault starts |
@@ -27,7 +27,8 @@ by themselves: after ``START + DURATION`` the frames are nominal again on the
 next tick (SYS-FLT-004).
 
 INAV 10 facts (``fc_msp.c``, ``io/gps.c``, ``sensors/pitotmeter.c``): with
-``HITL_GPS_TIMEOUT`` the FC clears ``SENSOR_GPS`` and may estimate a fix;
+``HITL_GPS_TIMEOUT`` the FC clears ``SENSOR_GPS`` and may estimate a fix, but still
+navigates on any GPS data it is sent, so the new-data flag is cleared too;
 with ``HITL_PITOT_FAILURE`` it stops updating airspeed and reports the pitot
 UNHEALTHY in ``MSP_SENSOR_STATUS`` 500 ms later.
 """
@@ -157,7 +158,8 @@ def apply_faults(
         if f.kind == "gps-loss":
             out = replace(out, gps_fix=0, gps_sats=0)
         elif f.kind == "gps-timeout":
-            out = replace(out, flags=out.flags | SimFlag.GPS_TIMEOUT)
+            silent = out.flags & ~SimFlag.HAS_NEW_GPS_DATA
+            out = replace(out, flags=silent | SimFlag.GPS_TIMEOUT)
         elif f.kind == "gps-jump":
             lat_e7, lon_e7 = _offset(out.lat_e7, out.lon_e7, *f.args)
             out = replace(out, lat_e7=lat_e7, lon_e7=lon_e7)

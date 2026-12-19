@@ -22,6 +22,8 @@ from bridge.msp import MspDirection, MspV2Parser, encode_frame
 from bridge.msp_simulator import MSP_SIMULATOR, SimulatorInput, decode_simulator_request
 
 MSP_WP_GETINFO, MSP_WP, MSP_SET_WP = 20, 118, 209
+MSP2_INAV_FW_APPROACH = 0x204A
+APPROACH_GE99 = bytes.fromhex("8813000000000000002800000000")  # fwapproach 0 5000 0 0 40 0 0
 
 
 class FakeFc:
@@ -36,6 +38,8 @@ class FakeFc:
         self._parser = MspV2Parser()
         self._out = bytearray()
         self._drop_every = drop_every
+        self.approaches = [APPROACH_GE99] + [bytes(14)] * 16
+        self._mm_idx = 0  # fc_msp.c: missions since boot or since a waypoint 0
         self._osd = osd
         self._commands = commands
         self._info = 0x80 | (0x40 if armed else 0)
@@ -85,7 +89,18 @@ class FakeFc:
                 self._reply(MSP2_INAV_ANALOG, self.analog)
             elif frame.cmd == MSP_SET_WP:
                 self._set_wp(frame.payload)
+                if frame.payload[0] == 0:
+                    self._mm_idx = 0
+                elif frame.payload[20] == 0xA5:
+                    self._mm_idx += 1
+                if 8 + self._mm_idx < 17:
+                    self.approaches[8 + self._mm_idx] = bytes(14)
+                else:  # resetFwAutolandApproach: out of range clears them all
+                    self.approaches = [bytes(14)] * 17
                 self._reply(MSP_SET_WP, b"")
+            elif frame.cmd == MSP2_INAV_FW_APPROACH:
+                i = frame.payload[0]
+                self._reply(MSP2_INAV_FW_APPROACH, bytes([i]) + self.approaches[i])
             elif frame.cmd == MSP_WP_GETINFO:
                 self._reply(
                     MSP_WP_GETINFO, bytes([0, 15, int(self.mission_valid), len(self.waypoints)])

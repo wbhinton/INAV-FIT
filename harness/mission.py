@@ -50,6 +50,8 @@ __all__ = [
     "destination",
     "encode_wp",
     "first_wp_distance_m",
+    "has_landing_approach",
+    "landing_approaches",
     "legs",
     "load_mission",
     "upload",
@@ -58,6 +60,8 @@ __all__ = [
 MSP_WP_GETINFO = 20
 MSP_WP = 118
 MSP_SET_WP = 209
+MSP2_INAV_FW_APPROACH = 0x204A
+SAFEHOMES = 8  # approach records 0-7 belong to safehomes, 8-16 to missions
 FLAG_LAST = 0xA5
 ALT_ABSOLUTE = 1  # parameter3 bit 0
 ACTIONS = {"WAYPOINT": 1, "HOLD_TIME": 3, "RTH": 4, "SET_POI": 5, "JUMP": 6, "SET_HEAD": 7,
@@ -174,11 +178,30 @@ def _ok(frame: MspFrame | None) -> bool:
     return frame is not None and frame.direction is MspDirection.REPLY
 
 
+def landing_approaches(link: MspRequester) -> list[bytes]:
+    """The safehomes' autoland approach records, as raw MSP payloads (15 bytes:
+    index u8, approach alt i32, land alt i32, side u8, headings 2 x i16, MSL u8)."""
+    replies = [link.request(MSP2_INAV_FW_APPROACH, bytes([i])) for i in range(SAFEHOMES)]
+    return [r.payload if r is not None and _ok(r) else b"" for r in replies]
+
+
+def has_landing_approach(records: Sequence[bytes]) -> bool:
+    """Whether any safehome has an approach heading; without one INAV circles down."""
+    return any(len(r) == 15 and any(r[10:14]) for r in records)
+
+
 def upload(link: MspRequester, mission: Mission) -> list[str]:
     """Send every waypoint, then read the mission back. Returns the problems
     found; an empty list means the FC holds exactly this mission and calls it
-    valid. Call it while disarmed (or at least not in NAV WP)."""
+    valid. Call it while disarmed.
+
+    Waypoint 0 goes first: it resets INAV's count of uploaded missions, which
+    otherwise wipes every autoland approach at the ninth upload since boot
+    (PR-004). While armed it could move home."""
     problems: list[str] = []
+    approaches = landing_approaches(link)
+    if not _ok(link.request(MSP_SET_WP, bytes(21))):
+        return ["waypoint 0: MSP_SET_WP not acknowledged"]
     for wp in mission.waypoints:
         if not _ok(link.request(MSP_SET_WP, encode_wp(wp))):
             problems.append(f"waypoint {wp.number}: MSP_SET_WP not acknowledged")
@@ -203,6 +226,8 @@ def upload(link: MspRequester, mission: Mission) -> list[str]:
             continue
         if got != wp:
             problems.append(f"waypoint {wp.number}: read back {got}, sent {wp}")
+    if landing_approaches(link) != approaches:
+        problems.append("the upload changed the safehomes' landing approaches (PR-004)")
     return problems
 
 

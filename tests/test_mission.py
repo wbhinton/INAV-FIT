@@ -4,6 +4,7 @@ grader (TC-001), and the sensor-fault grader (TC-201, TC-202, TC-302)."""
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,13 +13,17 @@ from bridge.faults import FaultSpec
 from bridge.serial_link import MspSerialLink
 from harness.fault_grade import Row as FRow
 from harness.fault_grade import grade as fault_grade
+from harness.landing_grade import GE99
 from harness.mission import (
     FLAG_LAST,
+    MSP_SET_WP,
     Waypoint,
     decode_wp,
     destination,
     encode_wp,
     first_wp_distance_m,
+    has_landing_approach,
+    landing_approaches,
     load_mission,
     upload,
 )
@@ -71,6 +76,20 @@ def test_upload_and_read_back_against_inav_rules() -> None:
     assert fc.mission_valid and len(fc.waypoints) == 5
 
 
+def test_many_uploads_keep_the_landing_approach() -> None:
+    """INAV wipes every approach at the ninth upload unless waypoint 0 goes first (PR-004)."""
+    fc = FakeFc()
+    link = MspSerialLink(fc)
+    m = load_mission(BOX)
+    for _ in range(12):
+        assert upload(link, m) == []
+    assert has_landing_approach(landing_approaches(link))
+    for _ in range(9):  # what the harness did before
+        for wp in m.waypoints:
+            link.request(MSP_SET_WP, encode_wp(wp))
+    assert not has_landing_approach(landing_approaches(link))
+
+
 def test_upload_reports_refusal_and_bad_read_back() -> None:
     fc = FakeFc()
     fc.wp_mode = True  # INAV refuses uploads in NAV WP
@@ -107,6 +126,18 @@ def test_mission_program_flies_until_finished() -> None:
     assert seq.phase is Phase.TEST
     seq.step(obs(95.0, wp, 4, NAV_ERROR_FINISH))
     assert seq.phase is Phase.END
+
+
+def test_mission_program_ends_when_inav_loiters_above_home_instead() -> None:
+    """After a GPS loss INAV flies RTH, not the mission, and never lands (PR-003)."""
+    flight = MissionFlight()
+    assert flight.step(obs(0.0, {28}, 3), 0.0) is not None
+    home = replace(obs(0.0, {10}, 3), nav_state=13)
+    assert flight.step(home, 100.0) is not None
+    assert flight.step(home, 105.0) is not None
+    assert flight.step(home, 111.0) is None
+    assert flight.metrics["mission_finished_s"] == float("inf")
+    assert flight.invalid_reason == ""
 
 
 def test_mission_program_invalid_without_wp_mode() -> None:
@@ -201,19 +232,37 @@ def test_fault_grade_pitot() -> None:
     assert math.isinf(checks[0].value) and not checks[0].passed
 
 
-def test_fault_grade_gps_loss() -> None:
-    f = [FaultSpec("gps-loss", 25.0, 30.0)]
-    rows = [frow(t) for t in range(0, 25)]
-    rows += [
-        frow(t, modes=("NAV WP",), state=14, elev=899.0 - (t - 25) * 0.5) for t in range(25, 55)
-    ]
-    rows += [frow(t, elev=885.0) for t in range(55, 70)]
-    checks, facts = fault_grade(rows, f)
-    assert all(c.passed for c in checks), [c for c in checks if not c.passed]
-    assert facts["gps-loss@25+30: nav states seen"] == 2.0  # 14, then 5 as it ends
-    lost = rows[:55] + [frow(t, state=14) for t in range(55, 90)]
-    checks, _ = fault_grade(lost, f)
-    assert [c.name for c in checks if not c.passed] == ["gps-loss@25+30: mission flying again (s)"]
+@pytest.mark.parametrize("kind", ["gps-loss", "gps-timeout", "gps-sats"])
+def test_fault_grade_gps_loss_expects_the_return_home(kind: str) -> None:
+    f = [FaultSpec(kind, 25.0, 30.0, (4.0,) if kind == "gps-sats" else ())]
+    tag = f[0].name
+    rth = ("NAV RTH", "NAV ALTHOLD")
+
+    def at_home(t: float, modes: tuple[str, ...] = rth) -> FRow:
+        return replace(frow(t, modes=modes, state=13), lat=GE99.aim[0] + 0.0014, lon=GE99.aim[1])
+
+    def failed(rows: list[FRow]) -> list[str]:
+        return [c.name.removeprefix(f"{tag}: ") for c in fault_grade(rows, f)[0] if not c.passed]
+
+    lost = [frow(t) for t in range(0, 25)]
+    lost += [frow(t, modes=(), state=14, elev=899.0 - (t - 25) * 0.5) for t in range(25, 56)]
+    flying_home = [frow(t, modes=rth, state=2) for t in range(56, 85)]
+    good = lost + flying_home + [at_home(t) for t in range(85, 100)]
+    assert failed(good) == []
+    assert fault_grade(good, f)[1][f"{tag}: nav states seen"] == 1.0
+
+    rth_late, home_late = "NAV RTH after the fault (s)", "home to stay after the fault (s)"
+    # The mission going on, or INAV never noticing the loss, is not the return home.
+    assert failed([frow(t) for t in range(0, 100)]) == [rth_late, home_late]
+    # RTH, but never home; home, but too late; home, but not staying; there, not in RTH.
+    assert failed(lost + [frow(t, modes=rth, state=2) for t in range(56, 100)]) == [home_late]
+    slow = [frow(t, modes=rth, state=2) for t in range(56, 105)]
+    assert failed(lost + slow + [at_home(t) for t in range(105, 115)]) == [home_late]
+    assert failed([*good, frow(100, modes=rth, state=2)]) == [home_late]
+    assert failed([*good[:-1], at_home(99, modes=("NAV WP",))]) == [home_late]
+    # The height loss still counts on its own.
+    sunk = [replace(r, elevation_m=r.elevation_m - 85.0) if r.t_s == 54 else r for r in good]
+    assert failed(sunk) == ["altitude change with the fault on (m)"]
 
 
 def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:

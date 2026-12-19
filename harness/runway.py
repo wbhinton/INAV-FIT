@@ -42,6 +42,9 @@ __all__ = [
 ]
 
 ANGLE_BOX = 1
+FAILSAFE_BOX = 27
+HOVER_ABOVE_HOME = 13  # navSystemStatus_State_e
+LAND_IN_PROGRESS = 9
 
 # INAV 10 runtime_config.h: ARMING_DISABLED_ALL_FLAGS, bit -> CLI name.
 ARMING_BLOCKERS: dict[int, str] = {
@@ -192,13 +195,23 @@ class RunwayConfig:
     establish_hold_s: float = 10.0  # (guess)
     establish_timeout_s: float = 90.0  # from arming (guess)
     test_s: float = 60.0  # fly this long after T0 (no fault schedule yet)
-    disarm_timeout_s: float = 2.0
+    disarm_timeout_s: float = 5.0  # leaving failsafe first takes INAV up to a second
+    rth_reselect_s: float = 1.0  # see _finish_test
     # Step 9 (SYS-SCN-007): "disarm" at once, or "land": NAV RTH with centred
     # sticks, so INAV flies its approach and disarms on landing detection.
     end_action: str = "disarm"
     rth_timeout_s: float = 3.0  # FC reports NAV RTH within this
     land_timeout_s: float = 420.0  # RTH to disarm; then the harness disarms (guess)
     stopped_gs_ms: float = 0.5
+
+
+def disarm_command() -> RcCommand:
+    """ARM off with the roll stick moved.
+
+    In failsafe INAV ignores the ARM switch until a stick is further from
+    centre than ``failsafe_stick_threshold`` (default 50 us).
+    """
+    return RcCommand(roll=MID + 150)
 
 
 class TestProgram(Protocol):
@@ -252,6 +265,7 @@ class RunwaySequence:
     _stopped_t: float | None = None
     _cmd: RcCommand = field(default_factory=RcCommand)
     _ground_done: bool = False
+    _reselect_rth: bool = False
 
     @property
     def done(self) -> bool:
@@ -274,6 +288,8 @@ class RunwaySequence:
             self._phase_start = obs.t_s
             if obs.agl_m > self.config.at_rest_agl_m or obs.groundspeed_ms > 2.0:
                 self._invalid(obs.t_s, f"not at rest on the ground (AGL {obs.agl_m:.1f} m)")
+            elif obs.armed:  # left over from an aborted run; step 9 disarms it
+                self._invalid(obs.t_s, "FC already armed at the start")
         handler = {
             Phase.PREARM: self._prearm,
             Phase.GROUND: self._ground,
@@ -338,8 +354,12 @@ class RunwaySequence:
         """Step 1-2: safe defaults until the only thing between us and ARMED is the switch."""
         blockers = arming_blockers(obs.arming_flags) if obs.arming_flags is not None else ["?"]
         modes = obs.active_modes
+        if obs.agl_m > self.config.at_rest_agl_m:
+            self._invalid(obs.t_s, f"off the ground before arming (AGL {obs.agl_m:.1f} m)")
+            return disarm_command()
         ready = (
             not blockers
+            and not obs.armed
             and obs.hitl is True
             and modes is not None
             and ANGLE_BOX in modes
@@ -551,6 +571,12 @@ class RunwaySequence:
         action = getattr(self.program, "end_action", None) or self.config.end_action
         if action == "land":  # COMPLETE once the landing step ends
             self._goto(obs.t_s, Phase.LAND)
+            # INAV's RTH in place of an interrupted mission ends in a loiter that
+            # ignores the RTH switch (PR-003): leave RTH, then select it again.
+            if obs.nav_state == HOVER_ABOVE_HOME:
+                self._reselect_rth = True
+                self._event(obs.t_s, "INAV loiters above home: leaving RTH to select it again")
+                return self._nav_command()
             return self._land_command()
         self.verdict = Verdict.COMPLETE
         self._goto(obs.t_s, Phase.END)
@@ -567,13 +593,20 @@ class RunwaySequence:
         """
         c = self.config
         m = self.metrics
+        if self._reselect_rth and t < c.rth_reselect_s:
+            return self._nav_command()
+        # Close to home INAV goes from RTH to its autoland, which is not mode
+        # NAV RTH, faster than the modes are polled.
+        in_rth = obs.nav_state == LAND_IN_PROGRESS or (
+            obs.active_modes is not None and NavMode.RTH.value in obs.active_modes
+        )
         if t > c.rth_timeout_s and "rth_active_s" not in m:
-            if obs.active_modes is not None and NavMode.RTH.value in obs.active_modes:
+            if in_rth:
                 m["rth_active_s"] = t
             else:
                 self._invalid(obs.t_s, f"FC not in NAV RTH {t:.1f} s after the switch")
                 return RcCommand()
-        if "rth_active_s" not in m and obs.active_modes and NavMode.RTH.value in obs.active_modes:
+        if "rth_active_s" not in m and in_rth:
             m["rth_active_s"] = t
             self._event(obs.t_s, "FC in NAV RTH: INAV flies the landing")
         if not obs.armed:
@@ -629,6 +662,8 @@ class RunwaySequence:
         elif t > self.config.disarm_timeout_s:
             self._event(obs.t_s, "FC still armed after the disarm timeout")
             self._goto(obs.t_s, Phase.DONE)
+        elif obs.active_modes is not None and FAILSAFE_BOX in obs.active_modes:
+            return disarm_command()
         return RcCommand()
 
     def _done(self, obs: Observation, t: float) -> RcCommand:

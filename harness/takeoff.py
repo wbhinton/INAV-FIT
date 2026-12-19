@@ -31,10 +31,19 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Protocol
 
 from bridge.controls import ControlRatios
 from bridge.faults import IMU_KINDS, FaultingEncoder, FaultInjector, FaultSpec, parse_fault
-from bridge.fc_status import MSP_BOXIDS, FcStatus, NavStatus, decode_box_ids
+from bridge.fc_status import (
+    MSP2_INAV_STATUS,
+    MSP_BOXIDS,
+    FcStatus,
+    NavStatus,
+    decode_box_ids,
+    decode_inav_status,
+)
+from bridge.msp import MspFrame
 from bridge.msp_simulator import SimulatorReply
 from bridge.run import BridgeConfig, run_bridge, save_run
 from bridge.sensors import SensorConfig, SensorEncoder
@@ -43,14 +52,28 @@ from bridge.surfaces import ActuatorFaults, load_surface_map, parse_actuator_fau
 from bridge.xplane_truth import TruthReader, TruthSample
 from bridge.xplane_udp import XPLANE_PORT
 from harness.link_loss import LinkLoss, LinkLossConfig
-from harness.mission import Mission, first_wp_distance_m, load_mission, upload
+from harness.mission import (
+    Mission,
+    first_wp_distance_m,
+    has_landing_approach,
+    landing_approaches,
+    load_mission,
+    upload,
+)
 from harness.mission_flight import MissionFlight
 from harness.mode_tests import ModeScript, flight_steps, ground_steps
 from harness.provenance import harness_commit, last_applied_config
 from harness.rc_faults import check_rate
 from harness.rc_map import NavMode, RcCommand
 from harness.rc_outage import OutageConfig, RcOutage
-from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, Verdict
+from harness.runway import (
+    Observation,
+    Phase,
+    RunwayConfig,
+    RunwaySequence,
+    Verdict,
+    disarm_command,
+)
 from harness.rx_link import RxLink, RxLinkError
 from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
@@ -58,7 +81,7 @@ from harness.xplane_reset import GE99_05, parse_start, reset_flight, start_error
 
 MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
 
-__all__ = ["RunwayPilot", "main", "observation"]
+__all__ = ["RunwayPilot", "ensure_disarmed", "main", "observation"]
 
 
 def observation(
@@ -172,6 +195,45 @@ class RunwayPilot:
     def _print(self, text: str) -> None:
         if self.log:
             print(text, flush=True)
+
+
+class Requester(Protocol):
+    def request(self, cmd: int, payload: bytes = b"") -> MspFrame | None: ...
+
+
+def ensure_disarmed(link: Requester, rx: RxLink, timeout_s: float = 8.0) -> bool:
+    """Disarm the FC over RC after the bridge loop, however that ended.
+
+    An aborted loop stops before the sequence's own disarm. Left armed, the FC
+    flies the next run's aircraft away in failsafe RTH (18 Dec 2026). Returns
+    True only when the FC itself reports disarmed.
+    """
+
+    def armed() -> bool | None:
+        frame = link.request(MSP2_INAV_STATUS)
+        try:
+            return decode_inav_status(frame.payload, ()).armed if frame is not None else None
+        except ValueError:
+            return None
+
+    if armed() is False:
+        return True
+    print("FC may still be armed: disarming it over RC.", flush=True)
+    try:
+        rx.command("CLEAR")  # link faults off
+        rx.command("TX ON")
+        end = time.monotonic() + timeout_s
+        while time.monotonic() < end:
+            rx.poll()
+            rx.hold(disarm_command().channels())
+            if armed() is False:
+                print("FC disarmed.", flush=True)
+                return True
+            time.sleep(0.02)
+    except (RxLinkError, OSError) as exc:
+        print(f"ESP32-S3: {exc}", file=sys.stderr)
+    print("FC STILL ARMED: unplug its USB before the next run.", file=sys.stderr)
+    return False
 
 
 def open_rx(port: str) -> Transport:
@@ -441,6 +503,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     rx_info: dict[str, str] = {}
     rx_status: dict[str, str] = {}
     result = None
+    disarmed: bool | None = None  # unknown until the bridge loop has ended
     fc: dict[str, str] = {}
     box_ids: tuple[int, ...] = ()
     rows: list[dict[str, int | float | str]] = []
@@ -472,6 +535,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"Wrong start: {wrong}. Load the flight on GE99 runway 05 in X-Plane"
                       " (not a ramp), or pass --start.", file=sys.stderr)  # fmt: skip
                 return 1
+            status = link.request(MSP2_INAV_STATUS)
+            if status is None or decode_inav_status(status.payload, ()).armed:
+                ensure_disarmed(link, rx)
+                print("The FC was armed (or silent) before the run; not flying. Run it again.",
+                      file=sys.stderr)  # fmt: skip
+                return 1
+            if args.end == "land" and not has_landing_approach(landing_approaches(link)):
+                print("The FC has no landing approach (fwapproach): INAV would circle down."
+                      " Apply the autoland variant, or reboot the FC if it was wiped (PR-004).",
+                      file=sys.stderr)  # fmt: skip
+                return 1
             if mission is not None:  # step 2, disarmed (SYS-SCN-002)
                 away = first_wp_distance_m(mission, start.rpos.lat_deg, start.rpos.lon_deg)
                 if away > MAX_SAFE_WP_M:
@@ -493,10 +567,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("RC link up. Starting the run sequence.")
             pilot = RunwayPilot(sequence, rx, faults=injector, actuators=actuators)
             encoder = SensorEncoder(sensor_cfg)
-            result = run_bridge(link, reader, sock, xplane_addr,
-                                FaultingEncoder(encoder, injector) if injector else encoder,
-                                bridge_cfg, rows, box_ids=box_ids, observer=pilot,
-                                actuators=actuators)  # fmt: skip
+            try:
+                result = run_bridge(link, reader, sock, xplane_addr,
+                                    FaultingEncoder(encoder, injector) if injector else encoder,
+                                    bridge_cfg, rows, box_ids=box_ids, observer=pilot,
+                                    actuators=actuators)  # fmt: skip
+            finally:
+                disarmed = ensure_disarmed(link, rx)
     except (RxLinkError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sequence.abort(0.0, f"error: {exc}")
@@ -537,6 +614,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "box_ids": list(box_ids),
         "verdict": sequence.verdict.value,
         "reason": sequence.reason,
+        "disarmed": disarmed,
         "metrics": sequence.metrics,
         "program": args.program,
         "elrs": {"rate": args.elrs_rate, "tlm": args.elrs_tlm},
@@ -587,7 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
     }
     print(f"Logs: {save_run(args.out, 'takeoff', rows, summary)}")
-    if result is None or result.abort_reason:
+    if result is None or result.abort_reason or not disarmed:
         return 1
     return 0 if sequence.verdict is Verdict.COMPLETE else 3
 

@@ -67,6 +67,23 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - Fly one run of each new program by hand first (`pixi run takeoff ... --program outage --outage-ms 8000`, `--program mission`, `--fault pitot-fail@15+30`) before the suites.
 - Every envelope number in the new graders is a guess.
 
+### `mission-sensors`, first try (14 runs, `suite-mission-sensors-20261218-162904`)
+
+- **Valid: 5 runs.** TC-302 passed 3 of 3. TC-001 run 3 failed on bank only (55.6 deg, PR-002). TC-201 run 1 is logged INVALID (600 s limit) but its fault was flown: it fails on altitude (86.9 m) and on the mission not resuming ([PR-003](problem-reports/PR-003-no-landing-after-mission-fallback.md)).
+- **Lost: 9 runs.** Run 1: X-Plane sent nothing for over 0.5 s, cause unknown. Run 2 (graded FAIL) and runs 8 to 14 started with the FC still armed from the run before. Do not use run 2's grade.
+- **Fixed** (D-037): runs always end disarmed, and refuse to start armed or airborne.
+- **Next flight** (`takeoff-20261218-171025`): mission as before (bank only), but the landing circled down off the runway. Our twelfth upload since boot had hit an INAV bug that wipes the autoland approaches ([PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md)); worked around (D-038).
+
+### `mission-sensors` refly (10 runs, `suite-mission-sensors-refly-20261218-171528`)
+
+- **TC-001:** 2 of 2 fail on bank only (55.6 deg, PR-002).
+- **TC-202:** 3 of 3 PASS: 40 m off the leg after a 50 m jump (limit 60).
+- **TC-201 `gps-loss`:** 3 runs, the same as the first: 84 to 87 m lost and the mission not resumed (PR-003). Logged INVALID because the landing step did not accept INAV's autoland as RTH (fixed); `grade-fault` fails all three.
+- **TC-201 `gps-timeout`:** the 2 runs (one FAIL, one PASS) do not count. The fault set INAV's timeout flag but kept sending positions, and INAV navigated on them. The fault now sends no GPS data.
+- **TC-201 after both fixes** (3 runs, `suite-tc201-refly-20261218-180057`): 2 `gps-timeout` and 1 `gps-loss`, all FAIL alike: 86 to 88 m lost, mission not resumed, bank (35 deg) and lowest height (104 m) fine. With no GPS data the two faults look the same to INAV. All three landed and disarmed by themselves after the RTH was selected again.
+- **Total for TC-201 today:** 7 valid flights, 7 FAIL. INAV stops the motor about 14 s into the loss and comes down at about 5.5 m/s, so from 200 m a loss of roughly 50 s would reach the ground (extrapolated, not flown).
+- **TC-201 and TC-204 now expect the return home**, not the mission resuming (D-039). The 7 flights regraded: RTH and home pass in all of them, and all still FAIL on the height lost.
+
 ## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites
 
 ### Done

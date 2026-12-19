@@ -12,7 +12,9 @@ row) and checks each fault in the schedule against its test case:
 | | recovered | FC reports the pitot OK within ``recover_s`` of the end |
 | ``gps-loss``, ``gps-timeout`` (TC-201) | bank | under ``bank_deg`` to ``after_s`` past the end |
 | | altitude | within ``gps_alt_m`` of the altitude at the start, while the fault is on |
-| | mission back | NAV WP flying a waypoint again within ``resume_s`` of the end |
+| | RTH | FC in NAV RTH within ``rth_s`` of the end (PR-003, D-039) |
+| | home | by ``home_s`` after the end, truth within ``home_radius_m`` of the safehome, |
+| | | and still there when the test ends |
 | ``gps-jump`` (TC-202) | cross-track | under ``jump_cross_track_m`` to ``after_s`` past the end, |
 | | | on the leg flown when the jump starts (the turn onto the next is far off it) |
 | | track | course within ``max_track_deg`` of the leg, same window, turns at waypoints left out |
@@ -55,14 +57,14 @@ from pathlib import Path
 
 from bridge.faults import FaultSpec
 from bridge.fc_status import BATTERY_STATES
-from harness.landing_grade import Check, _wrap180
+from harness.landing_grade import GE99, Check, _wrap180
 from harness.mission_grade import Wp, along_cross
+from harness.runway import distance_m
 
 __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
 
 HW_OK, HW_UNHEALTHY = 1, 3
 BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
-WP_ENROUTE = 5  # navSystemStatus_State_e
 CLIMB_ENDS = 0.9  # INAV reaches the waypoint altitude with 10 % of the leg to go
 
 
@@ -75,7 +77,9 @@ class Envelope:
     recover_s: float = 2.0
     bank_deg: float = 45.0  # TC-201
     gps_alt_m: float = 20.0  # TC-201
-    resume_s: float = 15.0  # TC-201
+    rth_s: float = 15.0  # TC-201
+    home_s: float = 45.0  # TC-201 (guess): 850 m away at 32 m/s is 27 s plus a turn
+    home_radius_m: float = 200.0  # TC-201: the loiter there is up to 172 m out
     jump_cross_track_m: float = 60.0  # TC-202
     max_track_deg: float = 90.0  # TC-202
     after_s: float = 30.0
@@ -132,6 +136,7 @@ def grade(
     wps: Sequence[Wp] = (),
     env: Envelope | None = None,
     jams: Sequence[Jam] = (),
+    home_at: tuple[float, float] = GE99.aim,  # safehome 0 (autoland-ge99.txt)
 ) -> tuple[list[Check], dict[str, float]]:
     env = env or Envelope()
     checks: list[Check] = []
@@ -200,13 +205,14 @@ def grade(
             states = sorted({r.nav_state for r in during if r.nav_state >= 0})
             facts[f"{tag}: nav states seen"] = float(len(states))
             facts[f"{tag}: failsafe seen"] = float(any("FAILSAFE" in r.modes for r in during))
-            back = next(
-                (r.t_s - stop for r in rows if r.t_s >= stop and "NAV WP" in r.modes
-                 and r.nav_state == WP_ENROUTE and r.wp_number > 0),
-                math.inf,
-            )  # fmt: skip
-            add(f"{tag}: mission flying again (s)", back, f"<= {env.resume_s:.0f}",
-                back <= env.resume_s)  # fmt: skip
+            # INAV does not go back to the mission while NAV WP stays on (PR-003).
+            after = [r for r in rows if r.t_s >= stop]
+            rth = next((r.t_s - stop for r in after if "NAV RTH" in r.modes), math.inf)
+            add(f"{tag}: NAV RTH after the fault (s)", rth, f"<= {env.rth_s:.0f}",
+                rth <= env.rth_s)  # fmt: skip
+            home = _home_to_stay(after, home_at, env.home_radius_m) - stop
+            add(f"{tag}: home to stay after the fault (s)", home, f"<= {env.home_s:.0f}",
+                home <= env.home_s)  # fmt: skip
         elif f.kind == "gps-jump":
             by_number = {w.number: w for w in wps}
             span = _window(rows, start, stop + env.after_s)
@@ -294,6 +300,17 @@ def _on_climb(r: Row, wps: Sequence[Wp]) -> bool:
         return False
     climbs = a.relative == b.relative and b.alt_m > a.alt_m
     return climbs and along_cross(a, b, r.lat, r.lon)[0] <= CLIMB_ENDS
+
+
+def _home_to_stay(rows: Sequence[Row], home: tuple[float, float], radius_m: float) -> float:
+    """When the aircraft, in NAV RTH, came within the radius for good; inf if it did not."""
+    since = math.inf
+    for r in rows:
+        if "NAV RTH" not in r.modes or distance_m(r.lat, r.lon, *home) > radius_m:
+            since = math.inf
+        elif math.isinf(since):
+            since = r.t_s
+    return since
 
 
 def _max_cross(span: Sequence[Row], wps: Sequence[Wp]) -> float:

@@ -9,6 +9,9 @@ import pytest
 
 from harness.rc_map import MID, NavMode, RcCommand
 from harness.runway import (
+    FAILSAFE_BOX,
+    HOVER_ABOVE_HOME,
+    LAND_IN_PROGRESS,
     Observation,
     Phase,
     RunwayConfig,
@@ -238,3 +241,53 @@ def test_disarm_is_still_the_default_end() -> None:
     seq = fly(RunwaySequence(FAST), wing)
     assert seq.verdict is Verdict.COMPLETE and not wing.armed
     assert "land" not in [msg.split("-> ")[-1] for _, msg in seq.events]
+
+
+def test_an_fc_armed_at_the_start_is_invalid_and_gets_disarmed() -> None:
+    """18 Dec 2026: an FC left armed flew a whole "TC-001" run in failsafe RTH."""
+    wing = ToyWing(armed=True)
+    seq = RunwaySequence(FAST)
+    cmd = seq.step(wing.observe())
+    assert seq.verdict is Verdict.INVALID and "already armed" in seq.reason
+    assert not cmd.arm
+    # In failsafe INAV ignores the ARM switch until a stick moves over 50 us.
+    failsafe = replace(wing.observe(), active_modes=frozenset({1, FAILSAFE_BOX}))
+    cmd = seq.step(failsafe)
+    assert not cmd.arm and abs(cmd.roll - MID) > 50
+    wing.armed = False
+    seq.step(wing.observe())
+    assert seq.done
+
+
+def test_leaving_the_ground_before_arming_is_invalid() -> None:
+    wing = ToyWing(arming_flags=NAV_FLAG)
+    seq = RunwaySequence(FAST)
+    seq.step(wing.observe())
+    wing.agl = 12.0
+    seq.step(wing.observe())
+    assert seq.verdict is Verdict.INVALID and "before arming" in seq.reason
+
+
+def test_landing_leaves_the_rth_loiter_before_selecting_rth() -> None:
+    """INAV's RTH loiter above home ignores the RTH switch (PR-003)."""
+    seq = RunwaySequence(replace(FAST, end_action="land"), phase=Phase.TEST)
+    wing = ToyWing(agl=100.0, tas=30.0, armed=True, nav=NavMode.RTH)
+    seq._phase_start = 0.0
+    seen = []
+    for i in range(80):
+        wing.t = FAST.test_s + i * DT
+        seen.append(seq.step(replace(wing.observe(), nav_state=HOVER_ABOVE_HOME)).nav)
+    assert seq.phase is Phase.LAND and seq.verdict is Verdict.RUNNING
+    assert seen[0] is NavMode.POSHOLD and seen[-1] is NavMode.RTH
+    assert seen.count(NavMode.POSHOLD) == pytest.approx(50, abs=2)
+
+
+def test_autoland_counts_as_rth_when_the_landing_starts_at_once() -> None:
+    seq = RunwaySequence(FAST, phase=Phase.LAND)
+    seq._phase_start = 0.0  # already flying
+    wing = ToyWing(agl=100.0, tas=30.0, armed=True)
+    for i in range(250):  # 5 s, past rth_timeout_s; mode NAV RTH never seen
+        wing.t = i * DT
+        seq.step(replace(wing.observe(), nav_state=LAND_IN_PROGRESS))
+    assert seq.phase is Phase.LAND and seq.verdict is Verdict.RUNNING
+    assert "rth_active_s" in seq.metrics

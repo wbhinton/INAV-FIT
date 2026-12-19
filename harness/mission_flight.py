@@ -7,7 +7,8 @@ A test program for step 8 of the standard run sequence (``harness.runway``,
 1. switches NAV WP on, sticks centred, and waits for the FC to report it,
 2. logs each waypoint INAV turns to (``MSP_NAV_STATUS`` active waypoint),
 3. ends ``hold_after_s`` after INAV reports the mission finished (nav error
-   FINISH: INAV then loiters at the last waypoint), or after
+   FINISH: INAV then loiters at the last waypoint), after ``rth_loiter_s`` of
+   INAV loitering above home instead (it gave up the mission, PR-003), or after
    ``mission_timeout_s`` (a test result, graded by ``harness.mission_grade``).
 
 The run's own step 9 follows: disarm, or RTH and INAV's landing (``--end land``).
@@ -19,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from harness.rc_map import MID, FlightMode, NavMode, RcCommand
-from harness.runway import Observation
+from harness.runway import HOVER_ABOVE_HOME, Observation
 
 __all__ = ["NAV_ERROR_FINISH", "MissionConfig", "MissionFlight"]
 
@@ -31,6 +32,7 @@ class MissionConfig:
     wp_active_timeout_s: float = 3.0
     mission_timeout_s: float = 300.0  # the TC-001 box is about 3 km: 100 s at 32 m/s
     hold_after_s: float = 10.0
+    rth_loiter_s: float = 10.0  # INAV loitering above home instead (PR-003)
     nav_throttle_us: float = MID
 
 
@@ -46,6 +48,7 @@ class MissionFlight:
         self.stage = "mission"
         self._wp = -1
         self._finished_t: float | None = None
+        self._loiter_t: float | None = None
 
     def _command(self) -> RcCommand:
         return RcCommand(
@@ -73,6 +76,15 @@ class MissionFlight:
             self.metrics["mission_finished_s"] = t
             self.stage = "finished"
             self.events.append((obs.t_s, f"mission finished {t:.0f} s after T0"))
+        if self._finished_t is None and obs.nav_state == HOVER_ABOVE_HOME:
+            if self._loiter_t is None:
+                self._loiter_t = t
+            elif t - self._loiter_t >= c.rth_loiter_s:
+                self.metrics["mission_finished_s"] = float("inf")
+                self.events.append((obs.t_s, "INAV gave up the mission: RTH, loitering above home"))
+                return None
+        else:
+            self._loiter_t = None
         if self._finished_t is not None and t - self._finished_t >= c.hold_after_s:
             return None
         if self._finished_t is None and t > c.mission_timeout_s:
