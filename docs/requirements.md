@@ -155,7 +155,7 @@ Sixteen candidate faults, eight of them MVP. Most can be injected by editing fie
 
 | ID | Fault | Injection method | Expected INAV response (guess) | Phase |
 | --- | --- | --- | --- | --- |
-| F-GPS-01 | Total GPS loss | Set fix type to none and sats to 0, or set `HITL_GPS_TIMEOUT` | Nav modes degrade; RTH continues on dead reckoning or falls back per config | MVP |
+| F-GPS-01 | Total GPS loss | Set fix type to none and sats to 0, or set `HITL_GPS_TIMEOUT` | Nav modes degrade; INAV flies home on an estimated position (`gps-fix-estimation` variant, D-041), or makes an emergency landing without it | MVP |
 | F-GPS-02 | Multipath position jump | Step lat/lon offset of 20 to 100 m for a set time | Estimator rejects or absorbs the jump; small cross-track spike | MVP |
 | F-GPS-03 | Slow position drift (spoof-like) | Ramp lat/lon offset at 0.5 to 5 m/s | Aircraft follows the false position; tests how far it gets fooled | 2 |
 | F-GPS-04 | Low satellite count | Drop sats below the nav minimum while keeping a fix | Nav refuses or exits position modes | 2 |

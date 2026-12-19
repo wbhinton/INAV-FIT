@@ -13,7 +13,8 @@ A test program for step 8 of the standard run sequence (``harness.runway``,
 2. logs each waypoint INAV turns to (``MSP_NAV_STATUS`` active waypoint),
 3. ends ``hold_after_s`` after INAV reports the mission finished (nav error
    FINISH: INAV then loiters at the last waypoint), after ``rth_loiter_s`` of
-   INAV loitering above home instead (it gave up the mission, PR-003), or after
+   INAV loitering above home instead (it gave up the mission, PR-003), when
+   INAV starts landing there, or after
    ``mission_timeout_s`` (a test result, graded by ``harness.mission_grade``).
 
 The run's own step 9 follows: disarm, or RTH and INAV's landing (``--end land``).
@@ -26,7 +27,7 @@ from dataclasses import dataclass, replace
 
 from harness.landing_grade import _bearing, _wrap180
 from harness.rc_map import MID, FlightMode, NavMode, RcCommand
-from harness.runway import HOVER_ABOVE_HOME, Observation
+from harness.runway import HOVER_ABOVE_HOME, LAND_IN_PROGRESS, LAND_SETTLE, Observation
 
 __all__ = ["NAV_ERROR_FINISH", "MissionConfig", "MissionFlight"]
 
@@ -39,6 +40,8 @@ class MissionConfig:
     mission_timeout_s: float = 300.0  # the TC-001 box is about 3 km: 100 s at 32 m/s
     hold_after_s: float = 10.0
     rth_loiter_s: float = 10.0  # INAV loitering above home instead (PR-003)
+    # A return home does not end the test before this: the fault may still be on.
+    earliest_rth_end_s: float = 0.0
     nav_throttle_us: float = MID
     start: str = "now"  # "aligned", "turning" or "now"
     # INAV flies no arc with waypoint 1 within 30 deg of the course (PR-002). The
@@ -119,12 +122,18 @@ class MissionFlight:
             self.metrics["mission_finished_s"] = t
             self.stage = "finished"
             self.events.append((obs.t_s, f"mission finished {t:.0f} s after T0"))
-        if self._finished_t is None and obs.nav_state == HOVER_ABOVE_HOME:
+        if self._finished_t is None and obs.nav_state in (
+            HOVER_ABOVE_HOME,
+            LAND_SETTLE,
+            LAND_IN_PROGRESS,
+        ):
             if self._loiter_t is None:
                 self._loiter_t = t
-            elif t - self._loiter_t >= c.rth_loiter_s:
+            landing = obs.nav_state == LAND_IN_PROGRESS
+            if t >= c.earliest_rth_end_s and (landing or t - self._loiter_t >= c.rth_loiter_s):
                 self.metrics["mission_finished_s"] = float("inf")
-                self.events.append((obs.t_s, "INAV gave up the mission: RTH, loitering above home"))
+                what = "landing" if landing else "loitering above home"
+                self.events.append((obs.t_s, f"INAV gave up the mission: RTH, {what}"))
                 return None
         else:
             self._loiter_t = None

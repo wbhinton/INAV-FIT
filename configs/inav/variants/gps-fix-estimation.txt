@@ -1,0 +1,9 @@
+# Variant: fly home on an estimated position when GPS is lost (F-GPS-01, TC-201).
+# Without it a fixed wing stops the motor and descends about 14 s into the loss.
+# INAV estimates position from heading, airspeed and wind (GPS_fix_estimation.md).
+# In a mission it starts a failsafe RTH after failsafe_gps_fix_estimation_delay
+# (7 s, the default and the minimum). Use with autoland-ge99.
+set inav_allow_gps_fix_estimation = ON
+# Circle above home for 30 s before landing, so a short GPS loss ends before the
+# descent starts. Applies to every failsafe RTH, RC link loss included (TC-101).
+set nav_rth_fs_landing_delay = 30

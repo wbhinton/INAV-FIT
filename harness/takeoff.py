@@ -503,8 +503,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     flight: MissionFlight | None = None
     if args.program == "mission" and mission is not None:
         first = mission.geo()[0]
+        last_fault = max((f.start_s + f.duration_s for f in faults), default=0.0)
         flight = MissionFlight(
-            MissionConfig(start=args.mission_start), (first.lat_deg, first.lon_deg)
+            MissionConfig(start=args.mission_start, earliest_rth_end_s=last_fault),
+            (first.lat_deg, first.lon_deg),
         )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
     ground = ModeScript(ground_steps()) if args.ground_checks else None

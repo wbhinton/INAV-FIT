@@ -1,3 +1,6 @@
-# Variant: allow INAV to keep navigating on dead reckoning when GPS is lost.
+# Variant: let INAV use an unaligned heading when it has no GPS sensor at all.
+# It does NOT keep a fixed wing navigating through a GPS loss: in 10.0.0-rc2 the
+# setting is read in one place only (navIsHeadingUsable, navigation_pos_estimator.c).
+# For that, use gps-fix-estimation.txt.
 set inav_allow_dead_reckoning = ON
 save

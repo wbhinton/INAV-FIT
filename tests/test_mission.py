@@ -179,6 +179,22 @@ def test_mission_program_ends_when_inav_loiters_above_home_instead() -> None:
     assert flight.invalid_reason == ""
 
 
+@pytest.mark.parametrize(("state", "ends_at"), [(9, 71.0), (11, 75.0), (13, 75.0)])
+def test_a_return_home_does_not_end_the_test_while_the_fault_is_on(
+    state: int, ends_at: float
+) -> None:
+    """With an estimated GPS fix INAV can be home before the fault ends at 70 s."""
+    flight = MissionFlight(MissionConfig(earliest_rth_end_s=70.0))
+    assert flight.step(obs(0.0, {28}, 3), 0.0) is not None
+    ended = None
+    for t in (65.0, 69.0, 71.0, 75.0):
+        if flight.step(replace(obs(t, {10}, 3), nav_state=state), t) is None:
+            ended = t
+            break
+    assert ended == ends_at
+    assert flight.metrics["mission_finished_s"] == float("inf")
+
+
 def test_mission_program_invalid_without_wp_mode() -> None:
     prog = MissionFlight()
     seq = RunwaySequence(RunwayConfig(), program=prog)
@@ -299,6 +315,18 @@ def test_fault_grade_gps_loss_expects_the_return_home(kind: str) -> None:
     assert failed(lost + slow + [at_home(t) for t in range(105, 115)]) == [home_late]
     assert failed([*good, frow(100, modes=rth, state=2)]) == [home_late]
     assert failed([*good[:-1], at_home(99, modes=("NAV WP",))]) == [home_late]
+    # Near home INAV goes from RTH to its autoland, which is not mode NAV RTH.
+    autoland = [replace(at_home(t, modes=("ANGLE",)), nav_state=s) for t, s in ((100, 2), (101, 9))]
+    assert failed(good + autoland) == []
+
+    # The bank window runs on into the landing phase; the altitude and floor checks do not.
+    def landing(t: float, roll: float) -> FRow:
+        return replace(at_home(t), roll_deg=roll, agl_m=0.0, elevation_m=819.0, landing=True)
+
+    assert failed([*good, landing(101, 30.0)]) == []
+    early = [r for r in good if r.t_s < 80]
+    assert failed([*early, landing(80, 50.0)])[0] == "max bank (deg)"
+    assert "max bank (deg)" not in failed([*early, landing(86, 50.0)])  # 31 s after the fault
     # The height loss still counts on its own.
     sunk = [replace(r, elevation_m=r.elevation_m - 85.0) if r.t_s == 54 else r for r in good]
     assert failed(sunk) == ["altitude change with the fault on (m)"]

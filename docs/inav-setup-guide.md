@@ -71,7 +71,9 @@ The baseline changes five values from INAV's own defaults, chosen so a failsafe 
 | `nav_rth_climb_first` | ON | ON | Kept at default |
 | `nav_rth_allow_landing` | NEVER | ALWAYS | Loiter over home, so every RTH test ends in the same state |
 | `nav_rth_trackback_mode` | OFF | OFF | Varied in a later test |
-| `inav_allow_dead_reckoning` | OFF | OFF | Varied in GPS-loss tests |
+| `inav_allow_dead_reckoning` | OFF | OFF | Does not help in a GPS loss: it only lets INAV use an unaligned heading when it has no GPS sensor |
+| `inav_allow_gps_fix_estimation` | OFF | OFF | Varied in GPS-loss tests (`gps-fix-estimation`) |
+| `nav_position_timeout` (s) | 5 | 5 | How long INAV flies without a usable position before an emergency landing |
 | `nav_fw_bank_angle` (deg) | 35 | 35 | Bank envelopes are set relative to this |
 | `nav_fw_climb_angle` / `nav_fw_dive_angle` (deg) | 20 / 15 | 20 / 15 | Kept at default |
 | `nav_fw_loiter_radius` (cm) | 5000 | 7500 | 50 m loiter suits a small wing |
@@ -87,7 +89,8 @@ A variant file changes one behaviour on top of the baseline, so a test can compa
 | File | Change | Tests it supports |
 | --- | --- | --- |
 | `variants/fs-procedure-land.txt` | `failsafe_procedure = LAND` | RC loss with land-in-place instead of RTH |
-| `variants/dead-reckoning-on.txt` | `inav_allow_dead_reckoning = ON` | GPS loss: does navigation continue on estimates? |
+| `variants/dead-reckoning-on.txt` | `inav_allow_dead_reckoning = ON` | None so far: no effect on a GPS loss in flight |
+| `variants/gps-fix-estimation.txt` | `inav_allow_gps_fix_estimation = ON`, `nav_rth_fs_landing_delay = 30` | TC-201: return home on an estimated position, and hold above home for 30 s before a failsafe landing |
 | `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
 | `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
 

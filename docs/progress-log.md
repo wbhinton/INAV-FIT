@@ -85,6 +85,19 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - **TC-201 and TC-204 now expect the return home**, not the mission resuming (D-039). The 7 flights regraded: RTH and home pass in all of them, and all still FAIL on the height lost.
 - **TC-001 bank overshoot explained** ([PR-002](problem-reports/PR-002-bank-overshoot-loiter-to-mission.md)): INAV places the first turn's circle as if the turn had started before the corner, so the aircraft begins about 50 m outside it and banks to the 55 deg ANGLE limit to get back. Replaying INAV's law on the logs gives the same peak in all seven flights.
 - **TC-001 split** (D-040): TC-001 now starts the mission once the loiter heads for WP1; the old start is TC-005. One flight each (`suite-tc001-split-20261218-194605`): TC-001 PASS, its first, at 35.7 deg of bank; TC-005 FAIL on bank only (55.5 deg), as expected. Both landed and disarmed; landings still miss the centreline limits (reported only). TC-001's 5 of 5 for G1 is still to fly.
+- **TC-201 height loss explained** (INAV 10.0.0-rc2 source; no flights). INAV behaves as configured, so there is no problem report:
+  - Without GPS the position's uncertainty grows 1 m every second. About 9 s in it passes `inav_max_eph_epv` (10 m), and `nav_position_timeout` (5 s) later INAV starts its emergency landing: motor at `failsafe_throttle` (off) and up to 5 m/s of descent (`nav_emerg_landing_speed`). That is the 14 s seen in every flight.
+  - `inav_allow_dead_reckoning`, the variant we had planned for this, does nothing here.
+  - `inav_allow_gps_fix_estimation` is the setting for it: INAV estimates its position from heading, airspeed and wind, and starts a failsafe RTH 7 s into the loss.
+  - Predicted for TC-201: RTH at T0 + 47 s and home at about T0 + 64 s, before GPS returns at 70 s. INAV would then descend to land on the estimate alone, so the variant also holds above home for 30 s (`nav_rth_fs_landing_delay`).
+- **Applied the `gps-fix-estimation` variant and flew TC-201 with it** (`configs/applied/2026-12-18-skystarsf722hdpro.txt`; only its two settings differ from the previous snapshot):
+  - `gps-loss`, `takeoff-20261218-200625`: PASS. Failsafe RTH 7 s into the loss, above home at T0 + 65 s, altitude within 0.4 m during the loss, 30 s hold, then autoland and disarm. Bank peaked at 43.0 deg up to 30 s after the fault (limit 45), and at 55 deg later, in the descending landing loiter, which TC-201 does not judge. The landing missed the centreline limits again (8.0 m at touchdown, 9.2 m at the stop).
+  - `gps-timeout`, `takeoff-20261218-200911`: **INVALID**. X-Plane crashed (`VK_ERROR_DEVICE_LOST`) in the hold after GPS had returned; Windows logged a new NVIDIA display driver (610.88 to 621.47) being installed at that moment. Up to then it flew like the first one.
+  - `gps-timeout` reflown, `takeoff-20261218-201813`: PASS, with the same sequence and times. Altitude within 0.4 m during the loss, bank 42.0 deg up to 30 s after the fault. Landing 7.5 m and 10.5 m off the centreline.
+  - The test phase now ends about 5 s after the fault, inside the 30 s bank window, so `grade-fault` missed the rest of it. Its bank checks now read on into the landing phase; the other checks still read the test phase only.
+  - Calm air and a perfect simulated airspeed flatter the estimate: this says nothing about drift in wind.
+- The truth dropout in run `163028` (same day) was X-Plane's window being resized: its log shows two resizes 14 s apart, and the truth gaps match them. Leave the window alone during runs.
+- The mission program no longer ends a return home while the fault is on, and `grade-fault` counts INAV's autoland as part of the return.
 - The FC's firmware, `f1cd5c6f`, is INAV's tag `10.0.0-rc2`. The code behind PR-002, PR-003 and PR-004 was read in that version.
 
 ## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites

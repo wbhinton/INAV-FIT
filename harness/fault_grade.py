@@ -36,6 +36,10 @@ row) and checks each fault in the schedule against its test case:
 | | altitude | loses under ``jam_alt_loss_m`` from the start to ``after_s`` past the end |
 | any | floor | at least ``floor_agl_m`` above ground from the first fault on |
 
+The test can end inside the ``after_s`` window, so the bank checks read on into
+the landing phase. Every other check reads the test phase only: a landing has to
+lose altitude and leave the mission.
+
 The numbers are the test cases' guesses in ``docs/requirements.md``; the
 stall speed is E0's (``docs/autoland.md``). Mode and sensor reports come from
 the bridge's polls (``MSP2_INAV_STATUS``, ``MSP_NAV_STATUS``,
@@ -59,12 +63,13 @@ from bridge.faults import FaultSpec
 from bridge.fc_status import BATTERY_STATES
 from harness.landing_grade import GE99, Check, _wrap180
 from harness.mission_grade import Wp, along_cross
-from harness.runway import distance_m
+from harness.runway import LAND_IN_PROGRESS, distance_m
 
 __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
 
 HW_OK, HW_UNHEALTHY = 1, 3
 BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
+RTH_ENROUTE = 2  # navSystemStatus_State_e
 CLIMB_ENDS = 0.9  # INAV reaches the waypoint altitude with 10 % of the leg to go
 
 
@@ -113,6 +118,7 @@ class Row:
     bat_state: int = -1  # BATTERY_STATES index (MSP2_INAV_ANALOG)
     armed: bool = True
     surface_deg: Mapping[int, float] = field(default_factory=dict)  # read back from X-Plane
+    landing: bool = False  # after the test, in the landing phase
 
 
 def _window(rows: Sequence[Row], start: float, end: float) -> list[Row]:
@@ -148,7 +154,14 @@ def grade(
     if not faults and not jams:
         add("faults scheduled", 0.0, "one or more", False)
         return checks, facts
+    flight = rows  # test and landing
+    rows = [r for r in flight if not r.landing]
     end_t = rows[-1].t_s if rows else 0.0
+
+    def max_bank(start: float, stop: float) -> float:
+        span = _window(flight, start, stop + env.after_s)
+        return max((abs(r.roll_deg) for r in span), default=0.0)
+
     for j in jams:
         if end_t < j.start_s:
             add(f"{j.name}: test reached the fault", end_t, f">= {j.start_s:.0f} s", False)
@@ -162,7 +175,7 @@ def grade(
         add(f"{j.name}: surface off the jam angle (deg)", off, f"<= {env.jam_tol_deg:.0f}",
             off <= env.jam_tol_deg)  # fmt: skip
         span = _window(rows, j.start_s, j.start_s + j.duration_s + env.after_s)
-        bank = max((abs(r.roll_deg) for r in span), default=0.0)
+        bank = max_bank(j.start_s, j.start_s + j.duration_s)
         add(f"{j.name}: max bank (deg)", bank, f"<= {env.jam_bank_deg:.0f}",
             bank <= env.jam_bank_deg)  # fmt: skip
         ref = span[0].elevation_m if span else 0.0
@@ -194,8 +207,7 @@ def grade(
                 off_leg == 0)  # fmt: skip
             _airspeed_band(add, tag, _window(rows, start, end_t), env)
         elif f.kind in ("gps-loss", "gps-timeout", "gps-sats"):
-            span = _window(rows, start, stop + env.after_s)
-            bank = max((abs(r.roll_deg) for r in span), default=0.0)
+            bank = max_bank(start, stop)
             add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
             ref = next((r.elevation_m for r in rows if r.t_s >= start), 0.0)
             during = _window(rows, start, stop)
@@ -207,7 +219,7 @@ def grade(
             facts[f"{tag}: failsafe seen"] = float(any("FAILSAFE" in r.modes for r in during))
             # INAV does not go back to the mission while NAV WP stays on (PR-003).
             after = [r for r in rows if r.t_s >= stop]
-            rth = next((r.t_s - stop for r in after if "NAV RTH" in r.modes), math.inf)
+            rth = next((r.t_s - stop for r in after if _returning(r)), math.inf)
             add(f"{tag}: NAV RTH after the fault (s)", rth, f"<= {env.rth_s:.0f}",
                 rth <= env.rth_s)  # fmt: skip
             home = _home_to_stay(after, home_at, env.home_radius_m) - stop
@@ -239,7 +251,7 @@ def grade(
                 f"<= {env.max_track_deg:.0f}", worst_track <= env.max_track_deg)  # fmt: skip
         elif f.kind == "gps-drift":
             span = _window(rows, start, stop + env.after_s)
-            bank = max((abs(r.roll_deg) for r in span), default=0.0)
+            bank = max_bank(start, stop)
             add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
             # How far the drift led the aircraft off its leg: recorded, not judged.
             facts[f"{tag}: max true cross-track (m)"] = _max_cross(span, wps)
@@ -302,11 +314,16 @@ def _on_climb(r: Row, wps: Sequence[Wp]) -> bool:
     return climbs and along_cross(a, b, r.lat, r.lon)[0] <= CLIMB_ENDS
 
 
+def _returning(r: Row) -> bool:
+    """In INAV's RTH, or in the autoland that ends it, which is not mode NAV RTH."""
+    return "NAV RTH" in r.modes or r.nav_state in (RTH_ENROUTE, LAND_IN_PROGRESS)
+
+
 def _home_to_stay(rows: Sequence[Row], home: tuple[float, float], radius_m: float) -> float:
     """When the aircraft, in NAV RTH, came within the radius for good; inf if it did not."""
     since = math.inf
     for r in rows:
-        if "NAV RTH" not in r.modes or distance_m(r.lat, r.lon, *home) > radius_m:
+        if not _returning(r) or distance_m(r.lat, r.lon, *home) > radius_m:
             since = math.inf
         elif math.isinf(since):
             since = r.t_s
@@ -341,7 +358,7 @@ def load_jams(run: Path) -> list[Jam]:
 
 
 def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
-    """Test-phase rows (time from T0), the sensor-fault schedule and the mission."""
+    """Test and landing rows (time from T0), the sensor-fault schedule and the mission."""
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     faults = [FaultSpec(f["kind"], float(f["start_s"]), float(f["duration_s"]),
                         tuple(float(a) for a in f.get("args", ())))
@@ -362,7 +379,7 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
     t0: float | None = None
     with (run / "frames.csv").open(newline="") as fh:
         for row in csv.DictReader(fh):
-            if row.get("phase") != "test":
+            if row.get("phase") not in ("test", "land"):
                 continue
             try:
                 t = int(row["t_sched_ns"]) / 1e9
@@ -387,6 +404,7 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         fc_pitch_deg=-float(row.get("fc_pitch_ddeg") or "nan") / 10.0,
                         bat_state=int(row.get("bat_state") or -1),
                         armed=row.get("fc_armed", "1") != "0",
+                        landing=row["phase"] == "land",
                         surface_deg={
                             j.surface: float(row.get(f"surface{j.surface}_deg") or "nan")
                             for j in jams
@@ -409,7 +427,7 @@ def grade_run(run: Path) -> Grade | None:
     """Grade ``run``, write ``fault-grade.json``; None without a test phase or faults."""
     rows, faults, wps = load_run(run)
     jams = load_jams(run)
-    if not rows or not (faults or jams):
+    if all(r.landing for r in rows) or not (faults or jams):
         return None
     checks, facts = grade(rows, faults, wps, jams=jams)
     result = Grade(all(c.passed for c in checks), checks, facts)

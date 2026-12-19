@@ -45,6 +45,7 @@ ANGLE_BOX = 1
 FAILSAFE_BOX = 27
 HOVER_ABOVE_HOME = 13  # navSystemStatus_State_e
 LAND_IN_PROGRESS = 9
+LAND_SETTLE = 11  # RTH circling above home before its landing (nav_rth_fs_landing_delay)
 
 # INAV 10 runtime_config.h: ARMING_DISABLED_ALL_FLAGS, bit -> CLI name.
 ARMING_BLOCKERS: dict[int, str] = {
