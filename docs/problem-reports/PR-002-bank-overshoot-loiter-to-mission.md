@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open; cause not traced |
+| Status | Open; cause found in the INAV source and confirmed by a replay on the logs and in flight. Not yet reported upstream |
 | Found | 18 Dec 2026, first TC-001 flights |
-| Firmware | INAV 10.0.0 `f1cd5c6f`, SKYSTARSF722HDPRO, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
+| Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `4dfd4a0` and `ce87966`, each with uncommitted changes |
-| Affects | TC-001 (bank under 45 deg in the mission) |
+| Affects | TC-005 (mission started in a turn); TC-001 until D-040 |
 
 ## What happens
 
@@ -20,19 +20,49 @@ The aircraft circles in NAV POSHOLD at 35 deg of bank (`nav_fw_bank_angle = 35`)
 | `takeoff-20261218-161914` | 55.7 deg | 2.8 s | about 85 deg right |
 | `takeoff-20261218-162622` (reversed box) | 55.6 deg | 2.8 s | about 85 deg right |
 
-The FC's own roll estimate matches truth to 0.1 deg, so this is the bank INAV flies, not a sensor or bridge error. Later turns in the same missions peak at 35.3 deg.
+The FC's own roll estimate matches truth to 0.1 deg, so this is the bank INAV flies, not a sensor or bridge error. Later turns in the same missions peak at 35.3 deg. Four more flights the same day (`takeoff-20261218-164025`, `-171025`, `-172037`, `-172544`) peaked at 55.6 deg, 2.8 s after T0.
 
-## Suspected cause
+## Cause
 
-Not traced. Both the coordinated-turn bank and the heading controller could be adding to the roll target as the mission starts (`navigation_fixedwing.c`, turn feed-forward), limited only by the ANGLE mode maximum. Not confirmed in the INAV source.
+Read in `navigation/navigation_fixedwing.c` and `navigation/navigation.c` at `f1cd5c6f`. The turn functions are the same in `maintenance-10.x` (`9344310`) and `next-10.1` (`30cad99`).
+
+1. When a mission starts, the first leg runs from the aircraft's position to WP1 (`calculateAndSetActiveWaypointToLocalPosition`). With the course more than 30 deg off that leg, `updateFwTurnArc` treats it as a corner and flies a coordinated arc.
+2. `fwArcPlanCornerTurn` puts the circle tangent to both the current course and the leg. That suits a turn that starts before the corner, as at later waypoints. Here the aircraft is at the corner: the tangent point is R tan(turn / 2) behind it, about 130 m for an 83 deg turn at R = 146 m. It starts about 50 m outside the circle.
+3. After the 0.6 s ramp, `fwArcLawCd` adds 0.5 deg of bank per metre outside the circle and 0.3 deg per degree off its tangent. The sum is 35 (the turn) + 31 (distance) + 12 (heading) = 78 deg, rising to about 86 deg.
+4. An active arc is not held to `nav_fw_bank_angle`, only to `max_angle_inclination_rll` (`getFwControlBankLimit`): 55 deg in our baseline, 45 deg by INAV's default. So the bank goes to 55 deg.
+
+INAV documents that corrections may exceed `nav_fw_bank_angle` up to `max_angle_inclination_rll`, so step 4 is intended. Step 2 is the defect. The turn feed-forward is not involved: it is off while an arc is flown.
+
+### Replay
+
+INAV's arc law, run open loop on the logged position, course and speed, with a simple roll response (`fw_p_level` 20, 50 deg/s):
+
+| | Peak bank, seven flights |
+| --- | --- |
+| Flown | 55.6 to 55.7 deg, 2.8 s after T0 |
+| Replay | 54.9 to 55.0 deg, 2.9 to 3.3 s after T0 (1.4 to 2.6 deg rms over the first 4 s) |
+| Replay without the distance term | 42.9 to 43.3 deg |
+| Replay with the circle placed beside the aircraft | 35.0 to 35.2 deg |
+
+The last two rows use the flown path, so they show which term asks for the bank, not how such a flight would go. The last is what INAV itself does when the two lines are nearly parallel.
+
+### Check in flight
+
+Same mission and settings, one flight each (`suite-tc001-split-20261218-194605`):
+
+| Run | WP1 off the heading at the start | Peak bank |
+| --- | --- | --- |
+| `takeoff-20261218-195106` (TC-001, aligned start) | 10 deg | 35.7 deg |
+| `takeoff-20261218-195610` (TC-005, turning start) | 84 deg | 55.5 deg |
+
+## Who is affected
+
+Any mission started or resumed with the course 30 to 150 deg off the first leg, from a loiter or not.
 
 ## Workaround
 
-None. The TC-001 bank check stays at 45 deg and fails. The fault tests on the same mission judge bank from the fault start, 40 s after T0, so they are not affected.
+TC-001 starts the mission once the loiter heads within 10 deg of WP1 (D-040). TC-005 keeps the turning start and the 45 deg limit, and fails. The fault tests still start in the turn, but judge bank from the fault start, 40 s after T0, so they are not affected.
 
 ## Next steps
 
-1. Log INAV's `DEBUG_FW_TURN` values through the switch to see which term asks for the bank.
-2. Switch to NAV WP from level flight (NAV CRUISE) and compare.
-3. Repeat with `nav_fw_turn_ff_gain = 0` (a CLI write: needs the owner's confirmation).
-4. If it reproduces on stock settings, report it upstream (STK-011).
+Report upstream (STK-011) with the replay. When INAV fixes it, TC-005 should pass.

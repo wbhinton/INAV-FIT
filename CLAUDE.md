@@ -82,7 +82,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |
 | `pixi run grade-outage runs/<run>` | Grade a timed RC outage run (TC-102 to TC-106, `--program outage --outage-ms N`, D-025) |
-| `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, `--program mission --mission FILE`, D-026) |
+| `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, TC-005, `--program mission --mission FILE --mission-start aligned`, D-026, D-040) |
 | `pixi run grade-fault runs/<run>` | Grade a sensor or actuator fault run (TC-2xx, TC-3xx, TC-4xx, TC-501, TC-601; `--fault KIND@START+DURATION[:ARGS]`, `--actuator-fault`, D-027, D-030, D-032) |
 | `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
 | `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |

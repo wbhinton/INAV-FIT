@@ -1,4 +1,4 @@
-# Mission and sensor-fault round (about 75 min): the rest of milestone G1.
+# Mission and sensor-fault round (about 90 min): the rest of milestone G1.
 # TC-001 flies the 5-waypoint box over GE99 (missions/tc001-ge99-box.mission, 200 m
 # above home); TC-201 and TC-202 fault the GPS on its first long leg (WP2 to WP3); TC-302 fails
 # the pitot in the POSHOLD loiter. Faults are timed from T0 (bridge/faults.py).
@@ -12,11 +12,21 @@ name = "mission-sensors"
 run_timeout_s = 900
 max_rig_errors = 2
 
+# TC-001: NAV WP on once the loiter heads for WP1.
 [[run]]
 test = "TC-001"
 repeat = 3
 args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
-        "--handover-agl", "200", "--end", "land"]
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+# TC-005: the same mission started in a turn. Fails on bank until INAV is fixed (PR-002).
+[[run]]
+test = "TC-005"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "turning", "--handover-agl", "200", "--end", "land"]
 graders = ["mission"]
 report = ["landing"]
 

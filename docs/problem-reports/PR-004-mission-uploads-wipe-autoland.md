@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Worked around in the harness (D-038); INAV bug, to report upstream |
 | Found | 18 Dec 2026, `takeoff-20261218-171025` |
-| Firmware | INAV 10.0.0 `f1cd5c6f`, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
+| Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` with uncommitted changes |
 | Affects | Every landing after the ninth mission upload since the FC booted (TC-001, TC-201 to TC-204, TC-003) |
 
@@ -14,7 +14,7 @@ After a clean TC-001 mission, RTH circled down over the safehome and touched dow
 
 ## Cause
 
-Read in `fc/fc_msp.c` and `navigation/navigation.c`, branch `maintenance-10.x` (not compared with the 10.0.0 tag):
+Read in `fc/fc_msp.c` and `navigation/navigation.c`, branch `maintenance-10.x`; the same code is in `f1cd5c6f`, the firmware on the FC:
 
 1. `MSP_SET_WP` keeps a static `mmIdx`, adds 1 for each waypoint flagged last, and calls `resetFwAutolandApproach(8 + mmIdx)`. Only a waypoint numbered 0 sets `mmIdx` back to 0.
 2. There are 17 approach records (8 safehomes + 9 missions). The ninth mission since boot gives index 17.
@@ -28,4 +28,4 @@ The flight above was the twelfth upload since the FC's last reboot. The wipe is 
 
 ## Next steps
 
-1. Compare with the 10.0.0 tag and report upstream (STK-011): a ground station that uploads often without rebooting hits the same wipe.
+1. Report upstream (STK-011): a ground station that uploads often without rebooting hits the same wipe.

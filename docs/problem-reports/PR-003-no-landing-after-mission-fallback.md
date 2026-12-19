@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Open; INAV behaviour, explained from the source. The harness works around the missing landing |
 | Found | 18 Dec 2026, first TC-201 flight (`takeoff-20261218-165542`) |
-| Firmware | INAV 10.0.0 `f1cd5c6f`, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
+| Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` |
 | Affects | TC-201 and TC-204 (until D-039 the mission had to resume within 15 s), the landing after them |
 
@@ -26,7 +26,7 @@ Six more flights did the same (`takeoff-20261218-172825`, `-173105`, `-173348`, 
 
 ## Cause
 
-Read in `navigation/navigation.c`, branch `maintenance-10.x` (not compared with the 10.0.0 tag):
+Read in `navigation/navigation.c`, branch `maintenance-10.x`; the same code is in `f1cd5c6f`, the firmware on the FC:
 
 1. `selectNavEventFromBoxModeInput`: once a mission was active and NAV WP mode has dropped out, it cannot start again until the NAV WP switch is turned off. Until then the switch means RTH.
 2. `navigationRTHAllowsLanding`: in that RTH the landing permission comes from the last waypoint's `p1`, not from `nav_rth_allow_landing`. Ours is 0, so the RTH ends in `NAV_STATE_RTH_LOITER_ABOVE_HOME`.
@@ -39,4 +39,4 @@ When the landing step starts in that loiter, the harness selects NAV POSHOLD for
 ## Next steps
 
 1. Set `p1` = 1 on the last waypoint and see whether the fallback RTH then lands.
-2. Compare with the 10.0.0 tag, then consider reporting points 2 and 3 upstream (STK-011).
+2. Consider reporting points 2 and 3 upstream (STK-011).

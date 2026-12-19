@@ -128,6 +128,45 @@ def test_mission_program_flies_until_finished() -> None:
     assert seq.phase is Phase.END
 
 
+def heading(t: float, deg: float, mode: NavMode = NavMode.POSHOLD) -> Observation:
+    return replace(obs(t, {mode.value}), heading_deg=deg)
+
+
+NORTH_WP = (34.92, -83.46)  # due north of obs()
+
+
+def test_aligned_mission_waits_in_the_loiter_for_waypoint_1() -> None:
+    """Started in a turn, INAV banks to 55 deg (PR-002): TC-001 starts heading for WP1."""
+    prog = MissionFlight(MissionConfig(start="aligned"), NORTH_WP)
+    for t, deg in ((0.0, 270.0), (6.0, 340.0)):
+        cmd = prog.step(heading(t, deg), t)
+        assert cmd is not None and cmd.nav is NavMode.POSHOLD and prog.stage == "align"
+    cmd = prog.step(heading(7.0, 351.0), 7.0)
+    assert cmd is not None and cmd.nav is NavMode.WP and prog.stage == "mission"
+    assert prog.metrics["mission_start_s"] == 7.0
+    assert prog.metrics["mission_start_off_deg"] == pytest.approx(9.0, abs=0.1)
+    # Once started it stays started, and the NAV WP timeout counts from the start.
+    cmd = prog.step(heading(9.5, 30.0), 9.5)
+    assert cmd is not None and cmd.nav is NavMode.WP and not prog.invalid_reason
+    assert prog.step(heading(10.5, 30.0), 10.5) is None and "not in NAV WP" in prog.invalid_reason
+
+
+def test_aligned_mission_is_invalid_if_the_loiter_never_heads_for_waypoint_1() -> None:
+    prog = MissionFlight(MissionConfig(start="aligned"), NORTH_WP)
+    assert prog.step(heading(59.0, 180.0), 59.0) is not None
+    assert prog.step(heading(61.0, 180.0), 61.0) is None and "waypoint 1" in prog.invalid_reason
+
+
+def test_turning_mission_must_start_in_a_turn() -> None:
+    prog = MissionFlight(MissionConfig(start="turning"), NORTH_WP)
+    cmd = prog.step(heading(0.0, 275.0), 0.0)
+    assert cmd is not None and cmd.nav is NavMode.WP
+    prog = MissionFlight(MissionConfig(start="turning"), NORTH_WP)
+    assert prog.step(heading(0.0, 320.0), 0.0) is None and "40 deg" in prog.invalid_reason
+    with pytest.raises(ValueError):
+        MissionFlight(MissionConfig(start="turning"))
+
+
 def test_mission_program_ends_when_inav_loiters_above_home_instead() -> None:
     """After a GPS loss INAV flies RTH, not the mission, and never lands (PR-003)."""
     flight = MissionFlight()

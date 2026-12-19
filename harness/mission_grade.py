@@ -1,4 +1,4 @@
-"""Grade a waypoint mission run (TC-001) from truth and the FC's nav status.
+"""Grade a waypoint mission run (TC-001, TC-005) from truth and the FC's nav status.
 
 Reads a run directory written by ``pixi run takeoff --program mission`` (the
 uploaded waypoints are in ``summary.json``) and checks:
@@ -109,7 +109,7 @@ def grade(
 ) -> tuple[list[Check], dict[str, float]]:
     env = env or Envelope()
     checks: list[Check] = []
-    facts: dict[str, float] = {}
+    facts = {k: v for k, v in metrics.items() if k.startswith("mission_start_")}
 
     def add(name: str, value: float, limit: str, passed: bool) -> None:
         checks.append(Check(name, value, limit, passed))
@@ -227,7 +227,7 @@ def grade_run(run: Path) -> Grade | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Grade a waypoint mission run (TC-001).")
+    parser = argparse.ArgumentParser(description="Grade a waypoint mission run (TC-001, TC-005).")
     parser.add_argument("run", type=Path, help="run directory, e.g. runs/takeoff-20261218-100000")
     args = parser.parse_args(argv)
     out = grade_run(args.run)

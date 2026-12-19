@@ -1,9 +1,14 @@
-"""Fly an uploaded waypoint mission in NAV WP (TC-001; TC-201 and TC-202 fault it).
+"""Fly an uploaded waypoint mission in NAV WP (TC-001, TC-005; TC-201 and TC-202 fault it).
 
 A test program for step 8 of the standard run sequence (``harness.runway``,
 ``--program mission``). The mission was uploaded and read back before arming
 (``harness.mission``, SYS-SCN-002). After T0 it:
 
+0. with ``start = "aligned"`` (TC-001), waits in the loiter (stage ``align``)
+   until the aircraft heads for waypoint 1 within ``align_deg``. Started in a
+   turn, INAV overshoots its bank (PR-002): ``"turning"`` (TC-005) flies that
+   case, and makes the run INVALID if waypoint 1 is less than
+   ``turning_min_deg`` off. ``"now"`` starts at T0 whatever the heading,
 1. switches NAV WP on, sticks centred, and waits for the FC to report it,
 2. logs each waypoint INAV turns to (``MSP_NAV_STATUS`` active waypoint),
 3. ends ``hold_after_s`` after INAV reports the mission finished (nav error
@@ -17,8 +22,9 @@ Pure logic: no I/O and no clock of its own.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from harness.landing_grade import _bearing, _wrap180
 from harness.rc_map import MID, FlightMode, NavMode, RcCommand
 from harness.runway import HOVER_ABOVE_HOME, Observation
 
@@ -34,13 +40,24 @@ class MissionConfig:
     hold_after_s: float = 10.0
     rth_loiter_s: float = 10.0  # INAV loitering above home instead (PR-003)
     nav_throttle_us: float = MID
+    start: str = "now"  # "aligned", "turning" or "now"
+    # INAV flies no arc with waypoint 1 within 30 deg of the course (PR-002). The
+    # loiter turns 12 deg/s, so 10 leaves over 1 s for the switch to take effect.
+    align_deg: float = 10.0
+    align_timeout_s: float = 60.0  # a loiter circle takes about 30 s
+    turning_min_deg: float = 60.0
 
 
 class MissionFlight:
     """NAV WP until the mission is finished."""
 
-    def __init__(self, config: MissionConfig | None = None) -> None:
+    def __init__(self, config: MissionConfig | None = None,
+                 first_wp: tuple[float, float] | None = None) -> None:  # fmt: skip
         self.config = config or MissionConfig()
+        if self.config.start != "now" and first_wp is None:
+            raise ValueError(f"start {self.config.start!r} needs the first waypoint")
+        self._first_wp = first_wp
+        self._start_t: float | None = None
         self.events: list[tuple[float, str]] = []
         self.metrics: dict[str, float] = {}
         self.invalid_reason = ""
@@ -55,16 +72,42 @@ class MissionFlight:
             arm=True, throttle=self.config.nav_throttle_us, mode=FlightMode.ANGLE, nav=NavMode.WP
         )
 
+    def _begin(self, obs: Observation, t: float) -> bool:
+        """Whether to switch NAV WP on now; sets ``invalid_reason`` if the start is wrong."""
+        c = self.config
+        if self._first_wp is not None:
+            here = (obs.lat_deg, obs.lon_deg)
+            off = _wrap180(_bearing(here, self._first_wp) - obs.heading_deg)
+            if c.start == "aligned" and abs(off) > c.align_deg:
+                self.stage = "align"
+                if t > c.align_timeout_s:
+                    self.invalid_reason = f"not heading for waypoint 1 in {t:.0f} s of loiter"
+                return False
+            self.metrics["mission_start_off_deg"] = off
+            if c.start == "turning" and abs(off) < c.turning_min_deg:
+                self.invalid_reason = f"waypoint 1 only {abs(off):.0f} deg off the heading"
+                return False
+            self.events.append((obs.t_s, f"mission start, waypoint 1 {off:+.0f} deg off"))
+        self.stage = "mission"
+        self._start_t = t
+        self.metrics["mission_start_s"] = t
+        return True
+
     def step(self, obs: Observation, t: float) -> RcCommand | None:
         c = self.config
+        if self._start_t is None and not self._begin(obs, t):
+            if self.invalid_reason:
+                return None
+            return replace(self._command(), nav=NavMode.POSHOLD)
+        start = self._start_t or 0.0
         modes = obs.active_modes or frozenset()
         wp_on = NavMode.WP.value in modes
         if "wp_active_s" not in self.metrics:
             if wp_on:
                 self.metrics["wp_active_s"] = t
                 self.events.append((obs.t_s, "FC in NAV WP"))
-            elif t > c.wp_active_timeout_s:
-                self.invalid_reason = f"FC not in NAV WP {t:.1f} s after the switch"
+            elif t - start > c.wp_active_timeout_s:
+                self.invalid_reason = f"FC not in NAV WP {t - start:.1f} s after the switch"
                 return None
             return self._command()
         if obs.nav_wp_number > 0 and obs.nav_wp_number != self._wp:
@@ -87,10 +130,10 @@ class MissionFlight:
             self._loiter_t = None
         if self._finished_t is not None and t - self._finished_t >= c.hold_after_s:
             return None
-        if self._finished_t is None and t > c.mission_timeout_s:
+        if self._finished_t is None and t - start > c.mission_timeout_s:
             self.metrics["mission_finished_s"] = float("inf")
             self.events.append(
-                (obs.t_s, f"mission not finished {c.mission_timeout_s:.0f} s after T0")
+                (obs.t_s, f"mission not finished {c.mission_timeout_s:.0f} s after its start")
             )
             return None
         return self._command()

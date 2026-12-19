@@ -60,7 +60,7 @@ from harness.mission import (
     load_mission,
     upload,
 )
-from harness.mission_flight import MissionFlight
+from harness.mission_flight import MissionConfig, MissionFlight
 from harness.mode_tests import ModeScript, flight_steps, ground_steps
 from harness.provenance import harness_commit, last_applied_config
 from harness.rc_faults import check_rate
@@ -331,6 +331,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--mission", type=Path, help="mission file to upload before arming")
     parser.add_argument(
+        "--mission-start",
+        choices=("now", "aligned", "turning"),
+        default="now",
+        help="start NAV WP at T0 (now), once the loiter heads for waypoint 1 (aligned, TC-001),"
+        " or at T0 with waypoint 1 well off the heading, else INVALID (turning, TC-005)",
+    )
+    parser.add_argument(
         "--fault",
         action="append",
         default=[],
@@ -409,6 +416,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--program mission needs --mission FILE")
     if args.mission is not None:
         mission = load_mission(args.mission)
+    if args.mission_start != "now" and args.program != "mission":
+        parser.error("--mission-start goes with --program mission")
+    if args.mission_start == "aligned" and (args.fault or args.actuator_fault):
+        parser.error("faults are timed from T0: --mission-start aligned would move the mission")
     actuators: ActuatorFaults | None = None
     if args.actuator_fault:
         if not args.surface_map.exists():
@@ -489,7 +500,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error(str(exc))
     elif args.link_fault or args.expect != "auto":
         parser.error("--link-fault and --expect go with --program outage")
-    flight = MissionFlight() if args.program == "mission" else None
+    flight: MissionFlight | None = None
+    if args.program == "mission" and mission is not None:
+        first = mission.geo()[0]
+        flight = MissionFlight(
+            MissionConfig(start=args.mission_start), (first.lat_deg, first.lon_deg)
+        )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
     ground = ModeScript(ground_steps()) if args.ground_checks else None
     if ground is not None and args.program != "hold":

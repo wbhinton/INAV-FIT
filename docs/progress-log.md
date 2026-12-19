@@ -83,6 +83,9 @@ Still offline only; `pixi run check` passes with 261 Python tests and 66 firmwar
 - **TC-201 after both fixes** (3 runs, `suite-tc201-refly-20261218-180057`): 2 `gps-timeout` and 1 `gps-loss`, all FAIL alike: 86 to 88 m lost, mission not resumed, bank (35 deg) and lowest height (104 m) fine. With no GPS data the two faults look the same to INAV. All three landed and disarmed by themselves after the RTH was selected again.
 - **Total for TC-201 today:** 7 valid flights, 7 FAIL. INAV stops the motor about 14 s into the loss and comes down at about 5.5 m/s, so from 200 m a loss of roughly 50 s would reach the ground (extrapolated, not flown).
 - **TC-201 and TC-204 now expect the return home**, not the mission resuming (D-039). The 7 flights regraded: RTH and home pass in all of them, and all still FAIL on the height lost.
+- **TC-001 bank overshoot explained** ([PR-002](problem-reports/PR-002-bank-overshoot-loiter-to-mission.md)): INAV places the first turn's circle as if the turn had started before the corner, so the aircraft begins about 50 m outside it and banks to the 55 deg ANGLE limit to get back. Replaying INAV's law on the logs gives the same peak in all seven flights.
+- **TC-001 split** (D-040): TC-001 now starts the mission once the loiter heads for WP1; the old start is TC-005. One flight each (`suite-tc001-split-20261218-194605`): TC-001 PASS, its first, at 35.7 deg of bank; TC-005 FAIL on bank only (55.5 deg), as expected. Both landed and disarmed; landings still miss the centreline limits (reported only). TC-001's 5 of 5 for G1 is still to fly.
+- The FC's firmware, `f1cd5c6f`, is INAV's tag `10.0.0-rc2`. The code behind PR-002, PR-003 and PR-004 was read in that version.
 
 ## 2026-12-17: ESP32-S3 on the bench, runway takeoff, autoland, RC link loss, first unattended suites
 
