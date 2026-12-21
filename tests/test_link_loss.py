@@ -145,7 +145,7 @@ def test_slow_failsafe_steep_bank_low_altitude_and_no_landing_fail() -> None:
     checks, _ = grade(rows_for(fs_at=1.4, max_bank=50.0, min_agl=25.0), {"disarmed_by_fc": 0.0})
     result = by_name(checks)
     assert not result["failsafe after cut"]
-    assert not result["max bank, cut to landing pattern"]
+    assert not result["max bank, cut to hold or landing pattern"]
     assert not result["min AGL, cut to landing pattern"]
     assert not result["landed and disarmed by INAV"]
     assert result["heading home after failsafe"]
@@ -173,6 +173,22 @@ def test_the_floor_stops_at_the_landing_pattern() -> None:
     rows = [replace(r, agl_m=5.0) if r.t_s > 51 else r for r in rows]  # final approach
     checks, _ = grade(rows, {"disarmed_by_fc": 1.0}, env=Envelope())
     assert by_name(checks)["min AGL, cut to landing pattern"]
+
+
+def test_the_bank_check_stops_at_the_hold_above_home() -> None:
+    # D-042: INAV banks past 45 deg entering the failsafe hold (nav state 11).
+    rows = [replace(r, nav_state=11) if 40 < r.t_s <= 50 else r for r in rows_for()]
+    rows = [replace(r, roll_deg=46.0) if 41 < r.t_s < 42 else r for r in rows]
+    checks, facts = grade(rows, {"disarmed_by_fc": 1.0})
+    assert all(c.passed for c in checks), checks
+    assert facts["max_bank_hold_to_landing_pattern_deg"] == 46.0
+    assert facts["hold_after_cut_s"] == pytest.approx(30.1)
+    # Before the hold a steep bank still fails, and so does the floor in the hold.
+    rows = [replace(r, roll_deg=46.0) if 39 < r.t_s < 40 else r for r in rows]
+    rows = [replace(r, agl_m=20.0) if 45 < r.t_s < 46 else r for r in rows]
+    result = by_name(grade(rows, {"disarmed_by_fc": 1.0})[0])
+    assert not result["max bank, cut to hold or landing pattern"]
+    assert not result["min AGL, cut to landing pattern"]
 
 
 def test_no_cut_fails() -> None:

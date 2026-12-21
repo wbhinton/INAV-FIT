@@ -84,9 +84,10 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-outage runs/<run>` | Grade a timed RC outage run (TC-102 to TC-106, `--program outage --outage-ms N`, D-025) |
 | `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, TC-005, `--program mission --mission FILE --mission-start aligned`, D-026, D-040) |
 | `pixi run grade-fault runs/<run>` | Grade a sensor or actuator fault run (TC-2xx, TC-3xx, TC-4xx, TC-501, TC-601; `--fault KIND@START+DURATION[:ARGS]`, `--actuator-fault`, D-027, D-030, D-032) |
+| `pixi run grade-rig runs/<run>` | Grade a rig self-check run (TC-000, `--start-mode cruise --handover-agl 200 --test-seconds 60`, D-043) |
 | `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
 | `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |
-| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors` |
+| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `g1`, `g1-refly`, `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors` |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 

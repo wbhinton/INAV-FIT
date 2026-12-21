@@ -39,6 +39,7 @@ grade-outage = "python -m harness.outage_grade"
 grade-mission = "python -m harness.mission_grade"
 grade-fault = "python -m harness.fault_grade"
 grade-modes = "python -m harness.mode_grade"
+grade-rig = "python -m harness.rig_grade"
 surface-probe = "python -m harness.surface_probe"
 suite = "python -m harness.suite"
 # ESP32-S3 firmware (esp32-rx/). fw-test compiles the pure logic (lib/rxcore) with the

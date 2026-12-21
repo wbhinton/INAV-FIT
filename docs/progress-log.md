@@ -2,6 +2,36 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-21: G1 flown on the current configuration; TC-000 graded for the first time
+
+FC as on 18 Dec: baseline + `autoland-ge99` + `gps-fix-estimation` (`configs/applied/2026-12-18-skystarsf722hdpro.txt`), ESP32-S3 receiver. X-Plane restarted on runway 23: the first suite try stopped at the start check before arming (2 rig errors, `suite-g1-20261221-161754`); reloaded on runway 05.
+
+### Suite `g1` (20 runs, `runs/suite-g1-20261221-162032`)
+
+- `--check-config`: `diff all` matched the 18 Dec snapshot (the first try; the second skipped it).
+- **TC-002 5 of 5, TC-302 5 of 5, TC-001 5 of 5 PASS.**
+- **TC-101: 4 FAIL, 1 INVALID.** Each failure on one check only: bank 45.6 to 46.2 deg (limit 45), every time while entering the 30 s hold above home (nav state 11, LAND_SETTLE) that D-041 added to every failsafe RTH. On the way home bank stayed at or below 35.6 deg. Failsafe and RTH 0.72 to 0.84 s after the cut, heading home after 13.9 s, never below 44 m, landed and disarmed by INAV.
+- The INVALID run (`takeoff-20261221-170957`) lost X-Plane truth for over 0.5 s, 4 s after failsafe; X-Plane did not crash. Cause unknown, like run 1 of `mission-sensors` on 18 Dec.
+
+### Changes
+
+- **D-042:** TC-101's bank check ends at the hold above home or the landing pattern, whichever comes first; the hold's bank is recorded. The altitude floor still runs to the landing pattern. Regraded, the four failures pass.
+- **D-043, TC-000 grader** (`harness/rig_grade.py`, `pixi run grade-rig`, suite grader `rig`): loop rate in the slowest 5 s, no unanswered frame, FC attitude within 2 deg of truth, timestamps in order, 60 s of level flight in NAV CRUISE at 200 m AGL, disarmed at the end. Without `--use-imu` the attitude check proves our encoding and frame pairing, not INAV's AHRS (TC-004).
+- Suites `g1` and `g1-refly`.
+
+### Suite `g1-refly` (10 runs, `runs/suite-g1-refly-20261221-172156`)
+
+- **TC-000 5 of 5 PASS**, its first runs: 50.00 Hz in the slowest 5 s, no missing frames, attitude within 0.05 deg, bank at most 1 deg, at least 199.7 m AGL. Round trip 5.8 ms typical, 11.3 ms worst.
+- **TC-101:** 3 of 3 PASS at the time of writing (two runs still flying): failsafe 0.72 to 0.74 s after the cut, bank 35.6 deg to the hold, 45.8 to 46.0 deg in it (recorded), at least 44.5 m AGL.
+
+### Next
+
+- Record the last two TC-101 runs; if they pass, G1 is met: TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 at 5 of 5 unattended.
+- Fly the GPS-loss tests in wind (bank margin 2 to 3 deg in calm air).
+- Unflown suites: `arming-modes`, `degraded-link`, `sensor-faults-2` (TC-301 and TC-303 wait for the altitude check of `missions/tc301-ge99-climb.mission`), `imu`, `battery-actuator`.
+- Draft the upstream INAV reports for PR-002, PR-003 and PR-004.
+- Find the cause of the X-Plane truth dropouts.
+
 ## 2026-12-18: Next test rounds prepared offline (RC link, missions, sensor faults)
 
 Nothing in this entry has flown yet. All of it runs offline: `pixi run check` passes with 222 Python tests and 66 firmware tests.

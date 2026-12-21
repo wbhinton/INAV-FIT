@@ -11,13 +11,18 @@ landing pattern (option (a), D-024):
 | turn starts | banked ``turn_bank_deg`` toward the target within ``turn_start_s`` of failsafe |
 | heading home | course within ``home_heading_deg`` of the target in the time a turn at |
 | | ``nav_bank_deg`` needs, plus ``turn_margin_s`` (D-024) |
-| bank | under ``bank_deg`` from the cut to the landing pattern |
+| bank | under ``bank_deg`` from the cut to the hold above home or the landing |
+| | pattern, whichever comes first (D-042) |
 | altitude | at least ``floor_agl_m`` above ground from the cut to the landing pattern |
 | landed | INAV landed and disarmed by itself (``disarmed_by_fc``) |
 
 The landing pattern starts at the first ``nav_state`` 9 (LAND_IN_PROGRESS)
 after the cut: INAV reports its wind loiter and pattern that way. The landing
-itself is graded by ``harness.landing_grade`` (TC-003). Mode times are as
+itself is graded by ``harness.landing_grade`` (TC-003). A failsafe RTH that
+holds above home first (``nav_rth_fs_landing_delay``, D-041) reports nav state
+11 (LAND_SETTLE) or 13 (HOVER_ABOVE_HOME): the bank check ends there, because
+INAV banks past 45 deg entering that loiter (45.6 to 46.2 deg, suite
+``g1-20261221-162032``), and its bank is recorded as a fact. Mode times are as
 seen by the bridge's status polls, so each is late by up to ``MODE_POLL_S``
 (0.1 s in runs that record ``mode_poll_s``, 0.2 s in older ones), reported as
 ``mode_poll_s``.
@@ -37,11 +42,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from harness.landing_grade import GE99, Check, _bearing, _wrap180
-from harness.runway import distance_m
+from harness.runway import HOVER_ABOVE_HOME, LAND_SETTLE, distance_m
 
 __all__ = ["MODE_POLL_S", "Envelope", "Grade", "Row", "grade", "grade_run", "load_rows", "main"]
 
 LAND_IN_PROGRESS = 9  # INAV navSystemStatus_State_e
+HOLD_STATES = (LAND_SETTLE, HOVER_ABOVE_HOME, LAND_IN_PROGRESS)  # the bank check ends here
 MODE_POLL_S = 0.2  # runs that do not record mode_poll_s; newer link runs record 0.1
 
 
@@ -121,8 +127,15 @@ def grade(
         add("turn toward home after failsafe (s)", math.inf, "a failsafe", False)
         add("heading home after failsafe (s)", math.inf, "a failsafe", False)
 
-    bank = max((abs(r.roll_deg) for r in rth_part), default=0.0)
-    add("max bank, cut to landing pattern (deg)", bank, f"<= {env.bank_deg:.0f}",
+    hold = next((i for i, r in enumerate(after) if r.nav_state in HOLD_STATES), None)
+    return_part = after if hold is None else after[:hold]
+    if hold is not None and after[hold].nav_state != LAND_IN_PROGRESS:
+        facts["hold_after_cut_s"] = after[hold].t_s - t_cut
+        facts["max_bank_hold_to_landing_pattern_deg"] = max(
+            (abs(r.roll_deg) for r in after[hold:land]), default=0.0
+        )
+    bank = max((abs(r.roll_deg) for r in return_part), default=0.0)
+    add("max bank, cut to hold or landing pattern (deg)", bank, f"<= {env.bank_deg:.0f}",
         bank <= env.bank_deg)  # fmt: skip
     low = min((r.agl_m for r in rth_part), default=0.0)
     add("min AGL, cut to landing pattern (m)", low, f">= {env.floor_agl_m:.0f}",

@@ -1,0 +1,26 @@
+# Milestone G1, second suite (about 45 min): TC-101 reflown after D-042 (its bank check
+# ends at the hold above home) and the first TC-000 flights. TC-001, TC-002 and TC-302
+# passed 5 of 5 in suite g1-20261221-162032, TC-201 on 18 Dec.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05, weather clear and calm; leave its window alone during the runs.
+# Run: pixi run suite suites/g1-refly.toml --port COM11 --rx-port COM3
+
+[suite]
+name = "g1-refly"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# TC-000: 60 s of level flight in NAV CRUISE, handed over at 200 m AGL (D-043).
+[[run]]
+test = "TC-000"
+repeat = 5
+args = ["--start-mode", "cruise", "--handover-agl", "200", "--test-seconds", "60"]
+graders = ["rig"]
+
+# TC-101: RC link cut after 20 s of NAV CRUISE; the landing is reported, not counted (D-024).
+[[run]]
+test = "TC-101"
+repeat = 5
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]

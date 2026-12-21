@@ -1,0 +1,40 @@
+# Milestone G1 (about 70 min): the G1 tests still to pass 5 of 5 unattended on the current
+# FC configuration. TC-201 already has its five (docs/progress-log.md, 18 Dec 2026); TC-000
+# is not here because it has no grader yet.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05, weather clear and calm; leave its window alone during the runs.
+# Run: pixi run suite suites/g1.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "g1"
+run_timeout_s = 900
+max_rig_errors = 2
+
+[[run]]
+test = "TC-002"
+repeat = 5
+args = ["--test-seconds", "30"]
+
+# TC-302: pitot reported failed for 30 s, 15 s after T0 in the loiter.
+[[run]]
+test = "TC-302"
+repeat = 5
+args = ["--handover-agl", "60", "--test-seconds", "75", "--fault", "pitot-fail@15+30"]
+graders = ["fault"]
+
+# TC-001: NAV WP on once the loiter heads for WP1 (D-040).
+[[run]]
+test = "TC-001"
+repeat = 5
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+# TC-101: RC link cut after 20 s of NAV CRUISE; the landing is reported, not counted (D-024).
+[[run]]
+test = "TC-101"
+repeat = 5
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]
