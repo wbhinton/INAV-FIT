@@ -22,11 +22,12 @@ FC as on 18 Dec: baseline + `autoland-ge99` + `gps-fix-estimation` (`configs/app
 ### Suite `g1-refly` (10 runs, `runs/suite-g1-refly-20261221-172156`)
 
 - **TC-000 5 of 5 PASS**, its first runs: 50.00 Hz in the slowest 5 s, no missing frames, attitude within 0.05 deg, bank at most 1 deg, at least 199.7 m AGL. Round trip 5.8 ms typical, 11.3 ms worst.
-- **TC-101:** 3 of 3 PASS at the time of writing (two runs still flying): failsafe 0.72 to 0.74 s after the cut, bank 35.6 deg to the hold, 45.8 to 46.0 deg in it (recorded), at least 44.5 m AGL.
+- **TC-101 5 of 5 PASS:** failsafe 0.72 to 0.84 s after the cut, bank 35.6 deg to the hold, 45.8 to 46.0 deg in it (recorded), at least 44.5 m AGL, landed and disarmed by INAV each time.
+- Both suites ran on `1755e9f` plus the uncommitted changes that became `205a665`.
+- **G1 is met:** TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each passed 5 of 5 unattended on the current FC configuration.
 
 ### Next
 
-- Record the last two TC-101 runs; if they pass, G1 is met: TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 at 5 of 5 unattended.
 - Fly the GPS-loss tests in wind (bank margin 2 to 3 deg in calm air).
 - Unflown suites: `arming-modes`, `degraded-link`, `sensor-faults-2` (TC-301 and TC-303 wait for the altitude check of `missions/tc301-ge99-climb.mission`), `imu`, `battery-actuator`.
 - Draft the upstream INAV reports for PR-002, PR-003 and PR-004.
