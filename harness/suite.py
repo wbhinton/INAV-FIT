@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Protocol
 
 from harness import (
+    estimate_grade,
     fault_grade,
     landing_grade,
     link_loss_grade,
@@ -77,6 +78,7 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "outage": outage_grade.grade_run,
     "mission": mission_grade.grade_run,
     "fault": fault_grade.grade_run,
+    "estimate": estimate_grade.grade_run,
     "modes": mode_grade.grade_run,
     "rig": rig_grade.grade_run,
 }

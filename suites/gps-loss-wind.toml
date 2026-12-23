@@ -1,0 +1,38 @@
+# How far can INAV be trusted to fly home on an estimated position (gps-fix-estimation,
+# D-041)? TC-205 loses GPS far out; TC-206 never gets it back (D-044). About 45 min.
+# Not flown yet. Before the first flight:
+#   1. Check missions/tc205-ge99-far.mission against the terrain on a map.
+#   2. Fly gps-loss-calm first: the same runs in calm air, to tell what the wind adds.
+#   3. Fly the far mission once with no fault, in the same wind.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05. Wind set by hand, steady, no gusts, the same at every height up to
+# 300 m: 5 m/s (10 kt) from 310 deg true, straight across the way out and the way home. A run
+# with another wind ends INVALID at T0. Leave X-Plane's window alone during the runs.
+# Run: pixi run suite suites/gps-loss-wind.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "gps-loss-wind"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# TC-205: fix lost 85 s after T0, about 1.4 km out and still flying away, for 85 s. INAV should
+# turn back at about T0 + 92 s and be home at about T0 + 155 s (estimated), so the whole way
+# home is flown without GPS, and GPS is back before the 30 s hold above home ends.
+[[run]]
+test = "TC-205"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc205-ge99-far.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@85+85", "--wind", "5,310"]
+graders = ["estimate"]
+report = ["landing"]
+
+# TC-206: fix lost at TC-201's place and time, and never back. NAV WP stays switched on to the
+# end: INAV gets no help from the harness.
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "5,310",
+        "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]

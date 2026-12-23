@@ -17,6 +17,10 @@ A test program for step 8 of the standard run sequence (``harness.runway``,
    INAV starts landing there, or after
    ``mission_timeout_s`` (a test result, graded by ``harness.mission_grade``).
 
+With ``fault_endless`` (TC-206) INAV has to end the flight without GPS: the program
+keeps NAV WP switched on throughout, so no switch helps INAV, ends when INAV
+starts its landing, and hands the landing step the same command to hold.
+
 The run's own step 9 follows: disarm, or RTH and INAV's landing (``--end land``).
 Pure logic: no I/O and no clock of its own.
 """
@@ -42,6 +46,7 @@ class MissionConfig:
     rth_loiter_s: float = 10.0  # INAV loitering above home instead (PR-003)
     # A return home does not end the test before this: the fault may still be on.
     earliest_rth_end_s: float = 0.0
+    fault_endless: bool = False  # a fault that never ends
     nav_throttle_us: float = MID
     start: str = "now"  # "aligned", "turning" or "now"
     # INAV flies no arc with waypoint 1 within 30 deg of the course (PR-002). The
@@ -74,6 +79,11 @@ class MissionFlight:
         return RcCommand(
             arm=True, throttle=self.config.nav_throttle_us, mode=FlightMode.ANGLE, nav=NavMode.WP
         )
+
+    @property
+    def land_command(self) -> RcCommand | None:
+        """What the landing step holds instead of NAV RTH, or None."""
+        return self._command() if self.config.fault_endless else None
 
     def _begin(self, obs: Observation, t: float) -> bool:
         """Whether to switch NAV WP on now; sets ``invalid_reason`` if the start is wrong."""
@@ -130,7 +140,13 @@ class MissionFlight:
             if self._loiter_t is None:
                 self._loiter_t = t
             landing = obs.nav_state == LAND_IN_PROGRESS
-            if t >= c.earliest_rth_end_s and (landing or t - self._loiter_t >= c.rth_loiter_s):
+            if c.fault_endless:
+                over = landing
+            else:
+                over = t >= c.earliest_rth_end_s and (
+                    landing or t - self._loiter_t >= c.rth_loiter_s
+                )
+            if over:
                 self.metrics["mission_finished_s"] = float("inf")
                 what = "landing" if landing else "loitering above home"
                 self.events.append((obs.t_s, f"INAV gave up the mission: RTH, {what}"))

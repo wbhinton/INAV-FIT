@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Protocol
 
+from bridge.fc_status import ARMING_BLOCKERS, arming_blockers
 from harness.rc_map import LOW, MID, FlightMode, NavMode, RcCommand, stick_for_angle
 
 __all__ = [
@@ -46,40 +47,6 @@ FAILSAFE_BOX = 27
 HOVER_ABOVE_HOME = 13  # navSystemStatus_State_e
 LAND_IN_PROGRESS = 9
 LAND_SETTLE = 11  # RTH circling above home before its landing (nav_rth_fs_landing_delay)
-
-# INAV 10 runtime_config.h: ARMING_DISABLED_ALL_FLAGS, bit -> CLI name.
-ARMING_BLOCKERS: dict[int, str] = {
-    6: "GEOZONE",
-    7: "FS",
-    8: "ANGLE",
-    9: "CAL",
-    10: "OVRLD",
-    11: "NAV",
-    12: "COMPASS",
-    13: "ACC",
-    14: "ARMSW",
-    15: "HWFAIL",
-    16: "BOXFS",
-    18: "RX",
-    19: "THR",
-    20: "CLI",
-    21: "CMS",
-    22: "OSD",
-    23: "ROLL/PITCH",
-    24: "AUTOTRIM",
-    25: "OOM",
-    26: "SETTINGFAIL",
-    27: "PWMOUT",
-    28: "NOPREARM",
-    29: "DSHOTBEEPER",
-    30: "LANDED",
-}
-BLOCKER_MASK = sum(1 << bit for bit in ARMING_BLOCKERS)
-
-
-def arming_blockers(flags: int) -> list[str]:
-    """Names of the arming blockers set in ``flags``, as INAV's ``status`` prints them."""
-    return [name for bit, name in ARMING_BLOCKERS.items() if flags >> bit & 1]
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -141,6 +108,8 @@ class Observation:
     hitl: bool | None
     elevation_m: float = 0.0  # truth MSL altitude of the aircraft
     vs_ms: float = 0.0  # truth vertical speed, positive up
+    vel_north_ms: float = 0.0  # truth ground velocity
+    vel_east_ms: float = 0.0
     # MSP_NAV_STATUS, polled; -1 until the first reply
     nav_state: int = -1
     nav_wp_number: int = -1  # waypoint INAV is flying to, from 1
@@ -195,6 +164,13 @@ class RunwayConfig:
     airspeed_band_ms: tuple[float, float] = (12.0, 40.0)
     establish_hold_s: float = 10.0  # (guess)
     establish_timeout_s: float = 90.0  # from arming (guess)
+    # Wind the test needs, speed and the true direction it blows from; None: any.
+    # Measured from truth while establishing, and INVALID at T0 if it is not there:
+    # X-Plane's wind is set by hand (D-044). Calm (speed 0) has its own tolerance.
+    wind: tuple[float, float] | None = None
+    wind_tol_ms: float = 2.0
+    wind_tol_deg: float = 30.0
+    calm_ms: float = 1.0
     test_s: float = 60.0  # fly this long after T0 (no fault schedule yet)
     disarm_timeout_s: float = 5.0  # leaving failsafe first takes INAV up to a second
     rth_reselect_s: float = 1.0  # see _finish_test
@@ -220,8 +196,11 @@ class TestProgram(Protocol):
 
     A program may also have ``link_on`` (False: the pilot turns the
     transmitter off, an RC link fault), ``invalid_reason`` (non-empty when it
-    ends: the run is INVALID) and ``end_action`` (overrides the run's step 9
-    when it is not None). The sequence reads them with ``getattr``.
+    ends: the run is INVALID), ``end_action`` (overrides the run's step 9
+    when it is not None) and ``land_command`` (not None: INAV brings the aircraft
+    down by itself, so the landing step holds this command instead of NAV RTH, and
+    touching down is a landing, not a crash). The sequence reads them with
+    ``getattr``.
     """
 
     events: list[tuple[float, str]]
@@ -267,6 +246,7 @@ class RunwaySequence:
     _cmd: RcCommand = field(default_factory=RcCommand)
     _ground_done: bool = False
     _reselect_rth: bool = False
+    _wind_sum: tuple[float, float, int] = (0.0, 0.0, 0)  # east, north, samples
 
     @property
     def done(self) -> bool:
@@ -282,6 +262,17 @@ class RunwaySequence:
         if self.program is None or self.phase not in (Phase.TEST, Phase.LAND):
             return True
         return bool(getattr(self.program, "link_on", True))
+
+    def since_t0(self, now_s: float, landing: bool = False) -> float | None:
+        """The clock timed faults run on: seconds after T0 in step 8, and with
+        ``landing`` in the landing step too; None outside them."""
+        phases = (Phase.TEST, Phase.LAND) if landing else (Phase.TEST,)
+        return now_s - self.t0_s if self.phase in phases and self.t0_s is not None else None
+
+    @property
+    def _own_landing(self) -> RcCommand | None:
+        cmd: RcCommand | None = getattr(self.program, "land_command", None)
+        return cmd
 
     def step(self, obs: Observation) -> RcCommand:
         """Advance on one observation; return the transmitter state to hold."""
@@ -525,6 +516,10 @@ class RunwaySequence:
         c = self.config
         if not self._airborne_checks(obs):
             return RcCommand()
+        h = math.radians(obs.heading_deg)
+        east, north, n = self._wind_sum
+        self._wind_sum = (east + obs.vel_east_ms - obs.tas_ms * math.sin(h),
+                          north + obs.vel_north_ms - obs.tas_ms * math.cos(h), n + 1)  # fmt: skip
         lo, hi = c.airspeed_band_ms
         in_band = (
             self._mode_active(obs)
@@ -538,6 +533,10 @@ class RunwaySequence:
         if self._in_band_since is not None and obs.t_s - self._in_band_since >= c.establish_hold_s:
             self.t0_s = obs.t_s
             self.metrics["established_after_arm_s"] = obs.t_s - self._arm_t
+            wrong = self._judge_wind()
+            if wrong:
+                self._invalid(obs.t_s, wrong)
+                return self._nav_command()
             self._event(obs.t_s, f"T0: established at {obs.agl_m:.0f} m AGL, {obs.tas_ms:.1f} m/s")
             self._goto(obs.t_s, Phase.TEST)
         elif obs.t_s - self._arm_t > c.establish_timeout_s:
@@ -546,8 +545,30 @@ class RunwaySequence:
             )
         return self._nav_command()
 
+    def _judge_wind(self) -> str:
+        """Record the mean wind since the handover; why it is not the wanted one, or ""."""
+        c = self.config
+        east, north, n = self._wind_sum
+        speed = math.hypot(east, north) / n
+        from_deg = math.degrees(math.atan2(-east, -north)) % 360.0
+        self.metrics.update(wind_ms=speed, wind_from_deg=from_deg)
+        if c.wind is None:
+            return ""
+        want, want_from = c.wind
+        if want == 0.0:
+            ok, wanted = speed <= c.calm_ms, "calm"
+        else:
+            ok = (abs(speed - want) <= c.wind_tol_ms
+                  and abs(_wrap180(from_deg - want_from)) <= c.wind_tol_deg)  # fmt: skip
+            wanted = f"{want:.0f} m/s from {want_from:.0f}"
+        return "" if ok else f"wind {speed:.1f} m/s from {from_deg:.0f}, test needs {wanted}"
+
     def _test(self, obs: Observation, t: float) -> RcCommand:
         """Step 8: the test program, or else hold the start mode for ``test_s``."""
+        if self._own_landing is not None and obs.agl_m < self.config.ground_contact_agl_m:
+            self._event(obs.t_s, "on the ground before INAV reported a landing")
+            self._goto(obs.t_s, Phase.LAND)
+            return self._land(obs, 0.0)
         if not self._airborne_checks(obs):
             return RcCommand()
         if self.program is not None:
@@ -572,6 +593,8 @@ class RunwaySequence:
         action = getattr(self.program, "end_action", None) or self.config.end_action
         if action == "land":  # COMPLETE once the landing step ends
             self._goto(obs.t_s, Phase.LAND)
+            if self._own_landing is not None:
+                return self._own_landing
             # INAV's RTH in place of an interrupted mission ends in a loiter that
             # ignores the RTH switch (PR-003): leave RTH, then select it again.
             if obs.nav_state == HOVER_ABOVE_HOME:
@@ -584,6 +607,8 @@ class RunwaySequence:
         return self._nav_command()
 
     def _land_command(self) -> RcCommand:
+        if self._own_landing is not None:
+            return self._own_landing
         # Sticks centred: any roll or pitch input aborts INAV's landing.
         return RcCommand(arm=True, throttle=MID, mode=FlightMode.ANGLE, nav=NavMode.RTH)
 
@@ -601,7 +626,7 @@ class RunwaySequence:
         in_rth = obs.nav_state == LAND_IN_PROGRESS or (
             obs.active_modes is not None and NavMode.RTH.value in obs.active_modes
         )
-        if t > c.rth_timeout_s and "rth_active_s" not in m:
+        if self._own_landing is None and t > c.rth_timeout_s and "rth_active_s" not in m:
             if in_rth:
                 m["rth_active_s"] = t
             else:

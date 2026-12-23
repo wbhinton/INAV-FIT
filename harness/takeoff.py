@@ -79,6 +79,7 @@ from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
 from harness.xplane_reset import GE99_05, parse_start, reset_flight, start_error
 
+AFTER_FAULT_S = 5.0  # a return home is watched this long after GPS and the like come back
 MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
 
 __all__ = ["RunwayPilot", "ensure_disarmed", "main", "observation"]
@@ -112,6 +113,8 @@ def observation(
         hitl=fc_status.hitl if fc_status else None,
         elevation_m=r.elevation_m,
         vs_ms=r.vel_up_ms,
+        vel_north_ms=-r.vel_south_ms,
+        vel_east_ms=r.vel_east_ms,
         nav_state=nav_status.state if nav_status else -1,
         nav_wp_number=nav_status.wp_number if nav_status else -1,
         nav_error=nav_status.error if nav_status else -1,
@@ -173,11 +176,10 @@ class RunwayPilot:
         pending: list[str] = getattr(program, "rx_commands", [])
         while pending:  # timed outages and the like (TC-102 to TC-106)
             self.rx.command(pending.pop(0))
-        t0 = self.sequence.t0_s
-        since_t0 = now - t0 if self.sequence.phase is Phase.TEST and t0 is not None else None
-        for timed in (self.faults, self.actuators):  # timed from T0, only in step 8
+        # Timed from T0. Sensor faults run on into the landing (D-044); jams end with step 8.
+        for timed, landing in ((self.faults, True), (self.actuators, False)):
             if timed is not None:
-                for msg in timed.set_time(since_t0):
+                for msg in timed.set_time(self.sequence.since_t0(now, landing)):
                     self.sequence.events.append((now, msg))
         for t, msg in self.sequence.events[self._events_shown :]:
             self._print(f"[{t:7.2f} s] {msg}")
@@ -262,6 +264,26 @@ def setup_rx(rx: RxLink, elrs_rate: str, elrs_tlm: str = "STD") -> dict[str, str
     return info
 
 
+def parse_wind(text: str) -> tuple[float, float]:
+    """``SPEED,FROM`` (m/s, degrees true), or ``0`` for calm."""
+    speed, _, from_deg = text.partition(",")
+    wind = float(speed), float(from_deg) % 360.0 if from_deg else 0.0
+    if not 0.0 <= wind[0] <= 30.0 or (wind[0] > 0.0 and not from_deg):
+        raise ValueError(f"bad wind {text!r}: SPEED,FROM or 0")
+    return wind
+
+
+def mission_config(start: str, faults: Sequence[FaultSpec]) -> MissionConfig:
+    """The mission program's limits for this fault schedule."""
+    if not faults:
+        return MissionConfig(start=start)
+    last = max(f.start_s + f.duration_s for f in faults)
+    endless = any(f.endless for f in faults)
+    return MissionConfig(
+        start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line; suite files are checked against it offline."""
     defaults = RunwayConfig()
@@ -343,7 +365,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         type=parse_fault,
         help="sensor fault KIND@START+DURATION[:ARGS], seconds after T0, e.g. pitot-fail@20+30"
-        " (repeatable; kinds in bridge/faults.py)",
+        " (repeatable; kinds in bridge/faults.py); DURATION end: to the end of the run",
+    )
+    parser.add_argument(
+        "--wind",
+        type=parse_wind,
+        metavar="SPEED,FROM",
+        help="wind the test needs, set by hand in X-Plane: m/s and the true direction it"
+        " blows from, or 0 for calm; the run is INVALID at T0 without it",
     )
     parser.add_argument(
         "--actuator-fault",
@@ -409,8 +438,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         handover_agl_m=args.handover_agl,
         end_action=args.end,
         land_timeout_s=args.land_timeout,
+        wind=args.wind,
     )
     faults: list[FaultSpec] = args.fault
+    if any(f.endless for f in faults) and (args.program != "mission" or args.end != "land"):
+        parser.error("a fault that lasts to the end needs --program mission --end land")
     mission: Mission | None = None
     if args.program == "mission" and args.mission is None:
         parser.error("--program mission needs --mission FILE")
@@ -503,9 +535,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     flight: MissionFlight | None = None
     if args.program == "mission" and mission is not None:
         first = mission.geo()[0]
-        last_fault = max((f.start_s + f.duration_s for f in faults), default=0.0)
         flight = MissionFlight(
-            MissionConfig(start=args.mission_start, earliest_rth_end_s=last_fault),
+            mission_config(args.mission_start, faults),
             (first.lat_deg, first.lon_deg),
         )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None

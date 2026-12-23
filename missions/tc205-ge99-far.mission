@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mission>
+	<!-- TC-205: the TC-001 box with its long legs stretched from 1.2 to 2.6 km, level at
+	     200 m above home, so that GPS can be lost about 1.4 km northeast of the safehome.
+	     WP1 and WP2 are TC-001's. WP3 and WP4 are 2.1 km from the safehome: check them, and
+	     the turn beyond them, against the terrain on a map before the first flight.
+	     Hand over at 200 m too. -->
+	<version value="2.3-pre8"/>
+	<mwp cx="-83.4562315" cy="34.9194749" home-x="-83.4642865" home-y="34.9093503" zoom="15"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9293428" lon="-83.4484114" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="4" action="WAYPOINT" lat="34.9276233" lon="-83.4458757" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="5" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+</mission>

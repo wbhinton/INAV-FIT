@@ -106,20 +106,27 @@ class FaultSpec:
     @property
     def name(self) -> str:
         suffix = ":" + ",".join(f"{a:g}" for a in self.args) if self.args else ""
-        return f"{self.kind}@{self.start_s:g}+{self.duration_s:g}{suffix}"
+        length = "end" if self.endless else f"{self.duration_s:g}"
+        return f"{self.kind}@{self.start_s:g}+{length}{suffix}"
+
+    @property
+    def endless(self) -> bool:
+        """Stays on to the end of the run, landing included (``+end``)."""
+        return math.isinf(self.duration_s)
 
     def active(self, t_s: float) -> bool:
         return self.start_s <= t_s < self.start_s + self.duration_s
 
 
 def parse_fault(text: str) -> FaultSpec:
-    """``KIND@START+DURATION[:ARGS]`` -> FaultSpec."""
+    """``KIND@START+DURATION[:ARGS]`` -> FaultSpec; DURATION ``end`` lasts to the end."""
     try:
         head, _, args = text.partition(":")
         kind, _, timing = head.partition("@")
         start, _, duration = timing.partition("+")
         values = tuple(float(a) for a in args.split(",")) if args else ()
-        return FaultSpec(kind.strip(), float(start), float(duration), values)
+        length = math.inf if duration.strip() == "end" else float(duration)
+        return FaultSpec(kind.strip(), float(start), length, values)
     except ValueError as exc:
         raise ValueError(f"bad fault {text!r} (KIND@START+DURATION[:ARGS]): {exc}") from exc
 

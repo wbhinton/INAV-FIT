@@ -19,6 +19,7 @@ Test orchestrator: loads scenarios, configures X-Plane through its Web API, driv
 | `mission.py` | Mission files (mwp XML), `MSP_SET_WP` upload and read-back (D-026) |
 | `mission_flight.py`, `mission_grade.py` | TC-001 and TC-005 program (fly the mission in NAV WP) and grader |
 | `fault_grade.py` | Sensor- and actuator-fault grader: TC-201 to TC-204, TC-301 to TC-303, TC-401, TC-402, TC-501, TC-601 (D-027, D-030, D-032) |
+| `estimate_grade.py` | Grader for flying home without GPS, on INAV's position estimate: TC-205, TC-206 (D-044) |
 | `rc_faults.py` | Channel faults in what the pilot sends: out of range, stuck, glitch, noise, swapped (TC-112, D-029) |
 | `mode_tests.py`, `mode_grade.py` | Arming checks on the runway and flight-mode steps after T0, and their grader (TC-107, TC-108, D-031) |
 | `surface_probe.py` | `pixi run surface-probe`: measures the aircraft's control surfaces for actuator faults (D-030) |

@@ -119,6 +119,7 @@ class Row:
     armed: bool = True
     surface_deg: Mapping[int, float] = field(default_factory=dict)  # read back from X-Plane
     landing: bool = False  # after the test, in the landing phase
+    faults: frozenset[str] = frozenset()  # kinds on in the frame sent
 
 
 def _window(rows: Sequence[Row], start: float, end: float) -> list[Row]:
@@ -405,6 +406,7 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         bat_state=int(row.get("bat_state") or -1),
                         armed=row.get("fc_armed", "1") != "0",
                         landing=row["phase"] == "land",
+                        faults=frozenset(k for k in row.get("faults", "").split("+") if k),
                         surface_deg={
                             j.surface: float(row.get(f"surface{j.surface}_deg") or "nan")
                             for j in jams

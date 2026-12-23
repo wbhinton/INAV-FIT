@@ -1,0 +1,32 @@
+# TC-205 and TC-206 in calm air (about 45 min): the reference for gps-loss-wind, which says
+# what to check before the first flight. A run with over 1 m/s of wind ends INVALID at T0.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05, weather clear and calm; leave its window alone during the runs.
+# Run: pixi run suite suites/gps-loss-calm.toml --port COM11 --rx-port COM3 --check-config
+
+[suite]
+name = "gps-loss-calm"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# TC-205: fix lost 85 s after T0, about 1.4 km out and still flying away, for 85 s. INAV should
+# turn back at about T0 + 92 s and be home at about T0 + 155 s (estimated), so the whole way
+# home is flown without GPS, and GPS is back before the 30 s hold above home ends.
+[[run]]
+test = "TC-205"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc205-ge99-far.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@85+85", "--wind", "0"]
+graders = ["estimate"]
+report = ["landing"]
+
+# TC-206: fix lost at TC-201's place and time, and never back. NAV WP stays switched on to the
+# end: INAV gets no help from the harness.
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "0",
+        "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]
