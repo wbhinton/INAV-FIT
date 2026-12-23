@@ -58,6 +58,7 @@ from bridge.fc_status import (
     FcStatus,
     NavStatus,
     SensorStatus,
+    arming_blockers,
     decode_analog,
     decode_box_ids,
     decode_inav_status,
@@ -253,6 +254,12 @@ def run_bridge(
                 new = decode_inav_status(frame.payload, box_ids)
                 if fc_status is None or new.modes() != fc_status.modes():
                     event(f"FC modes: {new.modes()}")
+                blockers = arming_blockers(new.arming_flags)
+                before = arming_blockers(fc_status.arming_flags) if fc_status else []
+                if not new.armed and blockers != before:
+                    event(
+                        f"FC arming: {'blocked by ' + ', '.join(blockers) if blockers else 'ready'}"
+                    )
                 fc_status = new
             elif frame.cmd == MSP_NAV_STATUS:
                 nav = decode_nav_status(frame.payload)

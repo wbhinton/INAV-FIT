@@ -18,7 +18,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 __all__ = [
+    "ARMING_BLOCKERS",
     "BATTERY_STATES",
+    "BLOCKER_MASK",
     "BOX_NAMES",
     "HW_SENSOR_STATES",
     "MSP2_INAV_ANALOG",
@@ -33,6 +35,7 @@ __all__ = [
     "FcStatus",
     "NavStatus",
     "SensorStatus",
+    "arming_blockers",
     "decode_analog",
     "decode_box_ids",
     "decode_inav_status",
@@ -46,6 +49,41 @@ MSP2_INAV_STATUS = 0x2000
 
 ARMED = 1 << 2
 SIMULATOR_MODE_HITL = 1 << 4
+
+# INAV 10 runtime_config.h: ARMING_DISABLED_ALL_FLAGS, bit -> CLI name.
+ARMING_BLOCKERS: dict[int, str] = {
+    6: "GEOZONE",
+    7: "FS",
+    8: "ANGLE",
+    9: "CAL",
+    10: "OVRLD",
+    11: "NAV",
+    12: "COMPASS",
+    13: "ACC",
+    14: "ARMSW",
+    15: "HWFAIL",
+    16: "BOXFS",
+    18: "RX",
+    19: "THR",
+    20: "CLI",
+    21: "CMS",
+    22: "OSD",
+    23: "ROLL/PITCH",
+    24: "AUTOTRIM",
+    25: "OOM",
+    26: "SETTINGFAIL",
+    27: "PWMOUT",
+    28: "NOPREARM",
+    29: "DSHOTBEEPER",
+    30: "LANDED",
+}
+BLOCKER_MASK = sum(1 << bit for bit in ARMING_BLOCKERS)
+
+
+def arming_blockers(flags: int) -> list[str]:
+    """Names of the arming blockers set in ``flags``, as INAV's ``status`` prints them."""
+    return [name for bit, name in ARMING_BLOCKERS.items() if flags >> bit & 1]
+
 
 # Permanent box IDs (fc_msp_box.c) for the modes a test cares about.
 BOX_NAMES: dict[int, str] = {
