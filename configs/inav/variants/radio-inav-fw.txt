@@ -1,0 +1,23 @@
+# Variant: mode switches for flying by hand with the GX12's INAV-FW model (EdgeTX 2.12.6).
+# Only with the ELRS receiver (--rx elrs). Harness runs need the baseline's channel map
+# (docs/inav-setup-guide.md): there CH12 is FAILSAFE, here it is the OSD switch.
+#
+# CH5  SE  arm          high = armed
+# CH6  SH  beeper       high = on
+# CH7  SF  autotune     high = on
+# CH8  SB  navigation   low = off, middle = NAV POSHOLD, high = NAV RTH
+# CH9  SA  blackbox     high = record
+# CH10 SC  flight mode  low = MANUAL, middle = ACRO, high = ANGLE
+# CH11     not sent by the model
+# CH12 SW2 OSD off      high = off
+#
+# Replaces all nine of the baseline's aux lines (slots 0 to 8).
+aux 0 0 0 1700 2100
+aux 1 1 5 1700 2100
+aux 2 12 5 900 1300
+aux 3 10 3 1700 2100
+aux 4 11 3 1300 1700
+aux 5 13 1 1700 2100
+aux 6 21 2 1700 2100
+aux 7 26 4 1700 2100
+aux 8 19 7 1700 2100

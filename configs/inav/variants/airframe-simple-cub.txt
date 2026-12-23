@@ -1,0 +1,47 @@
+# Variant: the Simple Cub (aircraft/simple-cub/, D-045) instead of the Surfwing.
+# 750 g, 965 mm span, 1200 kV on 3S with an 8x6. Put it first among the variants.
+# Do not combine with autoland-ge99: its approach is tuned for the Surfwing's speed.
+# Every number marked (guess) comes from hand calculation; replace it from flight logs.
+
+set name = HITL_SIMPLECUB
+
+# No mixer here: the baseline's two elevon servos stay. X-Plane does not see INAV's mixer
+# (the bridge takes roll, pitch and yaw before it), and this board has only two servo outputs
+# beside the motor: with the Cub's four, INAV refuses to arm (PWMOUT).
+
+# --- Control tune ---
+# The Cub flies at 11-13 m/s, the Surfwing at 30-33, and its ailerons are bigger.
+# Feed-forward: about half aileron for 50 deg/s of roll at 12 m/s (guess).
+set fw_ff_roll = 155
+set fw_ff_pitch = 180
+set fw_ff_yaw = 100
+# With 4 (40 deg/s) full stick gave less than half elevator, too little to flare (first flight).
+set pitch_rate = 7
+# With 3 full stick gave only 19 % rudder (first two flights); 12 gave 76 % (third).
+# fw_ff_yaw stays, so the rudder in coordinated turns does not change.
+set yaw_rate = 12
+# Holds the nose up sooner as the speed drops (guess).
+set fw_i_pitch = 10
+set fw_p_roll = 12
+set fw_p_pitch = 12
+set fw_d_roll = 3
+set fw_d_pitch = 3
+# No throttle-based gain change until the cruise throttle is known.
+set tpa_rate = 0
+# Airspeed for coordinated turns, cm/s (guess).
+set fw_reference_airspeed = 1200
+set max_angle_inclination_rll = 450
+
+# --- Navigation ---
+# Throttle: 1350 held 15 m/s in POSHOLD. 1300 was no slower (INAV added about 90 us for the
+# climb angle it asked for) and left RTH climbing at only 0.7 m/s.
+# Never idle in nav modes.
+set nav_fw_cruise_thr = 1350
+set nav_fw_min_thr = 1200
+set nav_fw_max_thr = 1900
+# 30 deg of bank raises the stall from about 7.3 to 7.8 m/s.
+set nav_fw_bank_angle = 30
+set nav_fw_climb_angle = 12
+set nav_fw_dive_angle = 10
+# 50 m needs about 16 deg of bank at 12 m/s.
+set nav_fw_loiter_radius = 5000

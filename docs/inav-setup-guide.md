@@ -55,6 +55,8 @@ Each flight mode has its own channel, so the harness can switch any mode on or o
 
 The `aux` fields are slot, mode ID, aux channel (0 = CH5), range start and range end. When several nav modes are on at once, INAV picks one by its own priority (RTH first), so tests should switch only one nav channel at a time. There is no NAV LAUNCH: every test takes off from the runway under a scripted sequence (D-020, [requirements](requirements.md#standard-run-sequence)). Keeping every mode on CH5 to CH12 means any ELRS switch mode carries them, so you can fly this setup by hand with your ELRS transmitter in Hybrid or Wide (a switch at its high end sends 2000 µs). ELRS never sends CH13 in those modes and uses CH14 to CH16 for its arm copy, LQ and RSSI.
 
+To fly by hand with the GX12's INAV-FW model, whose switches sit on other channels, apply `--rx elrs --variant radio-inav-fw`. Go back to `--rx esp32` without it before any harness run.
+
 ## Default failsafe and navigation parameters
 
 The baseline changes five values from INAV's own defaults, chosen so a failsafe always ends in a predictable loiter over home that the grader can measure. Throttle values come from the owner's working XITL setup for the Surfwing.

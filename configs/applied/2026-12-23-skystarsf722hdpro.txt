@@ -1,0 +1,189 @@
+# version
+# INAV/SKYSTARSF722HDPRO 10.0.0 Sep 28 2026 / 03:25:44 (f1cd5c6f) 
+# GCC-13.2.1 20231009
+
+# start the command batch
+batch start
+
+# reset configuration to default settings
+defaults noreboot
+
+# resources
+
+# Timer overrides
+
+# Outputs [servo]
+
+# safehome
+
+# Fixed Wing Approach
+
+# features
+feature GPS
+
+# beeper
+
+# blackbox
+blackbox -NAV_ACC
+blackbox NAV_POS
+blackbox NAV_PID
+blackbox MAG
+blackbox ACC
+blackbox ATTI
+blackbox RC_DATA
+blackbox RC_COMMAND
+blackbox MOTORS
+blackbox -GYRO_RAW
+blackbox -PEAKS_R
+blackbox -PEAKS_P
+blackbox -PEAKS_Y
+blackbox SERVOS
+
+# Receiver: Channel map
+
+# Ports
+serial 1 2 115200 115200 0 115200
+serial 2 2048 115200 115200 0 115200
+serial 5 0 115200 115200 0 115200
+
+# LEDs
+
+# LED color
+
+# LED mode_color
+
+# Modes [aux]
+aux 0 0 0 1700 2100
+aux 1 1 5 1700 2100
+aux 2 12 5 900 1300
+aux 3 10 3 1700 2100
+aux 4 11 3 1300 1700
+aux 5 13 1 1700 2100
+aux 6 21 2 1700 2100
+aux 7 26 4 1700 2100
+aux 8 19 7 1700 2100
+
+# Adjustments [adjrange]
+
+# Receiver rxrange
+
+# temp_sensor
+
+# Mission Control Waypoints [wp]
+#wp 0 invalid
+
+# OSD [osd_layout]
+
+# Programming: logic
+
+# Programming: global variables
+
+# Programming: PID controllers
+
+# OSD: custom elements
+
+# master
+set gyro_main_lpf_hz = 25
+set dynamic_gyro_notch_q = 250
+set dynamic_gyro_notch_min_hz = 30
+set gyro_adaptive_filter_min_hz = 20
+set acc_hardware = MPU6000
+set align_mag = CW270FLIP
+set mag_hardware = NONE
+set baro_hardware = BMP280
+set pitot_hardware = VIRTUAL
+set serialrx_provider = CRSF
+set blackbox_rate_denom = 2
+set failsafe_procedure = RTH
+set nav_wp_radius = 1500
+set nav_rth_allow_landing = NEVER
+set nav_rth_altitude = 5000
+set nav_fw_bank_angle = 30
+set nav_fw_climb_angle = 12
+set nav_fw_dive_angle = 10
+set nav_fw_loiter_radius = 5000
+set name = HITL_SIMPLECUB
+
+# control_profile
+control_profile 1
+
+set fw_p_pitch = 12
+set fw_i_pitch = 5
+set fw_d_pitch = 3
+set fw_ff_pitch = 180
+set fw_p_roll = 12
+set fw_i_roll = 3
+set fw_d_roll = 3
+set fw_ff_roll = 155
+set fw_p_yaw = 20
+set fw_i_yaw = 0
+set fw_ff_yaw = 100
+set dterm_lpf_hz = 10
+set fw_reference_airspeed =  1200.000
+set fw_turn_assist_pitch_gain =  0.300
+set nav_fw_pos_z_p = 25
+set nav_fw_pos_z_d = 8
+set d_boost_min =  1.000
+set d_boost_max =  1.000
+set rc_expo = 30
+set rc_yaw_expo = 30
+set roll_rate = 5
+set pitch_rate = 4
+set yaw_rate = 3
+
+# control_profile
+control_profile 2
+
+
+# control_profile
+control_profile 3
+
+
+# mixer_profile
+mixer_profile 1
+
+set platform_type = AIRPLANE
+
+# Mixer: motor mixer
+
+mmix reset
+
+mmix 0  1.000  0.000  0.000  0.000
+
+# Mixer: servo mixer
+smix reset
+
+smix 0 1 1 100 0 -1
+smix 1 2 0 100 0 -1
+smix 2 3 0 100 0 -1
+smix 3 4 2 100 0 -1
+
+# mixer_profile
+mixer_profile 2
+
+
+# Mixer: motor mixer
+
+# Mixer: servo mixer
+
+# battery_profile
+battery_profile 1
+
+set nav_fw_cruise_thr = 1500
+set nav_fw_max_thr = 1900
+
+# battery_profile
+battery_profile 2
+
+
+# battery_profile
+battery_profile 3
+
+
+# restore original profile selection
+control_profile 1
+mixer_profile 1
+battery_profile 1
+
+# save configuration
+save

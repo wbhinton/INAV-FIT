@@ -83,7 +83,14 @@ def load_cli_file(path: Path) -> list[str]:
 
 
 def config_files(receiver: str, variants: Sequence[str] = ()) -> list[Path]:
-    """The files to apply, in order: base, nav defaults, receiver, variants."""
+    """The files to apply, in order: base, nav defaults, receiver, variants.
+
+    ``radio-*`` variants change the channel map to a hand-held transmitter's,
+    so they are refused with the ESP32-S3, which sends the harness's map.
+    """
+    radios = [name for name in variants if name.startswith("radio-")]
+    if radios and receiver != "elrs":
+        raise ValueError(f"{radios[0]} is for hand flying: use it with --rx elrs")
     files = [CONFIG_DIR / name for name in BASE_FILES]
     files.append(CONFIG_DIR / "rx" / f"rx-{receiver}.txt")
     files += [CONFIG_DIR / "variants" / f"{name}.txt" for name in variants]

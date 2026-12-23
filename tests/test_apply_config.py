@@ -11,6 +11,7 @@ from harness.apply_config import (
     build_session,
     check_readback,
     config_files,
+    last_writes,
     load_cli_file,
     snapshot_path,
     target_name,
@@ -157,3 +158,25 @@ def test_snapshot_named_after_target_and_date() -> None:
     assert target_name("garbage") == "fc"
     path = snapshot_path("FAKETARGET", date(2000, 1, 2))
     assert path == APPLIED_DIR / "2000-01-02-faketarget.txt"
+
+
+def test_radio_variant_needs_the_elrs_receiver() -> None:
+    with pytest.raises(ValueError, match="--rx elrs"):
+        config_files("esp32", ["radio-inav-fw"])
+
+
+def test_radio_variant_replaces_every_baseline_switch() -> None:
+    base = [c for c in build_session(config_files("elrs")) if c.startswith("aux")]
+    both = last_writes(build_session(config_files("elrs", ["radio-inav-fw"])))
+    aux = [c for c in both if c.startswith("aux")]
+    assert len(aux) == len(base) == 9
+    assert not any(c.split()[2] == "27" for c in aux)  # no FAILSAFE switch
+
+
+def test_no_variant_asks_for_more_than_two_servos() -> None:
+    """The bench FC has two servo outputs beside the motor; INAV will not arm with more."""
+    folder = config_files("elrs")[0].parent / "variants"
+    for name in [p.stem for p in folder.glob("*.txt")]:
+        rows = [c.split() for c in last_writes(build_session(config_files("elrs", [name])))]
+        servos = {int(r[2]) for r in rows if r[0] == "smix" and len(r) > 3}
+        assert max(servos) - min(servos) < 2, name
