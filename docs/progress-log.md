@@ -6,12 +6,18 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - **Wind layers (D-047):** `--wind 5,310` now writes X-Plane's wind layers after the reset: calm up to 80 m above the runway, full wind from 140 m. Live check: set in 6 s with one write, still there 15 s later, no wind at the parked aircraft. With the old preset wind the parked aircraft had swung to 28 deg (runway start 39.6).
 - **TC-205's mission in that wind, no fault** (`takeoff-20261224-064401`, wind at T0 5.3 m/s from 313): takeoff without trouble, all five waypoints, landing by INAV on runway 23, 2.4 m off the centreline. `grade-mission` fails only on 55.6 deg of bank in the first turn, as in calm air; `grade-landing` only on the stop, 10.1 m off the centreline (limit 7.6). 4 frames without a reply.
-- **So neither this wind nor the runway 23 pattern alone explains the landing 155 m beside the runway** in `takeoff-20261223-194313`. That points to the GPS loss before it (GPS was back for the landing). One flight of each only; `gps-loss-wind` will show whether it repeats.
+- **So this wind and runway 23 do not always lead to a landing far off the runway**, as `takeoff-20261223-194313` had (155 m). One flight of each only; see the suite below.
+
+- **Suite `gps-loss-wind-20261224-064545` stopped after one flight.** TC-205 FAIL (`takeoff-20261224-065126`): 335 m from the safehome when the hold began (limit 300), 192 m when GPS came back. It then landed 154.4 m beside the runway on 23, almost exactly as in `takeoff-20261223-194313` (155.3 m).
+- **Rig fault, second time:** in the next flight the ESP32-S3's USB port failed (`ClearCommError`) as the landing began. The following run found the FC still armed, disarmed it, and the suite stopped as designed. The board's own clock shows it **reboots**: it ran without a break from before the first flight, restarted at about the time of the dropout, and again at 06:56:39 with no run going. Cause unknown (supply, cable or firmware); the firmware does not report its reset reason.
+- **The 155 m miss is probably INAV's landing pattern, not a bad position.** GPS was good again: the position sent to INAV was within a few metres of truth throughout the landing. From INAV's source (`NAV_STATE_FW_LANDING_LOITER`, `isWaypointReached`): it leaves the landing loiter once 30 s are up, on whatever heading it has, and counts an approach point as reached when it has been passed by bearing (over 100 deg), however far off. Both misses left the loiter heading 130 and 147 deg, came to the turn point from the runway side, turned left instead of right and rolled out 370 to 400 m beside the line, then flew straight at the landing point. The good landing on 23 left it heading 59 deg. On 05 the same exit headings land within 10 m, GPS loss or not. INAV does not report its approach step, so this is inferred from the track.
+- **Not proven:** there are only three such landings on 23, and both misses also had a GPS loss. A landing on 23 without a fault that leaves the loiter at 130 to 150 deg would settle it.
 
 ### Next
 
-- Fly `gps-loss-wind` (about 45 min).
-- If TC-205 lands beside the runway again: compare INAV's position with truth from the return of GPS to touchdown.
+- ESP32-S3: other USB cable and port, watch its uptime for a while; make the firmware report its reset reason.
+- Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
+- If the pattern is the cause: write a problem report.
 - Takeoff steering, and TC-206's sideways error, as below.
 
 ## 2026-12-23 (evening): First flights home without GPS, calm air
