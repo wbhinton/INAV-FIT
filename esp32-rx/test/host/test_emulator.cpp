@@ -68,7 +68,7 @@ struct Rig {
 
 TEST(boot_says_hello_and_stays_silent) {
   Rig r;
-  CHECK(r.sink.saw("HELLO esp32-rx 0.3.0 proto=2 reset=poweron"));
+  CHECK(r.sink.saw("HELLO esp32-rx 0.3.1 proto=2 reset=poweron"));
   r.run(1000);
   CHECK(r.sink.fc.empty());  // nothing reaches the FC until TX ON (RX-A4)
   CHECK(!r.emu.transmitting());
@@ -86,7 +86,7 @@ TEST(default_channels_are_safe) {
 
 TEST(ping_reports_version_and_time) {
   Rig r;
-  CHECK_EQ(r.cmd("PING"), std::string("OK PING esp32-rx 0.3.0 proto=2 t=1000000 reset=poweron"));
+  CHECK_EQ(r.cmd("PING"), std::string("OK PING esp32-rx 0.3.1 proto=2 t=1000000 reset=poweron"));
 }
 
 TEST(tx_on_sends_at_150_hz_by_default) {

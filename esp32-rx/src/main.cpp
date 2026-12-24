@@ -93,11 +93,14 @@ void setup() {
 }
 
 void loop() {
-  // Busy loop on purpose: frame timing comes from polling the 64-bit
-  // microsecond timer, so nothing here may block.
+  // Busy loop on purpose while transmitting: frame timing comes from polling
+  // the 64-bit microsecond timer, so nothing here may block.
   readHost();
   while (fcUart.available() > 0) {
     emulator.onFcByte(static_cast<uint8_t>(fcUart.read()), nowUs(), sink);
   }
   emulator.tick(nowUs(), sink);
+  // Between tests nothing is timed: rest, so the chip runs cooler. 1 ms of
+  // CRSF is about 42 bytes, well inside the UART buffer.
+  if (!emulator.transmitting()) delay(1);
 }

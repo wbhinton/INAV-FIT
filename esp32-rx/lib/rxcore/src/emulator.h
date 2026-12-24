@@ -15,7 +15,7 @@
 
 namespace rxcore {
 
-constexpr const char* kFirmwareVersion = "0.3.0";
+constexpr const char* kFirmwareVersion = "0.3.1";
 constexpr int kProtocolVersion = 2;
 
 // ELRS: behave like an ExpressLRS 4.1 receiver at the chosen packet rate (default).

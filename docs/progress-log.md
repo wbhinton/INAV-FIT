@@ -32,6 +32,8 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **The old ESP32-S3 is faulty and overheats.** Out of the stand again: 10 minutes without a restart (10:54 to 11:04), but hot to the touch, header pins included, with its BAT (charging) light on and no battery connected. A new board with the same firmware and work is not even warm and its BAT light is off. So the old board draws too much current; the stand probably only kept the heat in. Which part is not known (charging circuit suspected). Retired.
 - **New ESP32-S3** (MAC `A0:F2:62:F1:AD:D0`, **COM10**, no pin headers): firmware 0.3.0, 20 minutes on USB alone without a restart. Then wired and in the stand, with the FC connected and powered: 20 minutes more (12:24 to 12:44), no restart, slightly warm.
 - **Link check, FC disarmed:** three sets of stick values came back through `MSP_RC` within 1 us; over a 30 s hold, 120 reads with none wrong, 1636 telemetry frames with no CRC error, LQ 100. Both directions work. Commands and suites now say `--rx-port COM10`.
+- **Firmware 0.3.1:** the main loop rests 1 ms per pass while the transmitter is off, so the board runs cooler between tests; nothing changes while transmitting. Link check repeated on the bench with the same result (120 reads, none wrong; 1635 telemetry frames; no late slots). The heat saved is not measured.
+- The FC's `HWFAIL` arming blocker outside HITL is the GPS, which is not wired (`MSP_SENSOR_STATUS`: GPS unavailable, all others fine).
 
 ### Next
 

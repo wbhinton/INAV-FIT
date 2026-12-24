@@ -135,6 +135,8 @@ Defaults at power-up are safe (candidate test RX-A4): TX off, sticks centred, th
 
 Fault draws are repeatable. Each random fault has its own xorshift32 generator seeded by its command, and draws once per slot. The same seed at the same rate therefore loses the same packets.
 
+While the transmitter is off, the main loop rests 1 ms per pass to run cooler (from 0.3.1); `TX ON` returns it to full speed. Deep sleep is not used: it would drop the USB port, and waking is a restart.
+
 If the USB buffer is full, the firmware drops lines rather than wait, so frame timing never depends on the PC.
 
 ## Not yet done
