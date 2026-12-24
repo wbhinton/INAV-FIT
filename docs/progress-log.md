@@ -21,13 +21,15 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Boot-mode test (USB only):** held in its built-in loader the board had no dropout from 08:58:28 to 09:04:20, nearly 6 minutes. Restarted into our firmware on the same connection it dropped out after about 150 s, and again about 16 s later. So the fault shows only with our firmware running: either the board cannot carry the load (the loop is busy all the time), or the firmware causes it. Two short runs, not proof.
 - **`reset=poweron` is ambiguous:** a watchdog reset forced with `esptool` reports `poweron` too (2 of 2), a USB reset `usb`. In Espressif's `reset_reasons.h` power-on, brownout and the super watchdog share one code.
 
-- **It is the board, not our firmware.** Two test builds with none of our code, same USB connection, FC wires off: one that sleeps between prints ran 300 s without a restart; one that loops without pause ran about 5 minutes, then restarted eight times in 49 s (up 3 to 7 s each time); back to the sleeping one, 75 s without a restart. So the board fails when the processor is kept busy, which our firmware does on purpose for frame timing. Which part fails (regulator, solder joint, chip) is not known. Firmware 0.3.0 is back on it.
+- **Not our firmware** (whether it is the board: see the next entry). Two test builds with none of our code, same USB connection, FC wires off: one that sleeps between prints ran 300 s without a restart; one that loops without pause ran about 5 minutes, then restarted eight times in 49 s (up 3 to 7 s each time); back to the sleeping one, 75 s without a restart. In the stand it failed only when the processor was kept busy, which our firmware does on purpose for frame timing. Which part fails (regulator, solder joint, chip) is not known. Firmware 0.3.0 is back on it.
 
 - **PR-005, why landings miss the runway:** INAV can count its final-approach point as reached in the same moment as the turn point before it, and then lands from wherever it is. Replaying its rules (INAV commit `f1cd5c6f`) over 79 logged landings marks three flights: the two 155 m misses on 23 and TC-206's 49.6 m miss on 05 (`takeoff-20261223-175444`), the three largest of all. This replaces the explanation given further up (passed by bearing). INAV's fix of 23 Dec for the same symptom (#12176, not in our rc2) has another trigger and should not cure it, from the source. Not flown without a GPS loss yet.
 
+- **Out of its base the same board is stable:** taken off the bench stand, no wires, same firmware 0.3.0, it ran 26 minutes without a restart (09:48 to 10:14). Every failing test today was made with it in the stand. So the board alone is not shown to be bad. Suspects now: the stand pressing RST or shorting a pin, heat, or a weak joint that handling has eased. Next check: back in the stand without wires.
+
 ### Next
 
-- Replace the ESP32-S3 SuperMini: flash 0.3.0, let it run at least 10 minutes on USB alone, then wire it. No flights until then.
+- ESP32-S3: put the bare board back in the stand and repeat the run; check the stand for anything touching RST or the pins. A new board also gets a long run on USB alone, then in the stand, then wired. No flights until the one in use stays up.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - PR-005: a landing without a fault that sets it off, then the same with `nav_fw_wp_turn_max_lead_time` 4000.
 - Takeoff steering, and TC-206's sideways error, as below.
