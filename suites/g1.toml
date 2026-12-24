@@ -3,7 +3,7 @@
 # is not here because it has no grader yet.
 # FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
 # X-Plane: GE99 runway 05, weather clear and calm; leave its window alone during the runs.
-# Run: pixi run suite suites/g1.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/g1.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "g1"

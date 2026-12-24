@@ -2,7 +2,7 @@
 # what to check before the first flight. A run with over 1 m/s of wind ends INVALID at T0.
 # FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
 # X-Plane: GE99 runway 05, weather clear and calm; leave its window alone during the runs.
-# Run: pixi run suite suites/gps-loss-calm.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/gps-loss-calm.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "gps-loss-calm"

@@ -3,7 +3,7 @@
 # over GE99 with the faults timed from T0 (bridge/faults.py, D-027).
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05.
 # Check missions/tc301-ge99-climb.mission on a map first: it climbs to 160 m.
-# Run: pixi run suite suites/sensor-faults-2.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/sensor-faults-2.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "sensor-faults-2"

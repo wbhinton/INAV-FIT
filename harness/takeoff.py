@@ -19,7 +19,7 @@ tick: truth, sensors sent, FC reply and status, sequence phase and RC
 channels) and ``summary.json`` (verdict, reason, metrics, events, the
 receiver's counters). Exit code 0 COMPLETE, 3 INVALID, 1 aborted or error.
 
-Run: ``pixi run takeoff --port COM11 --rx-port COM3``
+Run: ``pixi run takeoff --port COM11 --rx-port COM10``
 """
 
 from __future__ import annotations
@@ -290,7 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
     defaults = RunwayConfig()
     parser = argparse.ArgumentParser(description="Runway takeoff and handover (TC-002).")
     parser.add_argument("--port", required=True, help="FC COM port, e.g. COM11")
-    parser.add_argument("--rx-port", required=True, help="ESP32-S3 COM port, e.g. COM3")
+    parser.add_argument("--rx-port", required=True, help="ESP32-S3 COM port, e.g. COM10")
     parser.add_argument("--xplane-host", default="127.0.0.1")
     parser.add_argument(
         "--start-mode",

@@ -30,12 +30,12 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Back in the stand, still without wires, the restarts returned:** first after 205 s, then every 4 to 7 s (10:52:12 to 10:52:38), always `poweron`. Nobody was asked to touch it. So the stand brings the fault on; how (RST, a shorted pin, heat, strain) is not known. To confirm: out of the stand once more.
 
 - **The old ESP32-S3 is faulty and overheats.** Out of the stand again: 10 minutes without a restart (10:54 to 11:04), but hot to the touch, header pins included, with its BAT (charging) light on and no battery connected. A new board with the same firmware and work is not even warm and its BAT light is off. So the old board draws too much current; the stand probably only kept the heat in. Which part is not known (charging circuit suspected). Retired.
-- **New ESP32-S3** (MAC `A0:F2:62:F1:AD:D0`, **COM10**, no pin headers): firmware 0.3.0, 20 minutes on USB alone without a restart. Not wired yet.
+- **New ESP32-S3** (MAC `A0:F2:62:F1:AD:D0`, **COM10**, no pin headers): firmware 0.3.0, 20 minutes on USB alone without a restart. Then wired and in the stand, with the FC connected and powered: 20 minutes more (12:24 to 12:44), no restart, slightly warm.
+- **Link check, FC disarmed:** three sets of stick values came back through `MSP_RC` within 1 us; over a 30 s hold, 120 reads with none wrong, 1636 telemetry frames with no CRC error, LQ 100. Both directions work. Commands and suites now say `--rx-port COM10`.
 
 ### Next
 
-- New ESP32-S3: solder the three wires (D-016), 20 minutes in the stand with the FC ends off, then connect the FC and check the link. Harness commands then need `--rx-port COM10`; update the docs.
-- Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
+- Fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - PR-005: a landing without a fault that sets it off, then the same with `nav_fw_wp_turn_max_lead_time` 4000.
 - Takeoff steering, and TC-206's sideways error, as below.
 

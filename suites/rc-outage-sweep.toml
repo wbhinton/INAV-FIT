@@ -3,7 +3,7 @@
 # CRUISE outbound at 60 m and asks the ESP32-S3 for timed outages (harness/rc_outage.py).
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
 # weather clear and calm.
-# Run: pixi run suite suites/rc-outage-sweep.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/rc-outage-sweep.toml --port COM11 --rx-port COM10 --check-config
 #
 # INAV 10 with failsafe_delay = 5 never fails safe below 700 ms without RC data and
 # always does above about 800 ms (harness/outage_grade.py): 300-600 ms must not

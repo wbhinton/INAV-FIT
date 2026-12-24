@@ -2,7 +2,7 @@
 # runway (no flight), TC-108 in the air. harness/mode_tests.py has the steps
 # and the INAV 10 rules behind each; pixi run grade-modes grades a run.
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05.
-# Run: pixi run suite suites/arming-modes.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/arming-modes.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "arming-modes"

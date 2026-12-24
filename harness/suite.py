@@ -31,7 +31,7 @@ a person (PR-001: a hung FC needs a USB replug). Everything goes to
 ``runs/suite-<name>-<timestamp>/``: the suite file, one log per run,
 ``results.csv`` and ``summary.md``.
 
-Run: ``pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3``
+Run: ``pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10``
 """
 
 from __future__ import annotations
@@ -305,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run a test suite unattended (SYS-SCN-008).")
     parser.add_argument("suite", type=Path, help="suite file, e.g. suites/first-hour.toml")
     parser.add_argument("--port", required=True, help="FC COM port, e.g. COM11")
-    parser.add_argument("--rx-port", required=True, help="ESP32-S3 COM port, e.g. COM3")
+    parser.add_argument("--rx-port", required=True, help="ESP32-S3 COM port, e.g. COM10")
     parser.add_argument("--out", type=Path, default=Path("runs"))
     parser.add_argument(
         "--check-config",

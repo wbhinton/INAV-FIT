@@ -1,6 +1,6 @@
 # First unattended suite (about an hour): takeoffs, landings and RC link loss.
 # FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05,
-# weather clear and calm. Run: pixi run suite suites/first-hour.toml --port COM11 --rx-port COM3
+# weather clear and calm. Run: pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10
 
 [suite]
 name = "first-hour"

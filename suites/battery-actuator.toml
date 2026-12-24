@@ -5,7 +5,7 @@
 # - TC-501 needs the surface map: pixi run surface-probe with the Surfwing on the
 #   runway writes configs/xplane/surfwing-surfaces.toml. Check that surface 0 is
 #   an aileron (aileron1_deg[8]) before the first jam: this model has no elevons.
-# Run: pixi run suite suites/battery-actuator.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/battery-actuator.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "battery-actuator"

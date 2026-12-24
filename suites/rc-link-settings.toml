@@ -2,7 +2,7 @@
 # INAV does with a bad link? Packet rate (TC-104), telemetry ratio (TC-105) and a
 # flapping link (TC-106). Same flight as rc-outage-sweep.toml; the ESP32-S3's
 # receiver model takes the rate and telemetry ratio per run (D-019).
-# Run: pixi run suite suites/rc-link-settings.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/rc-link-settings.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "rc-link-settings"

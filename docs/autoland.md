@@ -62,7 +62,7 @@ set nav_fw_wp_tracking_max_angle = 30      # intercept the line at 30 deg at mos
 
 ## The landing run (harness)
 
-`pixi run takeoff --port COM11 --rx-port COM3 --end land` (`harness/runway.py`, phase LAND), then `pixi run grade-landing runs/<run>` (`harness/landing_grade.py`). Steps 1-8 of the standard run sequence are unchanged; step 9 lands instead of disarming:
+`pixi run takeoff --port COM11 --rx-port COM10 --end land` (`harness/runway.py`, phase LAND), then `pixi run grade-landing runs/<run>` (`harness/landing_grade.py`). Steps 1-8 of the standard run sequence are unchanged; step 9 lands instead of disarming:
 
 | Step | Harness does | Gate |
 | --- | --- | --- |

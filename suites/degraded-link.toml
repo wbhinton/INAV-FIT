@@ -2,7 +2,7 @@
 # wrong channel values, each held for a few seconds in NAV CRUISE at 60 m
 # (--program outage --link-fault, D-029). The seed of every random fault is part
 # of its command and is logged with the run (SYS-FLT-003).
-# Run: pixi run suite suites/degraded-link.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/degraded-link.toml --port COM11 --rx-port COM10 --check-config
 #
 # Expectations: INAV 10 fails safe only after 700 ms without a valid frame. At
 # 150 Hz, 30 % random loss would need about 105 losses in a row to get there,

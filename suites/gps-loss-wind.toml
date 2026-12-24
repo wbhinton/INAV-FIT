@@ -6,7 +6,7 @@
 # X-Plane: GE99 runway 05. The harness sets the wind after every reset (D-047): 5 m/s (10 kt)
 # from 310 deg true, straight across the way out and the way home, from 140 m above the runway
 # up, calm below 80 m. Leave X-Plane's window alone during the runs.
-# Run: pixi run suite suites/gps-loss-wind.toml --port COM11 --rx-port COM3 --check-config
+# Run: pixi run suite suites/gps-loss-wind.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "gps-loss-wind"
