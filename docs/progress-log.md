@@ -27,9 +27,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - **Out of its base the same board is stable:** taken off the bench stand, no wires, same firmware 0.3.0, it ran 26 minutes without a restart (09:48 to 10:14). Every failing test today was made with it in the stand. So the board alone is not shown to be bad. Suspects now: the stand pressing RST or shorting a pin, heat, or a weak joint that handling has eased. Next check: back in the stand without wires.
 
+- **Back in the stand, still without wires, the restarts returned:** first after 205 s, then every 4 to 7 s (10:52:12 to 10:52:38), always `poweron`. Nobody was asked to touch it. So the stand brings the fault on; how (RST, a shorted pin, heat, strain) is not known. To confirm: out of the stand once more.
+
 ### Next
 
-- ESP32-S3: put the bare board back in the stand and repeat the run; check the stand for anything touching RST or the pins. A new board also gets a long run on USB alone, then in the stand, then wired. No flights until the one in use stays up.
+- ESP32-S3: run it outside the stand once more; find what the stand touches and change the holder in `hardware/bench-stand/`. No flights until the board stays up in its holder with the wires on.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - PR-005: a landing without a fault that sets it off, then the same with `nav_fw_wp_turn_max_lead_time` 4000.
 - Takeoff steering, and TC-206's sideways error, as below.
