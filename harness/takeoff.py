@@ -78,6 +78,7 @@ from harness.rx_link import RxLink, RxLinkError
 from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
 from harness.xplane_reset import GE99_05, parse_start, reset_flight, start_error
+from harness.xplane_weather import WebApi, WindResult, set_wind
 
 AFTER_FAULT_S = 5.0  # a return home is watched this long after GPS and the like come back
 MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
@@ -371,8 +372,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--wind",
         type=parse_wind,
         metavar="SPEED,FROM",
-        help="wind the test needs, set by hand in X-Plane: m/s and the true direction it"
-        " blows from, or 0 for calm; the run is INVALID at T0 without it",
+        help="wind the test needs, m/s and the true direction it blows from, or 0 for calm: set"
+        " in X-Plane after the reset, calm near the ground (D-047); INVALID at T0 without it",
     )
     parser.add_argument(
         "--actuator-fault",
@@ -493,6 +494,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"X-Plane reset failed: {reset.reason}", file=sys.stderr)
             return 1
         print(f"X-Plane reset: aircraft at rest on the runway after {reset.seconds:.1f} s")
+    wind_set: WindResult | None = None
+    if args.wind is not None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ground_sock:
+            ground_sock.bind(("0.0.0.0", 0))
+            with TruthReader(ground_sock, xplane_addr) as ground_reader:
+                ground_reader.subscribe()
+                standing = ground_reader.read(2.0)
+        if standing is None:
+            print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
+            return 1
+        ground_m = standing.rpos.elevation_m - standing.rpos.agl_m
+        wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m)
+        if not wind_set.ok:
+            print(f"X-Plane wind not set: {wind_set.reason}", file=sys.stderr)
+            return 1
+        print(f"X-Plane wind: {args.wind[0]:.1f} m/s from {args.wind[1]:.0f} above"
+              f" {wind_set.altitudes_msl_m[1]:.0f} m MSL, calm below"
+              f" {wind_set.altitudes_msl_m[0]:.0f} m, set in {wind_set.seconds:.1f} s"
+              f" ({wind_set.writes} writes)")  # fmt: skip
 
     try:
         rx = RxLink(open_rx(args.rx_port))
@@ -695,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if mission is not None
             else None
         ),
+        "wind_set": asdict(wind_set) if wind_set else None,
         "faults": [asdict(f) for f in faults],
         "actuator_faults": [asdict(f) for f in args.actuator_fault],
         "surface_map": str(args.surface_map) if actuators else None,

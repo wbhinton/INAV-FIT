@@ -233,7 +233,7 @@ X-Plane has no catapult or hand launch, so every flight test starts on the runwa
 | 8. Test | Run the fault schedule, timed from T0; grade against the envelopes | Scenario end time or an end condition |
 | 9. End | Disarm (CH5 low), stop the bridge, save the logs. Landing scenarios instead switch on NAV RTH with centred sticks and let INAV land and disarm (SYS-SCN-007, [autoland.md](autoland.md)) | Landing: FC reports NAV RTH within 3 s |
 
-`pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 1 to 9 with no fault schedule yet. Step 1 sends X-Plane's `reset_flight` and waits for the aircraft to be at rest on the ground (D-022); weather and time of day are whatever the loaded flight sets. Not yet automated: setting weather and time of day, the attitude check in step 1, the mission upload, and logging `diff all` with the run.
+`pixi run takeoff` (`harness/takeoff.py`, `harness/runway.py`) runs steps 1 to 9 with no fault schedule yet. Step 1 sends X-Plane's `reset_flight` and waits for the aircraft to be at rest on the ground (D-022); with `--wind` it then sets the wind layers (D-047); other weather and the time of day are whatever the loaded flight sets. Not yet automated: setting the rest of the weather and the time of day, the attitude check in step 1, the mission upload, and logging `diff all` with the run.
 
 The harness steers steps 4 and 5 from X-Plane truth (airspeed, heading, AGL), as a pilot watching the aircraft would. Truth reaches the FC only through the normal sensor path; the harness only moves sticks and switches. Takeoff details such as the takeoff throttle, rotation speed and runway heading control depend on the Surfwing model and are tuned on the first flights (TC-002).
 

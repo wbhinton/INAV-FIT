@@ -2,6 +2,18 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
+
+- **Wind layers (D-047):** `--wind 5,310` now writes X-Plane's wind layers after the reset: calm up to 80 m above the runway, full wind from 140 m. Live check: set in 6 s with one write, still there 15 s later, no wind at the parked aircraft. With the old preset wind the parked aircraft had swung to 28 deg (runway start 39.6).
+- **TC-205's mission in that wind, no fault** (`takeoff-20261224-064401`, wind at T0 5.3 m/s from 313): takeoff without trouble, all five waypoints, landing by INAV on runway 23, 2.4 m off the centreline. `grade-mission` fails only on 55.6 deg of bank in the first turn, as in calm air; `grade-landing` only on the stop, 10.1 m off the centreline (limit 7.6). 4 frames without a reply.
+- **So neither this wind nor the runway 23 pattern alone explains the landing 155 m beside the runway** in `takeoff-20261223-194313`. That points to the GPS loss before it (GPS was back for the landing). One flight of each only; `gps-loss-wind` will show whether it repeats.
+
+### Next
+
+- Fly `gps-loss-wind` (about 45 min).
+- If TC-205 lands beside the runway again: compare INAV's position with truth from the return of GPS to touchdown.
+- Takeoff steering, and TC-206's sideways error, as below.
+
 ## 2026-12-23 (evening): First flights home without GPS, calm air
 
 FC back on the G1 test setup (`configs/applied/2026-12-23-skystarsf722hdpro-5.txt`, identical to the 18 Dec snapshot). Surfwing, GE99 runway 05, measured wind 0.38 to 0.41 m/s.

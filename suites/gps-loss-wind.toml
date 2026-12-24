@@ -1,13 +1,11 @@
 # How far can INAV be trusted to fly home on an estimated position (gps-fix-estimation,
 # D-041)? TC-205 loses GPS far out; TC-206 never gets it back (D-044). About 45 min.
-# Not flown yet. Before the first flight:
-#   1. Check missions/tc205-ge99-far.mission against the terrain on a map.
-#   2. Fly gps-loss-calm first: the same runs in calm air, to tell what the wind adds.
-#   3. Fly the far mission once with no fault, in the same wind.
+# First try on 23 Dec 2026: no takeoff, the wind reached the runway (D-047). The far mission
+# without a fault was flown in this wind on 24 Dec (takeoff-20261224-064401).
 # FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
-# X-Plane: GE99 runway 05. Wind set by hand, steady, no gusts, the same at every height up to
-# 300 m: 5 m/s (10 kt) from 310 deg true, straight across the way out and the way home. A run
-# with another wind ends INVALID at T0. Leave X-Plane's window alone during the runs.
+# X-Plane: GE99 runway 05. The harness sets the wind after every reset (D-047): 5 m/s (10 kt)
+# from 310 deg true, straight across the way out and the way home, from 140 m above the runway
+# up, calm below 80 m. Leave X-Plane's window alone during the runs.
 # Run: pixi run suite suites/gps-loss-wind.toml --port COM11 --rx-port COM3 --check-config
 
 [suite]

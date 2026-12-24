@@ -166,7 +166,7 @@ class RunwayConfig:
     establish_timeout_s: float = 90.0  # from arming (guess)
     # Wind the test needs, speed and the true direction it blows from; None: any.
     # Measured from truth while establishing, and INVALID at T0 if it is not there:
-    # X-Plane's wind is set by hand (D-044). Calm (speed 0) has its own tolerance.
+    # setting it (D-047) is not proof that it blows. Calm (speed 0) has its own tolerance.
     wind: tuple[float, float] | None = None
     wind_tol_ms: float = 2.0
     wind_tol_deg: float = 30.0

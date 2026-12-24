@@ -11,6 +11,7 @@ Test orchestrator: loads scenarios, configures X-Plane through its Web API, driv
 | `rx_link.py` | Driver for the ESP32-S3 receiver emulator over its USB port |
 | `rc_map.py` | The fixed RC channel map (CH5 ARM to CH12 FAILSAFE) |
 | `xplane_reset.py` | X-Plane `reset_flight` and the wait for the aircraft at rest (D-022) |
+| `xplane_weather.py` | The wind a test needs (`--wind`), as X-Plane wind layers through the Web API: calm near the ground, full wind above 140 m (D-047) |
 | `runway.py` | The standard run sequence as a pure state machine, and the `TestProgram` hook for step 8 (D-021) |
 | `takeoff.py` | `pixi run takeoff`: one run end to end (reset, mission upload, takeoff, program, faults, end, logs) |
 | `slowflight.py` | Test programs E0 (slow flight) and E0b (glide sweep) |

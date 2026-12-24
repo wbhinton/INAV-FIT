@@ -85,7 +85,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-outage runs/<run>` | Grade a timed RC outage run (TC-102 to TC-106, `--program outage --outage-ms N`, D-025) |
 | `pixi run grade-mission runs/<run>` | Grade a mission run (TC-001, TC-005, `--program mission --mission FILE --mission-start aligned`, D-026, D-040) |
 | `pixi run grade-fault runs/<run>` | Grade a sensor or actuator fault run (TC-2xx, TC-3xx, TC-4xx, TC-501, TC-601; `--fault KIND@START+DURATION[:ARGS]`, `--actuator-fault`, D-027, D-030, D-032) |
-| `pixi run grade-estimate runs/<run>` | Grade a flight home without GPS (TC-205, TC-206; `--fault gps-loss@40+end` lasts to the end of the run, `--wind 5,310` makes the run INVALID without that wind, D-044) |
+| `pixi run grade-estimate runs/<run>` | Grade a flight home without GPS (TC-205, TC-206; `--fault gps-loss@40+end` lasts to the end of the run, `--wind 5,310` sets that wind above 140 m AGL, calm at the runway, and makes the run INVALID without it, D-044, D-047) |
 | `pixi run grade-rig runs/<run>` | Grade a rig self-check run (TC-000, `--start-mode cruise --handover-agl 200 --test-seconds 60`, D-043) |
 | `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
 | `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |
