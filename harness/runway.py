@@ -180,6 +180,8 @@ class RunwayConfig:
     rth_timeout_s: float = 3.0  # FC reports NAV RTH within this
     land_timeout_s: float = 420.0  # RTH to disarm; then the harness disarms (guess)
     stopped_gs_ms: float = 0.5
+    # INAV may disarm a moment before that: a disarm below this speed counts as the stop
+    disarm_stop_gs_ms: float = 1.0
 
 
 def disarm_command() -> RcCommand:
@@ -640,6 +642,12 @@ class RunwaySequence:
             m["disarmed_by_fc"] = 1.0
             m["land_time_s"] = t
             self.verdict = Verdict.COMPLETE
+            if (
+                self._touchdown_t is not None
+                and self._stopped_t is None
+                and obs.groundspeed_ms < c.disarm_stop_gs_ms
+            ):
+                self._mark_stopped(obs)
             if self._stopped_t is not None:
                 m["disarm_after_stop_s"] = obs.t_s - self._stopped_t
             self._goto(obs.t_s, Phase.DONE)
@@ -666,12 +674,7 @@ class RunwaySequence:
         if self._touchdown_t is not None:
             m["bounce_max_agl_m"] = max(m["bounce_max_agl_m"], obs.agl_m)
             if self._stopped_t is None and obs.groundspeed_ms < c.stopped_gs_ms:
-                self._stopped_t = obs.t_s
-                m.update(stop_lat=obs.lat_deg, stop_lon=obs.lon_deg)
-                m["rollout_m"] = distance_m(
-                    m["touchdown_lat"], m["touchdown_lon"], obs.lat_deg, obs.lon_deg
-                )
-                self._event(obs.t_s, f"stopped, {m['rollout_m']:.0f} m after touchdown")
+                self._mark_stopped(obs)
         if t > c.land_timeout_s:
             m["disarmed_by_fc"] = 0.0
             self.verdict = Verdict.COMPLETE  # graded as a failed landing, not INVALID
@@ -679,6 +682,15 @@ class RunwaySequence:
             self._goto(obs.t_s, Phase.END)
             return RcCommand()
         return self._land_command()
+
+    def _mark_stopped(self, obs: Observation) -> None:
+        m = self.metrics
+        self._stopped_t = obs.t_s
+        m.update(stop_lat=obs.lat_deg, stop_lon=obs.lon_deg)
+        m["rollout_m"] = distance_m(
+            m["touchdown_lat"], m["touchdown_lon"], obs.lat_deg, obs.lon_deg
+        )
+        self._event(obs.t_s, f"stopped, {m['rollout_m']:.0f} m after touchdown")
 
     def _end(self, obs: Observation, t: float) -> RcCommand:
         """Step 9: disarm and wait for the FC to report it."""

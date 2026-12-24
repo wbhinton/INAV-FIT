@@ -220,6 +220,20 @@ def test_land_holds_rth_with_centred_sticks_and_logs_the_touchdown() -> None:
     assert m["rollout_m"] > 0
 
 
+@pytest.mark.parametrize(("gs", "counts"), [(0.52, True), (5.0, False)])
+def test_an_fc_disarm_at_walking_pace_is_the_stop_but_not_one_while_rolling(
+    gs: float, counts: bool
+) -> None:
+    seq = landing_sequence()
+    for t, agl, speed in [(0.0, 20.0, 18.0), (1.0, 0.0, 16.0), (5.0, 0.0, max(gs, 0.6))]:
+        seq.step(landing_obs(t, agl, speed))
+    seq.step(landing_obs(5.1, 0.0, gs, armed=False))
+    m = seq.metrics
+    assert m["disarmed_by_fc"] == 1.0
+    assert ("stop_lat" in m) is counts
+    assert m.get("disarm_after_stop_s") == (0.0 if counts else None)
+
+
 def test_land_without_an_fc_disarm_times_out_and_the_harness_disarms() -> None:
     seq = landing_sequence(land_timeout_s=10.0)
     for t in range(0, 12):
