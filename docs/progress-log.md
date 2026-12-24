@@ -23,11 +23,13 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - **It is the board, not our firmware.** Two test builds with none of our code, same USB connection, FC wires off: one that sleeps between prints ran 300 s without a restart; one that loops without pause ran about 5 minutes, then restarted eight times in 49 s (up 3 to 7 s each time); back to the sleeping one, 75 s without a restart. So the board fails when the processor is kept busy, which our firmware does on purpose for frame timing. Which part fails (regulator, solder joint, chip) is not known. Firmware 0.3.0 is back on it.
 
+- **PR-005, why landings miss the runway:** INAV can count its final-approach point as reached in the same moment as the turn point before it, and then lands from wherever it is. Replaying its rules (INAV commit `f1cd5c6f`) over 79 logged landings marks three flights: the two 155 m misses on 23 and TC-206's 49.6 m miss on 05 (`takeoff-20261223-175444`), the three largest of all. This replaces the explanation given further up (passed by bearing). INAV's fix of 23 Dec for the same symptom (#12176, not in our rc2) has another trigger and should not cure it, from the source. Not flown without a GPS loss yet.
+
 ### Next
 
 - Replace the ESP32-S3 SuperMini: flash 0.3.0, let it run at least 10 minutes on USB alone, then wire it. No flights until then.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
-- If the pattern is the cause: write a problem report.
+- PR-005: a landing without a fault that sets it off, then the same with `nav_fw_wp_turn_max_lead_time` 4000.
 - Takeoff steering, and TC-206's sideways error, as below.
 
 ## 2026-12-23 (evening): First flights home without GPS, calm air
