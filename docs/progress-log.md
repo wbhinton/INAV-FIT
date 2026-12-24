@@ -38,6 +38,8 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Suite `gps-loss-wind-20261224-124846`: all six flights flown, no rig errors, no ESP32-S3 restart.** Wind at T0 5.3 to 5.4 m/s from 312 to 313.
 - **TC-205: 2 of 3 PASS.** The failure (`takeoff-20261224-125428`) was 335.7 m from the safehome when the hold began (limit 300), the same as this morning's 335 m; the other two 175 m. All three then landed beside runway 23 with GPS back: 155.4, 115.5 and 113.5 m off the centreline (not counted in TC-205). The PR-005 replay marks FINAL as skipped in all three, so the four TC-205 landings in wind today and the one on 23 Dec all missed; the same mission without a fault did not (2.4 m).
 - **PR-005 shown without a GPS loss:** with GPS good throughout and no fault, INAV landed 154.8 m beside runway 23 after coming home from the northwest (`takeoff-20261224-144236`, loiter exit 140 deg, FINAL skipped in the replay). Coming from the northeast it left at 237 deg, skipped nothing and landed 0.7 m off (`takeoff-20261224-143756`). New missions `pr005-ge99-northeast` and `-northwest`.
+- **PR-005's workaround failed:** with `nav_fw_wp_turn_max_lead_time` 4000 on the FC (`configs/applied/2026-12-24-skystarsf722hdpro.txt`) the northwest mission landed 198.3 m off (`takeoff-20261224-145537`), the northeast one 0.2 m (`takeoff-20261224-150127`). FINAL was skipped from 205 m, outside the 128 m the explanation allows, so the explanation is incomplete. The FC still has 4000.
+- **The FC's blackbox flash is full** (16 MB of 16 MB), so recent flights are probably not on it.
 - **TC-206: 0 of 3 PASS.** Home, held and down on the estimate, sinking 1.8 m/s, but 326, 437 and 428 m left of the runway line (as seen from 05), and INAV did not disarm by itself. The harness disarmed at the end.
 - **Probable cause of the TC-206 misses: our wind profile.** Left is where the wind comes from. INAV presumably goes on correcting for the wind it last measured with GPS, but below about 110 m the wind is gone (D-047). It was 78, 82 and 74 s from there to the ground: at 5.3 m/s about 415, 435 and 390 m, close to the misses. In calm air the same landings were 5 to 50 m off. Not proven: INAV's wind estimate and position are not logged. Real wind drops near the ground too, but not to zero, so these numbers should not be read as INAV's normal error.
 - **Why INAV did not disarm is not known.** Perhaps its landing detection sees the leftover wind as motion.
@@ -46,7 +48,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - TC-206 in wind: log INAV's own position (CRSF GPS telemetry) next to truth, and choose a wind profile that does not end in dead calm before judging it (D-047).
 - TC-205: why the hold sometimes starts 335 m out and sometimes 175 m.
-- PR-005: the northwest mission again with `nav_fw_wp_turn_max_lead_time` 4000 (an FC setting: needs the owner's OK), then report it to INAV.
+- PR-005: save and erase the blackbox flash, then the northwest mission at 6000 and 4000 with INAV's own target logged. `nav_fw_wp_turn_max_lead_time` back to 6000 for all other tests (FC writes: owner's OK).
 - Takeoff steering, and TC-206's sideways error, as below.
 
 ## 2026-12-23 (evening): First flights home without GPS, calm air

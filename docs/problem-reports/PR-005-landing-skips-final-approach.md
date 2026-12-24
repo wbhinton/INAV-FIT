@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026; no fix or workaround flown |
+| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. The cause below explains every miss flown with INAV's default turn lead, but not the one flown with the workaround, which failed |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -16,7 +16,7 @@ It begins each turn early, before the point. The lead distance grows with the tu
 INAV leaves its landing loiter when 30 s are up, on whatever heading it has. From some headings it flies to TURN from the runway side:
 
 1. TURN counts as reached 192 m before it, which is then only about 160 m from FINAL.
-2. The turn at FINAL is 125 deg, so its lead distance is the full 192 m too. The aircraft is already inside it, and FINAL counts as reached in the same moment.
+2. The turn at FINAL is 90 deg (INAV measures it from the leg TURN to FINAL), which asks for about 204 m of lead (149 m of radius and 55 m of roll-in), so its lead distance is the full 192 m too. The aircraft is already inside it, and FINAL counts as reached in the same moment.
 3. INAV makes for LAND from there, about 130 m beside the runway line, flying away from it. It draws the new track from its present position, not along the runway, so nothing brings it back to the runway line. It turns the short way round, which takes it up to 400 m out, and glides down beside the runway.
 
 ## Evidence
@@ -57,7 +57,23 @@ INAV merged [#12176](https://github.com/iNavFlight/inav/pull/12176) into `mainte
 
 Here the *fresh* distance is already too short: 159 to 164 m from FINAL, lead distance 192 m. The early-turn check itself is the same in rc2 and in the branch on 24 Dec, so from the source the fix leaves this case as it is. Not tested. rc2 has the other defect too, but it would strike at any loiter exit heading, and none of the other 74 flights that reached TURN shows a skip in its touchdown.
 
+## Workaround tried: it does not cure it
+
+24 Dec, `nav_fw_wp_turn_max_lead_time` 4000 saved on the FC (variant `land-turn-lead`), otherwise as above. One flight each:
+
+| Run | Mission | Loiter exit heading | Distance to FINAL when TURN counted | Lead limit | Touchdown off the centreline |
+| --- | --- | --- | --- | --- | --- |
+| `takeoff-20261224-145537` | northwest | 138 deg | 205 m | 128 m | **198.3 m** |
+| `takeoff-20261224-150127` | northeast | 237 deg | 256 m | 128 m | 0.2 m, every landing check passed |
+
+- The setting worked as such: the turn at TURN began 2 s later than with 6000.
+- In the northwest flight the aircraft again turned left at TURN, away from FINAL, and rolled out on the bearing to LAND. So FINAL was skipped again, 205 m away, where the rule under "What happens" does not allow it. The replay predicted no skip.
+- **A second way to skip must exist.** #12176's defect would fit: the distance left over from TURN (127 m) is just under FINAL's lead (128 m). But it should then also strike at 6000 (191 m under 192 m) on any exit heading, and none of about 80 such landings shows it. Not settled.
+- INAV's bearing check (over 100 deg from the leg) does not explain it: the bearing to FINAL was 20 deg off the leg.
+
 ## Limits
+
+- The replay takes the turn angle at FINAL from the aircraft's position (about 125 deg), INAV from the leg (90 deg). At 32 m/s both hit the lead limit, so its results stand.
 
 - INAV does not report its landing step; the skip is inferred, not seen.
 - The replay uses true position. In TC-206 (`takeoff-20261223-175444`) INAV flew on its own estimate, which may differ.
@@ -65,16 +81,16 @@ Here the *fresh* distance is already too short: 159 to 164 m from FINAL, lead di
 - The 19.5 m of `takeoff-20261223-164129` is not explained by this.
 - One flight without a fault shows it so far.
 
-## Possible workarounds (not flown)
+## Possible workarounds
 
-FINAL cannot be skipped this way if the lead distance is under half the distance from TURN to FINAL (150 m here).
+By the rule under "What happens", FINAL cannot be skipped if the lead distance is under half the distance from TURN to FINAL (150 m here).
 
 | Change | Effect | Cost |
 | --- | --- | --- |
-| `nav_fw_wp_turn_max_lead_time` 4000 | Lead at most 128 m at 32 m/s | Later turns in missions as well; INAV's help warns of overshoot |
+| `nav_fw_wp_turn_max_lead_time` 4000 (**flown, failed**) | Lead at most 128 m at 32 m/s | Later turns in missions as well; INAV's help warns of overshoot |
 | Longer `nav_fw_land_approach_length` or larger `nav_fw_loiter_radius` | TURN farther from FINAL (over 400 m needed) | Larger pattern over terrain not checked; the landing tuning starts over |
 
 ## Next
 
-- Fly the northwest mission again with the workaround.
-- Report it to INAV as a follow-up to #12176.
+- See INAV's own target: the blackbox logs it (`navTgtPos`, field group `NAV_POS`, on in our configuration), but the flash is full. Save it, erase it, fly the northwest mission at 6000 and at 4000.
+- Then report it to INAV as a follow-up to #12176.
