@@ -32,6 +32,16 @@ The rules above were replayed over the true track of every logged landing with a
 - The track turns left at TURN in both 155 m misses, as step 3 says, instead of right towards FINAL.
 - All three had a GPS loss, but the cause does not need one. In the two TC-205 runs GPS was back and the position sent to INAV was within a few metres of truth. The GPS loss changes when, and so on which heading, INAV leaves the loiter.
 
+**Three more, flown after the replay was written** (24 Dec, suite `gps-loss-wind-20261224-124846`, TC-205, GPS back for the landing). The replay marks FINAL as skipped in all three:
+
+| Run | Loiter exit heading | Touchdown off the centreline |
+| --- | --- | --- |
+| `takeoff-20261224-125428` | 127 deg | 155.4 m |
+| `takeoff-20261224-130047` | 170 deg | 115.5 m |
+| `takeoff-20261224-130706` | 168 deg | 113.5 m |
+
+The same mission in the same wind without a fault (`takeoff-20261224-064401`) left the loiter at 59 deg, skipped nothing and touched down 2.4 m off.
+
 ## INAV's own fix does not cover this
 
 INAV merged [#12176](https://github.com/iNavFlight/inav/pull/12176) into `maintenance-10.x` on 23 Dec 2026, after rc2: "fixed-wing autoland no longer skips the base leg". Same symptom (55 to 84 m off the centreline in its author's tests), other trigger: after TURN, the early-turn check could compare the *old* distance, left over from TURN, with FINAL's lead distance. It depended on timing. The fix sets the distance afresh.

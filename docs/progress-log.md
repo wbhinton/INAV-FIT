@@ -35,9 +35,16 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Firmware 0.3.1:** the main loop rests 1 ms per pass while the transmitter is off, so the board runs cooler between tests; nothing changes while transmitting. Link check repeated on the bench with the same result (120 reads, none wrong; 1635 telemetry frames; no late slots). The heat saved is not measured.
 - The FC's `HWFAIL` arming blocker outside HITL is the GPS, which is not wired (`MSP_SENSOR_STATUS`: GPS unavailable, all others fine).
 
+- **Suite `gps-loss-wind-20261224-124846`: all six flights flown, no rig errors, no ESP32-S3 restart.** Wind at T0 5.3 to 5.4 m/s from 312 to 313.
+- **TC-205: 2 of 3 PASS.** The failure (`takeoff-20261224-125428`) was 335.7 m from the safehome when the hold began (limit 300), the same as this morning's 335 m; the other two 175 m. All three then landed beside runway 23 with GPS back: 155.4, 115.5 and 113.5 m off the centreline (not counted in TC-205). The PR-005 replay marks FINAL as skipped in all three, so the four TC-205 landings in wind today and the one on 23 Dec all missed; the same mission without a fault did not (2.4 m).
+- **TC-206: 0 of 3 PASS.** Home, held and down on the estimate, sinking 1.8 m/s, but 326, 437 and 428 m left of the runway line (as seen from 05), and INAV did not disarm by itself. The harness disarmed at the end.
+- **Probable cause of the TC-206 misses: our wind profile.** Left is where the wind comes from. INAV presumably goes on correcting for the wind it last measured with GPS, but below about 110 m the wind is gone (D-047). It was 78, 82 and 74 s from there to the ground: at 5.3 m/s about 415, 435 and 390 m, close to the misses. In calm air the same landings were 5 to 50 m off. Not proven: INAV's wind estimate and position are not logged. Real wind drops near the ground too, but not to zero, so these numbers should not be read as INAV's normal error.
+- **Why INAV did not disarm is not known.** Perhaps its landing detection sees the leftover wind as motion.
+
 ### Next
 
-- Fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
+- TC-206 in wind: log INAV's own position (CRSF GPS telemetry) next to truth, and choose a wind profile that does not end in dead calm before judging it (D-047).
+- TC-205: why the hold sometimes starts 335 m out and sometimes 175 m.
 - PR-005: a landing without a fault that sets it off, then the same with `nav_fw_wp_turn_max_lead_time` 4000.
 - Takeoff steering, and TC-206's sideways error, as below.
 
