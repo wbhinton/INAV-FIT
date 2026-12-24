@@ -13,9 +13,12 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **The 155 m miss is probably INAV's landing pattern, not a bad position.** GPS was good again: the position sent to INAV was within a few metres of truth throughout the landing. From INAV's source (`NAV_STATE_FW_LANDING_LOITER`, `isWaypointReached`): it leaves the landing loiter once 30 s are up, on whatever heading it has, and counts an approach point as reached when it has been passed by bearing (over 100 deg), however far off. Both misses left the loiter heading 130 and 147 deg, came to the turn point from the runway side, turned left instead of right and rolled out 370 to 400 m beside the line, then flew straight at the landing point. The good landing on 23 left it heading 59 deg. On 05 the same exit headings land within 10 m, GPS loss or not. INAV does not report its approach step, so this is inferred from the track.
 - **Not proven:** there are only three such landings on 23, and both misses also had a GPS loss. A landing on 23 without a fault that leaves the loiter at 130 to 150 deg would settle it.
 
+- **ESP32-S3 firmware 0.3.0** reports why the board last started (`PING` ... `reset=`), saved with every run. Flashed on COM3 after a change of USB cable and port; no reset in the first 2 minutes, idle.
+- **Suite `gps-loss-wind-20261224-082810`: nothing flown, 2 rig errors in 33 s.** The ESP32-S3 dropped out in both runs, then about every 6 s (nine more restarts seen from 08:28:58 to 08:29:46). Every restart reports `poweron`: the board loses its supply, or its reset line is pulled low. It is not a firmware crash (`panic`) or a watchdog, and not a detected `brownout`. The new cable and port did not cure it.
+
 ### Next
 
-- ESP32-S3: other USB cable and port, watch its uptime for a while; make the firmware report its reset reason.
+- ESP32-S3 on the bench: run it from USB alone with the three wires to the FC off, then add them one at a time; look for a loose joint, a short or something touching RST. No flights until it stays up.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - If the pattern is the cause: write a problem report.
 - Takeoff steering, and TC-206's sideways error, as below.
