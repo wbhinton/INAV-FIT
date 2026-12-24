@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. The cause below explains every miss flown with INAV's default turn lead, but not the one flown with the workaround, which failed |
+| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the one below, from the source, and the defect INAV fixed in #12176, seen in the blackbox with the workaround on |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -49,7 +49,7 @@ The same mission in the same wind without a fault (`takeoff-20261224-064401`) le
 | `takeoff-20261224-143756` | `pr005-ge99-northeast` | 237 deg | FINAL 7.9 s after TURN | 0.7 m, every landing check passed |
 | `takeoff-20261224-144236` | `pr005-ge99-northwest` | 140 deg | FINAL skipped, 172 m away when TURN counted | 154.8 m |
 
-To reproduce: `pixi run takeoff --port COM11 --rx-port COM10 --program mission --mission missions/pr005-ge99-northwest.mission --handover-agl 200 --end land --wind 5,310`, then `pixi run grade-landing`. Flown once.
+To reproduce: `pixi run takeoff --port COM11 --rx-port COM10 --program mission --mission missions/pr005-ge99-northwest.mission --handover-agl 200 --end land --wind 5,310`, then `pixi run grade-landing`. Flown four times, two of them at 4000: it missed every time.
 
 ## INAV's own fix does not cover this
 
@@ -68,7 +68,17 @@ Here the *fresh* distance is already too short: 159 to 164 m from FINAL, lead di
 
 - The setting worked as such: the turn at TURN began 2 s later than with 6000.
 - In the northwest flight the aircraft again turned left at TURN, away from FINAL, and rolled out on the bearing to LAND. So FINAL was skipped again, 205 m away, where the rule under "What happens" does not allow it. The replay predicted no skip.
-- **A second way to skip must exist.** #12176's defect would fit: the distance left over from TURN (127 m) is just under FINAL's lead (128 m). But it should then also strike at 6000 (191 m under 192 m) on any exit heading, and none of about 80 such landings shows it. Not settled.
+- **A second way to skip exists, and the blackbox shows it.** The northwest mission flown again at 4000 (`takeoff-20261224-151720`, 202.6 m off), INAV's own target from the log:
+
+  | Time in the landing approach | Target | INAV's position |
+  | --- | --- | --- |
+  | 0 to 23.837 s | TURN | |
+  | 23.837 s | FINAL | 127.0 m from TURN, 208.4 m from FINAL, 32.0 m/s |
+  | 23.850 s | LAND | 208.8 m from FINAL |
+
+  FINAL was the target for 13 ms. At 208 m it is outside the 128 m lead limit, but the 127.0 m left over from TURN is inside it. That is #12176's defect as its author describes it (the variable itself is not logged; no other rule in the source allows a skip there).
+- That defect depends on timing. It may also have a part in the misses at 6000, where both ways are open. Why it struck in 2 of 2 northwest landings at 4000, and apparently in none of about 80 landings that the replay calls normal, is not known.
+- Flown again at 6000 (`takeoff-20261224-152143`): 152.0 m off. The northwest mission has now missed in 4 of 4 landings, two at each setting. The flash filled up before this landing, so INAV's target is not logged for it.
 - INAV's bearing check (over 100 deg from the leg) does not explain it: the bearing to FINAL was 20 deg off the leg.
 
 ## Limits
@@ -92,5 +102,5 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- See INAV's own target: the blackbox logs it (`navTgtPos`, field group `NAV_POS`, on in our configuration), but the flash is full. Save it, erase it, fly the northwest mission at 6000 and at 4000.
+- Fly the northwest mission on an INAV build that has #12176. Expected from the source: cured at 4000, still missing at 6000. That separates the two ways.
 - Then report it to INAV as a follow-up to #12176.
