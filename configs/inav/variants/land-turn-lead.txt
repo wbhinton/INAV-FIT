@@ -1,0 +1,5 @@
+# Variant: start turns at most 4 s before a waypoint (INAV's default is 6 s).
+# Workaround for PR-005: at 32 m/s the default lead of up to 192 m lets INAV count the
+# landing's final-approach point as reached together with the turn point before it, and
+# land beside the runway. Turns in missions start later too. On trial, 24 Dec 2026.
+set nav_fw_wp_turn_max_lead_time = 4000
