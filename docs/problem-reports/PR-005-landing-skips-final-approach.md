@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in one landing |
+| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -96,7 +96,17 @@ INAV nightly 20261223.554 (`9af67f8`, contains #12176), same configuration and w
 
 - Both came out as expected from the source before the flights. The early-turn check is unchanged in this build.
 - So #12176 is needed but not enough: with the default lead time, FINAL is still skipped when TURN is counted closer to it than the lead distance.
-- One flight each. The nightly is about 300 commits newer than rc2 and differs in other ways too (more bank against wind in turns and loiters, airspeed-based PID scaling on by default), so the loiter exits are not the same as on rc2.
+- **Repeated the same day, in the order 4000, 6000, 6000, 4000:**
+
+  | Run | Setting | FINAL became the target at | and stayed it for | Touchdown off the centreline |
+  | --- | --- | --- | --- | --- |
+  | `takeoff-20261224-162615` | 4000 | 177.0 m | 21.0 s | 0.3 m |
+  | `takeoff-20261224-163223` | 6000 | 127.8 m | 13 ms | 129.6 m |
+  | `takeoff-20261224-163809` | 6000 | 110.0 m | 20 ms | 111.8 m |
+  | `takeoff-20261224-164444` | 4000 | 177.2 m | 21.0 s | 0.4 m |
+
+  In both 4000 repeats INAV disarmed just before the harness counted the aircraft as stopped, so `grade-landing` failed them on the stop alone (harness fault, not INAV's).
+- The nightly is about 300 commits newer than rc2 and differs in other ways too (more bank against wind in turns and loiters, airspeed-based PID scaling on by default), so the loiter exits are not the same as on rc2.
 
 ## Limits
 
@@ -119,6 +129,6 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Repeat both landings on the nightly, and the northeast mission at 4000.
+- The northeast mission on the nightly at 4000, to see that good landings stay good.
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - Report it to INAV as a follow-up to #12176: draft in [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md), for the owner to post.
