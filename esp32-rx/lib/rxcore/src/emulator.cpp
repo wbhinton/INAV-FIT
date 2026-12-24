@@ -112,10 +112,12 @@ void Emulator::reply(Sink& sink, const char* fmt, ...) {
   sink.toHost(line);
 }
 
-void Emulator::begin(uint64_t now_us, Sink& sink) {
+void Emulator::begin(uint64_t now_us, Sink& sink, const char* resetReason) {
+  resetReason_ = resetReason;
   lastHostUs_ = now_us;
   nextRcUs_ = now_us;
-  reply(sink, "HELLO esp32-rx %s proto=%d", kFirmwareVersion, kProtocolVersion);
+  reply(sink, "HELLO esp32-rx %s proto=%d reset=%s", kFirmwareVersion, kProtocolVersion,
+        resetReason_);
 }
 
 uint32_t Emulator::slotPeriodUs() const {
@@ -167,7 +169,8 @@ void Emulator::handleCommand(char** tok, int n, uint64_t now_us, Sink& sink) {
   if (is("HB")) return;  // heartbeat: feeds the watchdog, no reply
 
   if (is("PING") && n == 1) {
-    reply(sink, "OK PING esp32-rx %s proto=%d t=%" PRIu64, kFirmwareVersion, kProtocolVersion, now_us);
+    reply(sink, "OK PING esp32-rx %s proto=%d t=%" PRIu64 " reset=%s", kFirmwareVersion,
+          kProtocolVersion, now_us, resetReason_);
     return;
   }
   if (is("TX") && n == 2) {

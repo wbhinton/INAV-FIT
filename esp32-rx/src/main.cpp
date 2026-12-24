@@ -5,6 +5,7 @@
 // harness lines in and out over native USB CDC, CRSF bytes to and from the
 // FC's UART6 over UART1 on GPIO5 (TX) and GPIO6 (RX) (D-016).
 #include <Arduino.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 
 #include "emulator.h"
@@ -43,6 +44,23 @@ ArduinoSink sink;
 
 uint64_t nowUs() { return static_cast<uint64_t>(esp_timer_get_time()); }
 
+// Why the board last started, as one word for the PING reply.
+const char* resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "poweron";
+    case ESP_RST_EXT: return "pin";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "panic";
+    case ESP_RST_INT_WDT: return "int_wdt";
+    case ESP_RST_TASK_WDT: return "task_wdt";
+    case ESP_RST_WDT: return "wdt";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_USB: return "usb";
+    case ESP_RST_JTAG: return "jtag";
+    default: return "other";
+  }
+}
+
 void readHost() {
   while (Serial.available() > 0) {
     const int c = Serial.read();
@@ -71,7 +89,7 @@ void setup() {
   Serial.begin(115200);      // baud is ignored on native USB CDC
   fcUart.setRxBufferSize(1024);
   fcUart.begin(crsf::kBaud, SERIAL_8N1, kFcRxPin, kFcTxPin);
-  emulator.begin(nowUs(), sink);
+  emulator.begin(nowUs(), sink, resetReason());
 }
 
 void loop() {

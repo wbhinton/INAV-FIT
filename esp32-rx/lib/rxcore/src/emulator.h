@@ -15,7 +15,7 @@
 
 namespace rxcore {
 
-constexpr const char* kFirmwareVersion = "0.2.0";
+constexpr const char* kFirmwareVersion = "0.3.0";
 constexpr int kProtocolVersion = 2;
 
 // ELRS: behave like an ExpressLRS 4.1 receiver at the chosen packet rate (default).
@@ -46,8 +46,9 @@ class Emulator {
  public:
   Emulator();
 
-  // Says hello to the harness; call once at start-up.
-  void begin(uint64_t now_us, Sink& sink);
+  // Says hello to the harness; call once at start-up. resetReason is one word (a string
+  // that stays valid): why the board last started, repeated in every PING reply.
+  void begin(uint64_t now_us, Sink& sink, const char* resetReason = "unknown");
   // One complete line from the harness, without the newline.
   void onHostLine(const char* line, uint64_t now_us, Sink& sink);
   // One byte received from the FC.
@@ -82,6 +83,7 @@ class Emulator {
   Profile profile_ = Profile::Elrs;
   RxState reportedState_ = RxState::Disconnected;
 
+  const char* resetReason_ = "unknown";
   bool txOn_ = false;
   bool log_ = false;
   uint32_t periodUs_ = 0;           // IDEAL: RC frame period
