@@ -16,9 +16,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **ESP32-S3 firmware 0.3.0** reports why the board last started (`PING` ... `reset=`), saved with every run. Flashed on COM3 after a change of USB cable and port; no reset in the first 2 minutes, idle.
 - **Suite `gps-loss-wind-20261224-082810`: nothing flown, 2 rig errors in 33 s.** The ESP32-S3 dropped out in both runs, then about every 6 s (nine more restarts seen from 08:28:58 to 08:29:46). Every restart reports `poweron`: the board loses its supply, or its reset line is pulled low. It is not a firmware crash (`panic`) or a watchdog, and not a detected `brownout`. The new cable and port did not cure it.
 
+- **The ESP32-S3 fails on its own:** with the wires to the FC off, on USB only, it stayed up 29 s after being plugged in and then restarted every 3 to 6 s, always `poweron`; also with its port closed (nine connections in 35 s seen by Windows). So not the FC, its wiring or the harness. Suspects: the board's supply (regulator, USB connector, a solder joint) or its RST line. A longer first run and then shorter ones would fit something heating up; not checked.
+
 ### Next
 
-- ESP32-S3 on the bench: run it from USB alone with the three wires to the FC off, then add them one at a time; look for a loose joint, a short or something touching RST. No flights until it stays up.
+- Replace the ESP32-S3 SuperMini, flash 0.3.0, watch it for several minutes alone and then wired. No flights until then.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - If the pattern is the cause: write a problem report.
 - Takeoff steering, and TC-206's sideways error, as below.
