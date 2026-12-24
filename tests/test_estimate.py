@@ -261,6 +261,8 @@ def failed(rows: list[Row], loss: FaultSpec, metrics: dict[str, float] = TOUCHDO
 
 
 FAR = "max true distance from the safehome in the hold (m)"
+PAST = "touchdown past the 05 threshold (m)"
+BESIDE = "touchdown off the centreline (m)"
 NO_HOLD = "hold above home reached without GPS (s after the loss)"
 
 
@@ -295,8 +297,15 @@ def test_height_bank_and_floor_are_judged_up_to_the_landing_pattern() -> None:
                 for r in flight(LOSS)]  # fmt: skip
 
     assert failed(at_130(elevation_m=990.0), LOSS, {}) == ["altitude change without GPS (m)"]
-    assert failed(at_130(roll_deg=-50.0), LOSS, {}) == ["max bank (deg)"]
+    assert failed(at_130(roll_deg=-50.0), LOSS, {}) == ["max bank, loss to the hold (deg)"]
     assert failed(at_130(agl_m=20.0), LOSS, {}) == ["min AGL before the landing pattern (m)"]
+
+
+def test_bank_in_the_hold_is_recorded_not_judged() -> None:
+    """INAV banks past 45 deg in this loiter with GPS too (TC-101, D-042)."""
+    rows = [replace(r, roll_deg=46.0) if r.nav_state == LAND_SETTLE else r for r in flight(LOSS)]
+    checks, facts = grade(rows, LOSS, {})
+    assert all(c.passed for c in checks) and facts["max bank in the hold (deg)"] == 46.0
 
 
 def test_an_emergency_landing_fails_an_endless_loss() -> None:
@@ -307,17 +316,20 @@ def test_an_emergency_landing_fails_an_endless_loss() -> None:
     names = failed(rows, ENDLESS, {})
     assert "NAV RTH after the loss (s)" in names and NO_HOLD in names
     assert "altitude change without GPS (m)" in names
-    assert names[-3:] == ["touchdown from the safehome (m)", "sink at touchdown (m/s)",
-                          "disarmed by INAV"]  # fmt: skip
+    assert names[-4:] == [PAST, BESIDE, "sink at touchdown (m/s)", "disarmed by INAV"]
 
 
 def test_the_touchdown_is_judged_when_gps_never_returns() -> None:
-    lat, lon = destination(*GE99.aim, 310.0, 400.0)
-    off = {**TOUCHDOWN, "touchdown_lat": lat, "touchdown_lon": lon, "touchdown_vs_ms": -4.0}
-    assert failed(flight(ENDLESS), ENDLESS, off) == [
-        "touchdown from the safehome (m)",
-        "sink at touchdown (m/s)",
-    ]
+    def at(bearing: float, dist_m: float, sink: float = 1.8) -> list[str]:
+        lat, lon = destination(*GE99.aim, bearing, dist_m)
+        spot = {"touchdown_lat": lat, "touchdown_lon": lon, "touchdown_vs_ms": -sink}
+        return failed(flight(ENDLESS), ENDLESS, {**TOUCHDOWN, **spot})
+
+    runway = GE99.bearing_deg
+    assert at(runway, 310.0) == []  # long, but on the runway
+    assert at(runway + 90.0, 20.0) == [BESIDE]  # near the safehome, but beside the runway
+    assert at(runway, 1600.0) == [PAST]
+    assert at(runway - 90.0, 400.0, 4.0) == [BESIDE, "sink at touchdown (m/s)"]
     assert failed(flight(ENDLESS), ENDLESS, {**TOUCHDOWN, "disarmed_by_fc": 0.0}) == [
         "disarmed by INAV"
     ]
@@ -337,11 +349,11 @@ def test_an_endless_fault_survives_the_run_summary(tmp_path: Path) -> None:
     assert load_run(tmp_path)[1] == [parse_fault("gps-loss@40+end")]
 
 
-@pytest.mark.parametrize("name", ["gps-loss-wind", "gps-loss-calm"])
+@pytest.mark.parametrize("name", ["gps-loss-wind", "gps-loss-calm", "gps-loss-calm-refly"])
 def test_the_gps_loss_suites_say_which_wind_they_need(name: str) -> None:
     from harness.suite import load_suite
 
-    want = (5.0, 310.0) if name.endswith("wind") else (0.0, 0.0)
+    want = (5.0, 310.0) if name == "gps-loss-wind" else (0.0, 0.0)
     for entry in load_suite(Path(f"suites/{name}.toml")).entries:
         args = build_parser().parse_args(["--port", "X", "--rx-port", "Y", *entry.args])
         assert args.wind == want and entry.graders == ("estimate",)

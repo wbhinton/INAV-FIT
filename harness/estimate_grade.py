@@ -11,17 +11,19 @@ truth, for a loss long enough to fly home in (``gps-fix-estimation``, D-041):
 | reached the hold | INAV circles above home (its own belief) before GPS returns |
 | true distance | within ``home_radius_m`` of the safehome, from the start of the hold on |
 | altitude | within ``alt_m`` of the altitude at the loss |
-| bank | under ``bank_deg``, to ``after_s`` past the loss |
+| bank | under ``bank_deg`` up to the hold above home (or ``after_s`` past the loss) |
 | floor | at least ``floor_agl_m`` above ground |
 
 All of these stop where INAV starts its landing pattern, which has to bank and
-descend. The distance and altitude checks also stop when GPS returns.
+descend. The distance and altitude checks also stop when GPS returns. The bank check
+ends where the hold starts, as in TC-101 (D-042): INAV banks past 45 deg in that
+loiter with GPS too. The bank in the hold is recorded as a fact.
 
 A loss that never ends (``gps-loss@40+end``, TC-206) is judged on the landing too:
 
 | Check | Pass |
 | --- | --- |
-| touchdown | within ``touchdown_radius_m`` of the safehome |
+| touchdown | on the paved runway: between its ends and its edges (D-046) |
 | sink | under ``sink_ms`` at touchdown |
 | disarmed | by INAV, not by the harness's time limit |
 
@@ -60,7 +62,6 @@ class Envelope:
     bank_deg: float = 45.0
     after_s: float = 30.0
     floor_agl_m: float = 30.0
-    touchdown_radius_m: float = 300.0
     sink_ms: float = 3.0
     edge_s: float = 0.2  # row times and the fault clock differ by a few frames
 
@@ -123,9 +124,9 @@ def grade(
     drift = max((abs(r.elevation_m - ref) for r in out), default=math.inf)
     add("altitude change without GPS (m)", drift, f"<= {env.alt_m:.0f}", drift <= env.alt_m)
     flown = [r for r in rows if start <= r.t_s < landing]
-    bank = max((abs(r.roll_deg) for r in flown if r.t_s <= stop + env.after_s and r.t_s <= down),
-               default=math.inf)  # fmt: skip
-    add("max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
+    banked = [r for r in flown if r.t_s <= stop + env.after_s and r.t_s <= down]
+    bank = max((abs(r.roll_deg) for r in banked if r.t_s < hold), default=math.inf)
+    add("max bank, loss to the hold (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
     low = min((r.agl_m for r in flown), default=0.0)
     add("min AGL before the landing pattern (m)", low, f">= {env.floor_agl_m:.0f}",
         low >= env.floor_agl_m)  # fmt: skip
@@ -136,19 +137,21 @@ def grade(
     if held:
         facts["true distance when the hold starts (m)"] = away(held[0])
         facts["true distance at the end of the hold or loss (m)"] = away(held[-1])
+        facts["max bank in the hold (deg)"] = max(abs(r.roll_deg) for r in banked if r.t_s >= hold)
     facts["flown without GPS (s)"] = lost_until - start
     if endless:
         touched = "touchdown_lat" in metrics
-        miss = math.inf
+        along = across = math.inf
         if touched:
             spot = (metrics["touchdown_lat"], metrics["touchdown_lon"])
-            miss = distance_m(*spot, *home)
+            facts["touchdown from the safehome (m)"] = distance_m(*spot, *home)
             along, across = along_across(GE99, *spot)
-            facts["touchdown past the 05 threshold (m)"] = along
             facts["touchdown right of the centreline (m)"] = across
             facts["touchdown heading (deg)"] = metrics["touchdown_heading_deg"]
-        add("touchdown from the safehome (m)", miss, f"<= {env.touchdown_radius_m:.0f}",
-            miss <= env.touchdown_radius_m)  # fmt: skip
+        add("touchdown past the 05 threshold (m)", along, f"0 to {GE99.length_m:.0f}",
+            0.0 <= along <= GE99.length_m)  # fmt: skip
+        half = GE99.width_m / 2
+        add("touchdown off the centreline (m)", abs(across), f"<= {half:.1f}", abs(across) <= half)
         sink = -metrics["touchdown_vs_ms"] if touched else math.inf
         add("sink at touchdown (m/s)", sink, f"< {env.sink_ms:.1f}", sink < env.sink_ms)
         by_fc = metrics.get("disarmed_by_fc", 0.0)

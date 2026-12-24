@@ -1,0 +1,18 @@
+# TC-206 in calm air twice more (about 12 min): in suite gps-loss-calm-20261223-161823 the
+# ESP32-S3's USB port dropped out in the second of its three flights and ended the suite.
+# FC, X-Plane and arguments as in gps-loss-calm.toml.
+# Run: pixi run suite suites/gps-loss-calm-refly.toml --port COM11 --rx-port COM3
+
+[suite]
+name = "gps-loss-calm-refly"
+run_timeout_s = 900
+max_rig_errors = 2
+
+[[run]]
+test = "TC-206"
+repeat = 2
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "0",
+        "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]
