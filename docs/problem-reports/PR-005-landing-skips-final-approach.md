@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; no fix or workaround flown |
+| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026; no fix or workaround flown |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -42,6 +42,15 @@ The rules above were replayed over the true track of every logged landing with a
 
 The same mission in the same wind without a fault (`takeoff-20261224-064401`) left the loiter at 59 deg, skipped nothing and touched down 2.4 m off.
 
+**Shown without a GPS loss** (24 Dec, same wind, 3D fix in every frame, no fault). Two missions that differ in where INAV starts for home; the replay agrees with both landings:
+
+| Run | Mission | Loiter exit heading | Replay says | Touchdown off the centreline |
+| --- | --- | --- | --- | --- |
+| `takeoff-20261224-143756` | `pr005-ge99-northeast` | 237 deg | FINAL 7.9 s after TURN | 0.7 m, every landing check passed |
+| `takeoff-20261224-144236` | `pr005-ge99-northwest` | 140 deg | FINAL skipped, 172 m away when TURN counted | 154.8 m |
+
+To reproduce: `pixi run takeoff --port COM11 --rx-port COM10 --program mission --mission missions/pr005-ge99-northwest.mission --handover-agl 200 --end land --wind 5,310`, then `pixi run grade-landing`. Flown once.
+
 ## INAV's own fix does not cover this
 
 INAV merged [#12176](https://github.com/iNavFlight/inav/pull/12176) into `maintenance-10.x` on 23 Dec 2026, after rc2: "fixed-wing autoland no longer skips the base leg". Same symptom (55 to 84 m off the centreline in its author's tests), other trigger: after TURN, the early-turn check could compare the *old* distance, left over from TURN, with FINAL's lead distance. It depended on timing. The fix sets the distance afresh.
@@ -54,7 +63,7 @@ Here the *fresh* distance is already too short: 159 to 164 m from FINAL, lead di
 - The replay uses true position. In TC-206 (`takeoff-20261223-175444`) INAV flew on its own estimate, which may differ.
 - It uses today's landing settings for every flight; some 17 Dec landings were flown with others.
 - The 19.5 m of `takeoff-20261223-164129` is not explained by this.
-- No landing without a GPS loss has shown it yet.
+- One flight without a fault shows it so far.
 
 ## Possible workarounds (not flown)
 
@@ -67,6 +76,5 @@ FINAL cannot be skipped this way if the lead distance is under half the distance
 
 ## Next
 
-- Fly a landing without a fault that leaves the loiter on a heading that sets this off.
-- Then the same with the workaround.
-- Report it to INAV as a follow-up to #12176, once it has been shown without a GPS loss.
+- Fly the northwest mission again with the workaround.
+- Report it to INAV as a follow-up to #12176.

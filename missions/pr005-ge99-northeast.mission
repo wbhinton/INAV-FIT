@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mission>
+	<!-- PR-005: out along TC-205's first long leg and no further than TC-205 flew without GPS
+	     (about 1.45 km from the safehome), so that INAV comes home from the northeast with GPS
+	     working. In TC-205's wind (from 310 deg) that made it leave the landing loiter heading
+	     127 to 170 deg and skip FINAL. Not a test case: for the problem report only.
+	     Hand over at 200 m. -->
+	<version value="2.3-pre8"/>
+	<mwp cx="-83.4562315" cy="34.9194749" home-x="-83.4642865" home-y="34.9093503" zoom="15"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9246226" lon="-83.4531737" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+</mission>

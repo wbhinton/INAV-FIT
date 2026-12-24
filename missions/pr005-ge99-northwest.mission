@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mission>
+	<!-- PR-005: ends 800 m northwest of the safehome, so that INAV comes home from there with
+	     GPS working. Coming from the northeast in the same wind (first try, 24 Dec 2026) it left
+	     the landing loiter heading 237 deg, which does not skip FINAL; this aims for about 145.
+	     Not a test case: for the problem report only. Ground logged around WP3: 819 to 836 m
+	     MSL, the runway 819. Hand over at 200 m. -->
+	<version value="2.3-pre8"/>
+	<mwp cx="-83.4562315" cy="34.9194749" home-x="-83.4642865" home-y="34.9093503" zoom="15"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9166605" lon="-83.4681383" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="165"/>
+</mission>
