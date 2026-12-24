@@ -21,9 +21,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Boot-mode test (USB only):** held in its built-in loader the board had no dropout from 08:58:28 to 09:04:20, nearly 6 minutes. Restarted into our firmware on the same connection it dropped out after about 150 s, and again about 16 s later. So the fault shows only with our firmware running: either the board cannot carry the load (the loop is busy all the time), or the firmware causes it. Two short runs, not proof.
 - **`reset=poweron` is ambiguous:** a watchdog reset forced with `esptool` reports `poweron` too (2 of 2), a USB reset `usb`. In Espressif's `reset_reasons.h` power-on, brownout and the super watchdog share one code.
 
+- **It is the board, not our firmware.** Two test builds with none of our code, same USB connection, FC wires off: one that sleeps between prints ran 300 s without a restart; one that loops without pause ran about 5 minutes, then restarted eight times in 49 s (up 3 to 7 s each time); back to the sleeping one, 75 s without a restart. So the board fails when the processor is kept busy, which our firmware does on purpose for frame timing. Which part fails (regulator, solder joint, chip) is not known. Firmware 0.3.0 is back on it.
+
 ### Next
 
-- ESP32-S3: tell board from firmware, with the same firmware on a spare board, or a do-nothing test build on this one. No flights until it stays up.
+- Replace the ESP32-S3 SuperMini: flash 0.3.0, let it run at least 10 minutes on USB alone, then wire it. No flights until then.
 - Then fly `gps-loss-wind` again, and landings on 23 without a fault from different loiter exits.
 - If the pattern is the cause: write a problem report.
 - Takeoff steering, and TC-206's sideways error, as below.
