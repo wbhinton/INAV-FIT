@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the one below, from the source, and the defect INAV fixed in #12176, seen in the blackbox with the workaround on |
+| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in one landing |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -81,6 +81,23 @@ Here the *fresh* distance is already too short: 159 to 164 m from FINAL, lead di
 - Flown again at 6000 (`takeoff-20261224-152143`): 152.0 m off. The northwest mission has now missed in 4 of 4 landings, two at each setting. The flash filled up before this landing, so INAV's target is not logged for it.
 - INAV's bearing check (over 100 deg from the leg) does not explain it: the bearing to FINAL was 20 deg off the leg.
 
+## On a build with INAV's fix
+
+INAV nightly 20261223.554 (`9af67f8`, contains #12176), same configuration and wind, northwest mission, 24 Dec. INAV's own targets from the blackbox:
+
+| | `takeoff-20261224-161058` | `takeoff-20261224-161740` |
+| --- | --- | --- |
+| `nav_fw_wp_turn_max_lead_time` | 6000 (default) | 4000 |
+| Loiter exit heading | 157 deg | 156 deg |
+| FINAL became the target | 128.2 m from FINAL, 190.3 m from TURN, 31.9 m/s | 176.4 m from FINAL, 126.2 m from TURN, 31.8 m/s |
+| Lead limit | 191 m: FINAL already inside it | 127 m: FINAL outside it |
+| LAND became the target | **13 ms later** | 20.1 s later |
+| Touchdown off the centreline | **133.3 m** | 1.1 m |
+
+- Both came out as expected from the source before the flights. The early-turn check is unchanged in this build.
+- So #12176 is needed but not enough: with the default lead time, FINAL is still skipped when TURN is counted closer to it than the lead distance.
+- One flight each. The nightly is about 300 commits newer than rc2 and differs in other ways too (more bank against wind in turns and loiters, airspeed-based PID scaling on by default), so the loiter exits are not the same as on rc2.
+
 ## Limits
 
 - The replay takes the turn angle at FINAL from the aircraft's position (about 125 deg), INAV from the leg (90 deg). At 32 m/s both hit the lead limit, so its results stand.
@@ -102,5 +119,6 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Fly the northwest mission on an INAV build that has #12176. Expected from the source: cured at 4000, still missing at 6000. That separates the two ways.
-- Then report it to INAV as a follow-up to #12176.
+- Repeat both landings on the nightly, and the northeast mission at 4000.
+- Keep our other tests on rc2 at 6000 until INAV's next release candidate.
+- Report it to INAV as a follow-up to #12176: draft in [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md), for the owner to post.

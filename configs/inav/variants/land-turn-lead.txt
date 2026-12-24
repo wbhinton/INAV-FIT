@@ -2,5 +2,6 @@
 # Workaround for PR-005: at 32 m/s the default lead of up to 192 m lets INAV count the
 # landing's final-approach point as reached together with the turn point before it, and
 # land beside the runway. Turns in missions start later too.
-# Flown 24 Dec 2026: does NOT cure it (198 m off in one of two landings). Kept for PR-005 only.
+# Flown 24 Dec 2026: does NOT cure it on 10.0.0-rc2 (198 and 203 m off). On nightly
+# 20261223.554, which has INAV's #12176, it did (1.1 m off, one landing). For PR-005 only.
 set nav_fw_wp_turn_max_lead_time = 4000
