@@ -96,7 +96,7 @@ The protocol is plain text lines over the native USB CDC port, ending in `\n`. A
 
 | Command | Does |
 | --- | --- |
-| `PING` | Reply with firmware version, protocol version, the current time (µs since the board started, for clock alignment) and why it last started (`reset=poweron`, `brownout`, `panic`, `usb`, ...; from 0.3.0) |
+| `PING` | Reply with firmware version, protocol version, the current time (µs since the board started, for clock alignment) and why it last started (`reset=panic`, `usb`, `software`, ...; from 0.3.0). `poweron` can also mean a brownout or an RTC or super watchdog reset |
 | `HB` | Heartbeat. Any line feeds the watchdog; `HB` does nothing else |
 | `TX ON` / `TX OFF` | Start or stop the transmitter (ELRS) or the frames (IDEAL). Off at power-up |
 | `PROFILE ELRS` / `PROFILE IDEAL` | Pick the profile. Default `ELRS` |
