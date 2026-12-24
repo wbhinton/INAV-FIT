@@ -2,9 +2,36 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-23 (evening): First flights home without GPS, calm air
+
+FC back on the G1 test setup (`configs/applied/2026-12-23-skystarsf722hdpro-5.txt`, identical to the 18 Dec snapshot). Surfwing, GE99 runway 05, measured wind 0.38 to 0.41 m/s.
+
+- **Setup check:** TC-101 PASS (`takeoff-20261223-155244`). The TC-205 mission without a fault (`takeoff-20261223-161714`) flew all five waypoints, never below 199 m AGL, and landed; `grade-mission` fails only on 55.6 deg of bank in the first turn (waypoint 1 was 83 deg off), long before TC-205's GPS loss.
+- **TC-205, 3 of 3 PASS** after D-046 (suite `gps-loss-calm-20261223-161823`; two failed as flown, on bank in the hold only). GPS lost 1.4 km out, turned back at up to 1.78 km, hold reached 74 to 75 s after the loss, true position within 195 m of the safehome in the hold, altitude within 0.5 m.
+- **TC-206, 1 of 3 PASS.** All three came home, held 30 s, landed and disarmed by themselves after 153 to 156 s without GPS, sinking 1.8 m/s. The touchdown point varies:
+
+| Run | Right of the centreline (m) | Past the 05 threshold (m) | Verdict |
+| --- | --- | --- | --- |
+| `takeoff-20261223-164129` | 19.5 | 908 | FAIL |
+| `takeoff-20261223-175444` | 49.6 | 629 | FAIL |
+| `takeoff-20261223-175949` | -4.6 (left) | 828 | PASS |
+
+- **Rig fault:** in the second TC-206 flight of the first suite the ESP32-S3's USB port (COM3) failed after 120 s (`ClearCommError`), the first time in a suite. The next run found the FC still armed, disarmed it and stopped, as designed. Nothing in the Windows logs; cause unknown. Flown again in suite `gps-loss-calm-refly-20261223-175032` without a dropout.
+- **D-046:** bank check ends at the hold; TC-206's touchdown is judged against the runway.
+
+- **Suite `gps-loss-wind-20261223-182057`: no takeoff** (5 INVALID, 1 ERROR). With 5 m/s from 310 aloft X-Plane gives 2.2 m/s at the runway; the aircraft swung left past the 30 deg limit in the takeoff roll. In calm air it already swings 24 to 25 deg, with at most 7 % rudder against it (yaw stick limit 300 us, `yaw_rate` 3).
+- **First TC-205 in wind: PASS** (`takeoff-20261223-194313`), with the runway calm: X-Plane's `sim/weather/region` layers at 0 m/s at 900 m MSL and 5 m/s from 310 at 960 m, written over the Web API by a scratch script. `reset_flight` restores the preset wind, so they must be written after each reset. Wind at T0 5.3 m/s from 312. Flew home about 100 m further downwind than in calm air (110 to 130 m right of the runway line, calm 13 to 46), hold reached 66.7 s after the loss, at most 202 m from the safehome; bank in the hold 55.7 deg (calm 45).
+- **Its landing, with GPS back, touched down 155 m beside the runway.** INAV landed on 23, reached the final about 380 m off the line and was still closing on it at 25 deg at touchdown. Not known: GPS loss, the wind aloft and calm below, or the runway 23 pattern itself. Needs the same flight without a fault.
+
+### Next
+
+- Write the wind layers from the harness after the reset, then a TC-205 flight without a fault in that wind, then `gps-loss-wind`.
+- Takeoff steering: more rudder in the roll, as a job of its own.
+- Compare INAV's estimate with truth through the TC-206 landings to see where the sideways error builds up.
+
 ## 2026-12-23: Review of the results, and two GPS-loss tests prepared
 
-No flights.
+No harness flights; three by hand with the Simple Cub.
 
 - **Checked in the logs, GPS loss (TC-201):** with `gps-fix-estimation` the return home goes to the safehome, not the arming point 584 m away. RTH began about 340 m from the safehome, a trip of about 18 s, and GPS came back about 4.5 s into the 30 s hold, so no landing has been flown without GPS.
 - **TC-302 shows detection only:** true airspeed stayed between 31.7 and 32.4 m/s in all five G1 runs (limits 15 and 45), with no visible upset. Check how INAV uses airspeed in our configuration before flying TC-301 and TC-303.

@@ -25,3 +25,5 @@ Thumbs.db
 inav-hitl-fault-injection.zip
 # FreeCAD backups
 *.FCBak
+# Third-party X-Plane aircraft: no permission to redistribute (D-045)
+/models/
