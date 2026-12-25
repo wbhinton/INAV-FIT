@@ -1,0 +1,19 @@
+# IMU mode rig check on its own (TC-004), about 6 min. Look at it before flying the
+# fault runs in suites/imu.toml: if INAV's own attitude is off here, they say nothing.
+# FC: the test setup plus the gyro-filters-off variant (PR-006).
+#   pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99
+#   --variant gps-fix-estimation --variant gyro-filters-off (it asks before saving).
+# Run: pixi run suite suites/imu-check.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "imu-check"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-004"
+repeat = 2
+args = ["--use-imu", "--handover-agl", "60", "--test-seconds", "120"]
+report = ["rig"]  # not counted: its FC roll, pitch and heading errors are what we want

@@ -1,0 +1,17 @@
+# Pitot reported failed in the loiter (TC-302), about 10 min: the runs of suites/g1.toml
+# on their own, to confirm a change of the pitot setup (D-053).
+# Run: pixi run suite suites/pitot-fail.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "pitot-fail"
+run_timeout_s = 600
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-302: pitot reported failed for 30 s, 15 s after T0 in the loiter.
+[[run]]
+test = "TC-302"
+repeat = 5
+args = ["--handover-agl", "60", "--test-seconds", "75", "--fault", "pitot-fail@15+30"]
+graders = ["fault"]

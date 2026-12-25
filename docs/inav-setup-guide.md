@@ -82,7 +82,7 @@ The baseline changes five values from INAV's own defaults, chosen so a failsafe 
 | `nav_wp_radius` (cm) | 1500 | 100 | A 1 m radius is too tight for a fixed wing to hit reliably |
 | `nav_fw_cruise_thr` / `min_thr` / `max_thr` | 1600 / 1200 / 2000 | 1400 / 1200 / 1700 | Values the Surfwing already flies well with in XITL |
 
-Sensor settings in the baseline: GPS feature on, barometer on AUTO (the board's own baro, overwritten by the simulator), compass off, pitot `VIRTUAL` so INAV has an airspeed sensor that the simulator can feed and fail.
+Sensor settings in the baseline: GPS feature on, barometer on AUTO (the board's own baro, overwritten by the simulator), compass off, pitot `MSP` so INAV has an airspeed sensor that the simulator can feed and fail. It needs no real sensor, and unlike `VIRTUAL` it keeps INAV's blocked-pitot check on (D-053).
 
 ## Config variants
 
@@ -93,6 +93,8 @@ A variant file changes one behaviour on top of the baseline, so a test can compa
 | `variants/fs-procedure-land.txt` | `failsafe_procedure = LAND` | RC loss with land-in-place instead of RTH |
 | `variants/dead-reckoning-on.txt` | `inav_allow_dead_reckoning = ON` | None so far: no effect on a GPS loss in flight |
 | `variants/gps-fix-estimation.txt` | `inav_allow_gps_fix_estimation = ON`, `nav_rth_fs_landing_delay = 30` | TC-201: return home on an estimated position, and hold above home for 30 s before a failsafe landing |
+| `variants/pitot-virtual.txt` | `pitot_hardware = VIRTUAL` | TC-303 without INAV's blocked-pitot check |
+| `variants/gyro-filters-off.txt` | gyro low-pass, dynamic notch and Kalman filter off | IMU tests only (TC-004, TC-401, TC-402): in HITL INAV filters each simulated gyro sample many times (PR-006) |
 | `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
 | `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
 

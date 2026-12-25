@@ -36,10 +36,10 @@ The low-pass (`gyro_main_lpf_hz = 25`) is thus applied many times to each sample
 
 ## Not explained
 
-- How much each filter (low-pass, dynamic notch) contributes.
+- How much each filter contributes. Three run on our setup: the low-pass, the dynamic notch and the Kalman filter (`setpoint_kalman_enabled`, on by default).
 - What starts the sudden roll 20 to 40 s after T0.
 
 ## Next
 
-- Fly TC-004 with the gyro filters off, in a config variant for IMU tests only (FC write, owner). If the lag goes, the cause is confirmed.
+- Fly TC-004 with the gyro filters off, in the `gyro-filters-off` variant, for IMU tests only (suite `imu-check`). If the lag goes, the cause is confirmed.
 - Then TC-401 and TC-402 again.

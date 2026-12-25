@@ -70,7 +70,7 @@ class SensorConfig:
     """Choices about what the simulated sensors report."""
 
     use_imu: bool = False  # True: INAV runs its own AHRS (needed for IMU faults)
-    airspeed: bool = True  # report airspeed (pitot_hardware = VIRTUAL)
+    airspeed: bool = True  # report airspeed (pitot_hardware = MSP, D-053)
     gps_rate_hz: float = 5.0
     gps_sats: int = 12
     vel_ned: VelNedMode = VelNedMode.TRUE

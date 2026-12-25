@@ -32,7 +32,8 @@ serial 2 2048 115200 115200 0 115200
 feature GPS
 set baro_hardware = AUTO
 set mag_hardware = NONE
-set pitot_hardware = VIRTUAL
+# MSP needs no sensor. Unlike VIRTUAL it keeps INAV's blocked-pitot check on (D-053).
+set pitot_hardware = MSP
 
 # --- Mixer: Flying Wing (elevons on servo outputs 1 and 2, motor on output 1) ---
 mmix reset

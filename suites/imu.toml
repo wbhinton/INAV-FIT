@@ -1,7 +1,8 @@
 # IMU faults (about 40 min). They need HITL_USE_IMU (--use-imu): INAV then runs its
 # own AHRS from the simulated gyro and accelerometer instead of taking X-Plane's
-# attitude. That mode has not been flown on this bridge yet, so TC-004 flies it
-# without a fault first: if TC-004 fails, the fault runs say nothing.
+# attitude. TC-004 flies that mode without a fault first: if it fails, the fault runs
+# say nothing. FC: the test setup plus the gyro-filters-off variant (PR-006); fly
+# suites/imu-check.toml on it before this one.
 # Run: pixi run suite suites/imu.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]

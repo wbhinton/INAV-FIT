@@ -1,9 +1,10 @@
 # Pitot draining to zero in the loiter (TC-303, D-052), about 9 min. Fly it on two FC setups:
-# - the test setup (pitot_hardware = VIRTUAL): INAV has no pitot check, so this shows
-#   what the fault does;
-# - with the pitot-msp variant on top: INAV must reject the reading and fly on its estimate.
+# - the test setup (pitot_hardware = MSP, D-053): INAV must reject the reading and fly
+#   on its estimate;
+# - with the pitot-virtual variant on top: INAV has no pitot check, so this shows what
+#   the fault does.
 #   pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99
-#   --variant gps-fix-estimation --variant pitot-msp (it asks before saving).
+#   --variant gps-fix-estimation --variant pitot-virtual (it asks before saving).
 # The grader reads the setup from the FC snapshot, so fly with --check-config.
 # Run: pixi run suite suites/pitot-drain.toml --port COM11 --rx-port COM10 --check-config
 

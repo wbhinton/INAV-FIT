@@ -1,0 +1,8 @@
+# Variant: no gyro filters, for IMU tests only (TC-004, TC-401, TC-402; PR-006).
+# In HITL gyroFilter() runs in every loop on a sample the simulator refreshes only
+# every 20 ms, so each filter is applied to its own output many times
+# (sensors/gyro.c). The simulated gyro has no noise that needs filtering.
+# INAV's other gyro filters, LULU and RPM, are off by default.
+set gyro_filter_mode = OFF
+set dynamic_gyro_notch_enabled = OFF
+set setpoint_kalman_enabled = OFF
