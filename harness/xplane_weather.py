@@ -10,6 +10,9 @@ air and flies the test, from the handover at 200 m AGL up, in the wind:
 | ``CALM_BELOW_M`` to ``FULL_ABOVE_M`` | rising (X-Plane blends the two layers) |
 | above | SPEED from FROM, no gusts, no turbulence |
 
+With ``--wind-to-ground`` all three layers carry the wind (D-048): for winds along
+the runway only. X-Plane itself still slows it near the ground.
+
 ``--wind 0`` makes every layer calm. ``reset_flight`` brings the loaded flight's
 own weather back a few seconds later, so the layers are written after the reset
 and must then stay put for ``hold_s``; if X-Plane undoes them they are written
@@ -126,15 +129,17 @@ def set_wind(
     timeout_s: float = 30.0,
     hold_s: float = 5.0,
     calm_ms: float = 0.3,
+    to_ground: bool = False,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> WindResult:
-    """Write the layers and wait until they have held for ``hold_s`` and the air is
-    still (under ``calm_ms``) where the aircraft stands."""
+    """Write the layers and wait until they have held for ``hold_s`` and, unless
+    the wind goes ``to_ground``, the air is still (under ``calm_ms``) at the aircraft."""
     base = ground_msl_m + CALM_BELOW_M
     full = ground_msl_m + FULL_ABOVE_M
     altitudes = (base, full, full + 1000.0)
-    speeds = (0.0, speed_ms, speed_ms)
+    speeds = (speed_ms if to_ground else 0.0, speed_ms, speed_ms)
+    calm_here = not to_ground or speed_ms == 0.0
     directions = (from_deg,) * 3
     t0 = clock()
     since: float | None = None
@@ -161,7 +166,7 @@ def set_wind(
                 writes += 1
             else:
                 here = api.get(AT_AIRCRAFT)
-                if not isinstance(here, float) or here > calm_ms:
+                if not isinstance(here, float) or (calm_here and here > calm_ms):
                     since, why = None, f"wind at the aircraft is {here} m/s, not calm"
                 elif since is None:
                     since = clock()

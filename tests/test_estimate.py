@@ -228,6 +228,7 @@ ENDLESS = FaultSpec("gps-loss", 85.0, math.inf)
 TOUCHDOWN = {
     "touchdown_lat": GE99.aim[0], "touchdown_lon": GE99.aim[1], "touchdown_heading_deg": 40.0,
     "touchdown_vs_ms": -1.8, "disarmed_by_fc": 1.0, "wind_ms": 5.0, "wind_from_deg": 310.0,
+    "stop_lat": GE99.aim[0], "stop_lon": GE99.aim[1],
 }  # fmt: skip
 
 
@@ -333,6 +334,8 @@ def test_the_touchdown_is_judged_when_gps_never_returns() -> None:
     assert failed(flight(ENDLESS), ENDLESS, {**TOUCHDOWN, "disarmed_by_fc": 0.0}) == [
         "disarmed by INAV"
     ]
+    rolling = {k: v for k, v in TOUCHDOWN.items() if k != "stop_lat"}
+    assert failed(flight(ENDLESS), ENDLESS, rolling) == ["stopped before the disarm"]
 
 
 def test_a_run_that_ended_early_fails() -> None:
@@ -357,6 +360,16 @@ def test_the_gps_loss_suites_say_which_wind_they_need(name: str) -> None:
     for entry in load_suite(Path(f"suites/{name}.toml")).entries:
         args = build_parser().parse_args(["--port", "X", "--rx-port", "Y", *entry.args])
         assert args.wind == want and entry.graders == ("estimate",)
+
+
+def test_the_headwind_suite_warms_inav_up_before_it_takes_gps_away() -> None:
+    from harness.suite import load_suite
+
+    entries = load_suite(Path("suites/gps-loss-headwind.toml")).entries
+    parsed = [build_parser().parse_args(["--port", "X", "--rx-port", "Y", *e.args])
+              for e in entries]  # fmt: skip
+    assert all(a.wind == (5.0, 40.0) and a.wind_to_ground for a in parsed)
+    assert not parsed[0].fault and [f.kind for f in parsed[1].fault] == ["gps-loss"]
 
 
 def test_hover_above_home_counts_as_the_hold() -> None:

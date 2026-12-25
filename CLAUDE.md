@@ -89,7 +89,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-rig runs/<run>` | Grade a rig self-check run (TC-000, `--start-mode cruise --handover-agl 200 --test-seconds 60`, D-043) |
 | `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
 | `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |
-| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `g1`, `g1-refly`, `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors`, `gps-loss-calm`, `gps-loss-calm-refly`, `gps-loss-wind` |
+| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `g1`, `g1-refly`, `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors`, `gps-loss-calm`, `gps-loss-calm-refly`, `gps-loss-wind`, `gps-loss-headwind` |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 

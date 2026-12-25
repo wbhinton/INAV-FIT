@@ -1,0 +1,29 @@
+# TC-206 in a wind that blows down to the ground (D-048). About 35 min.
+# 5 m/s from 40 deg true, straight down runway 05, so takeoffs and landings stay possible.
+# The first flight keeps GPS: INAV's wind estimate starts at zero after an FC start (which
+# --check-config causes) and needs a flight to settle. Do not restart the FC after it.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05. Leave its window alone during the runs.
+# Run: pixi run suite suites/gps-loss-headwind.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "gps-loss-headwind"
+run_timeout_s = 900
+max_rig_errors = 2
+
+# Warm-up, GPS on throughout; its landing is the reference for the ones below.
+[[run]]
+test = "TC-003"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--wind", "5,40", "--wind-to-ground"]
+report = ["landing"]
+
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "5,40",
+        "--wind-to-ground", "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]

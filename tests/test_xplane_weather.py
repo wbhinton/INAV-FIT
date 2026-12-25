@@ -65,6 +65,14 @@ def test_calm_on_the_runway_and_wind_above() -> None:
     assert all(a < b for a, b in pairwise(result.altitudes_msl_m))
 
 
+def test_a_wind_to_the_ground_fills_the_lowest_layer_too() -> None:
+    xp = FakeXPlane()
+    result = set_wind(xp, 5.0, 40.0, 819.0, clock=lambda: xp.t, sleep=xp.sleep, to_ground=True)
+    assert result.ok and result.speeds_ms == (5.0, 5.0, 5.0)
+    assert xp.refs[wx.SPEED] == [5.0, 5.0, 5.0, -0.5]
+    assert xp.refs[wx.DIRECTION] == [40.0, 40.0, 40.0, 0.0]
+
+
 def test_calm_means_calm_at_every_height() -> None:
     xp = FakeXPlane()
     assert run(xp, 0.0, 0.0).ok

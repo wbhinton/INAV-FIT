@@ -376,6 +376,12 @@ def build_parser() -> argparse.ArgumentParser:
         " in X-Plane after the reset, calm near the ground (D-047); INVALID at T0 without it",
     )
     parser.add_argument(
+        "--wind-to-ground",
+        action="store_true",
+        help="let the --wind blow down to the runway instead of ending above it (D-048): only"
+        " for winds along the runway",
+    )
+    parser.add_argument(
         "--actuator-fault",
         action="append",
         default=[],
@@ -505,12 +511,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
             return 1
         ground_m = standing.rpos.elevation_m - standing.rpos.agl_m
-        wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m)
+        wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m,
+                            to_ground=args.wind_to_ground)  # fmt: skip
         if not wind_set.ok:
             print(f"X-Plane wind not set: {wind_set.reason}", file=sys.stderr)
             return 1
+        low = "the same" if args.wind_to_ground else "calm"
         print(f"X-Plane wind: {args.wind[0]:.1f} m/s from {args.wind[1]:.0f} above"
-              f" {wind_set.altitudes_msl_m[1]:.0f} m MSL, calm below"
+              f" {wind_set.altitudes_msl_m[1]:.0f} m MSL, {low} below"
               f" {wind_set.altitudes_msl_m[0]:.0f} m, set in {wind_set.seconds:.1f} s"
               f" ({wind_set.writes} writes)")  # fmt: skip
 

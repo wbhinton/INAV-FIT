@@ -25,7 +25,7 @@ A loss that never ends (``gps-loss@40+end``, TC-206) is judged on the landing to
 | --- | --- |
 | touchdown | on the paved runway: between its ends and its edges (D-046) |
 | sink | under ``sink_ms`` at touchdown |
-| disarmed | by INAV, not by the harness's time limit |
+| disarmed | by INAV once the aircraft has stopped, not earlier and not by the time limit |
 
 The wind is not judged here: a run flown with ``--wind`` is INVALID at T0 if the
 wind is wrong (``harness.runway``). The numbers are guesses (``docs/requirements.md``).
@@ -156,6 +156,9 @@ def grade(
         add("sink at touchdown (m/s)", sink, f"< {env.sink_ms:.1f}", sink < env.sink_ms)
         by_fc = metrics.get("disarmed_by_fc", 0.0)
         add("disarmed by INAV", by_fc, "== 1", by_fc == 1.0)
+        if by_fc == 1.0:  # the sequence notes the stop, or a disarm at walking pace, as stop_lat
+            stopped = float("stop_lat" in metrics)
+            add("stopped before the disarm", stopped, "== 1", stopped == 1.0)
     return checks, facts
 
 
