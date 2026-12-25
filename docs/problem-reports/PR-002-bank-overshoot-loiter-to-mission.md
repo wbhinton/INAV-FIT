@@ -6,7 +6,7 @@
 | Found | 18 Dec 2026, first TC-001 flights |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `4dfd4a0` and `ce87966`, each with uncommitted changes |
-| Affects | TC-005 (mission started in a turn); TC-001 until D-040 |
+| Affects | TC-005 (mission started in a turn); TC-001 until D-040; probably TC-203 (a position jump during a turn) |
 
 ## What happens
 
@@ -58,6 +58,18 @@ Same mission and settings, one flight each (`suite-tc001-split-20261218-194605`)
 ## Who is affected
 
 Any mission started or resumed with the course 30 to 150 deg off the first leg, from a loiter or not.
+
+## Probably also: a position jump during a turn (TC-203)
+
+In TC-203 a GPS drift of 60 m ends during the turn onto the last leg. The bank falls from 35 to about 19 deg, then rises to 54.8 to 55.2 deg about 2.7 s after the jump (six flights, 25 Dec 2026). The same replay, with a circle planned 0.1 to 0.5 s after the jump, starts 26 to 31 m outside it:
+
+| | Peak bank, six flights |
+| --- | --- |
+| Flown | 54.8 to 55.2 deg, 72.7 to 72.8 s after T0 |
+| Replay | 54.6 to 54.9 deg, 72.6 to 72.8 s |
+| Replay without the distance term | 41.2 to 42.1 deg |
+
+The time of the peak says more than its size, which the 55 deg cap limits. What makes INAV plan the turn again there was not found in the source. A log with `debug_mode = FW_TURN` would show it.
 
 ## Workaround
 

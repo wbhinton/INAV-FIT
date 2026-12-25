@@ -49,9 +49,9 @@ Both took off and held the loiter for 120 s. Largest FC attitude errors in the l
 
 - How much each filter contributes. Three run on our setup: the low-pass, the dynamic notch and the Kalman filter (`setpoint_kalman_enabled`, on by default).
 - What started the sudden roll 20 to 40 s after T0 with the filters on. It did not happen in the two flights without them.
-- What the repeated filtering does to runs without `--use-imu`, whose rate control reads the same gyro. Not measured.
+- What the repeated filtering does to runs without `--use-imu`, whose rate control reads the same gyro. In TC-203 next to nothing: peak bank 55.1 to 55.2 deg with the filters off, 54.8 to 55.0 with them on. Other tests were not compared.
 
 ## Next
 
 - Done: TC-401 and TC-402 have valid results on the `gyro-filters-off` variant (progress log, 25 Dec 2026).
-- Fly a test without `--use-imu` with the filters off and compare: TC-203.
+- Report upstream (owner).

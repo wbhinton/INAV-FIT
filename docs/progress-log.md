@@ -53,14 +53,15 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - **TC-401 and TC-402 on that setup (`imu-faults-refly-20261225-120711`), the first valid results:**
   - TC-401 (gyro roll drift, 1 deg/s per minute) **0 of 2**: the attitude error passes the 5 deg limit 130 s into the drift, at a bias of 2.2 deg/s, and grows to 13.1 and 12.9 deg by the end (5 deg/s). INAV does not remove the bias, and nothing we log shows a warning (not checked further). It kept flying the loiter, with bank under 44 deg and altitude up to about 7 m above the start. When the drift stopped the error was under 5 deg again in 3.7 s, but the aircraft lost 11 m on the way.
   - TC-402 (accelerometer off by 50 mg) **2 of 2**: at most 3.4 and 2.8 deg, about the 3 deg that 50 mg of false tilt amounts to.
+- **The gyro filters do not cause TC-203's 55 deg.** Flown again with them off (`tc203-filters-off-20261225-122407`): 0 of 3, peak bank 55.1 to 55.2 deg against 54.8 to 55.0 this morning, and the same peaks elsewhere in the mission within 0.7 deg. So PR-006 hardly matters for this mission without `--use-imu`; other tests were not compared. The pitot type differed too (`MSP`, this morning `VIRTUAL`), with a good reading throughout.
+- **TC-203 fits PR-002's defect (`fwArcPlanCornerTurn`), replayed on all six flights.** When the drift ends in the middle of a turn, the bank falls from 35 to about 19 deg and then builds up again, as if INAV started a new turn there. A circle planned at that moment leaves the aircraft 26 to 31 m outside it. The replay then peaks at 54.6 to 54.9 deg, within 0.1 s of the flights, and at 41 to 42 deg without the term for distance outside the circle. Not proven: the peak is close to INAV's 55 deg cap in any case, and what makes INAV start afresh was not found in the source.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
 
 - TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
-- PR-006: does the repeated gyro filtering also change runs without `--use-imu`? Compare the same test with the filters on and off.
 - TC-301 needs `apa_pow` to mean anything: on hold.
-- TC-203: replay PR-002's arc law on these logs.
+- TC-203: one flight with `debug_mode = FW_TURN` and the blackbox on, to see whether INAV really plans the turn afresh when the drift ends, and why (FC write, owner).
 - TC-206, PR-005 and the disarm report as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
