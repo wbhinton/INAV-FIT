@@ -18,7 +18,7 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 
 ### Flown
 
-50 runs, no rig errors, and no ESP32-S3 restart (its clock ran on through all of them). FC on `configs/applied/2026-12-24-skystarsf722hdpro-7.txt`, for TC-601 on `2026-12-25-skystarsf722hdpro.txt` (the same plus `battery-sim`), checked before each suite, calm air. A fan on its own supply now cools the FC and the ESP32-S3.
+56 runs, no rig errors, and no ESP32-S3 restart (its clock ran on through all of them). FC on `configs/applied/2026-12-24-skystarsf722hdpro-7.txt`, for TC-601 on `2026-12-25-skystarsf722hdpro.txt` (the same plus `battery-sim`), for the second TC-303 set on `2026-12-25-skystarsf722hdpro-2.txt` (`pitot-msp` instead), checked before each suite, calm air. A fan on its own supply now cools the FC and the ESP32-S3.
 
 | Test | PASS | Suite |
 | --- | --- | --- |
@@ -33,6 +33,8 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 | TC-111 bad CRC | 4 of 4 | same |
 | TC-112 wrong channel values | 9 of 11, 11 of 11 regraded (D-051) | same |
 | TC-601 battery sag | 2 of 2 | `battery-20261225-090159` |
+| TC-303 pitot drained, `VIRTUAL` | 3 of 3 | `pitot-drain-20261225-101503` |
+| TC-303 pitot drained, `MSP` | 3 of 3 | `pitot-drain-20261225-102331` |
 
 - **TC-108's first two flights ended in an emergency landing that our own test asked for.** Its chatter step alternated CRUISE and POSHOLD every 0.1 s, and five POSHOLD cycles are INAV's manual emergency landing (`checkManualEmergencyLandingControl`). The step now flips CRUISE alone. Recorded: ARM off for 1 s in flight disarms, and INAV re-arms about 1 s after the switch is back on.
 - **TC-501:** at most 43 deg of bank and 1.2 m of altitude lost with the left aileron held at 5 deg.
@@ -41,13 +43,18 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - **TC-109 to TC-111:** up to 70 % random loss, short bursts and half the frames bad never failed safe, bank at most 1.2 deg. 95 % loss failed safe after 3.1 and 3.5 s, long bursts after 3.0 and 3.1 s, all frames bad after 0.73 s. Control came back within 0.1 s of the stick moving each time.
 - **TC-112's two failures are the limit, not INAV:** throttle at 2159 us failed safe after 1.02 and 1.05 s (limit 1.0). INAV first holds an invalid flight channel for 300 ms (`MAX_INVALID_RX_PULSE_TIME`), then its 0.7 s starts. The limit for this case is now 1.3 s (owner, D-051), and both runs pass regraded. A roll stick stuck at 1600 us gave 7 deg of bank.
 - **TC-601:** WARNING 43.7 and 43.5 s into the sag, CRITICAL 55.7 and 55.5 s, about 1.5 s after the sent voltage passed 10.5 and 9.9 V. INAV stayed armed in NAV POSHOLD, and the state went back to OK when the voltage did.
-- **Pitot, read in the rc2 source, not flown.** `pitot_hardware = MSP` turns the blocked-pitot check on: ten bad readings (about 0.2 s) outside 30 to 200 % of the GPS-and-wind estimate, and INAV flies on that estimate until 2 s of good readings. So it can catch TC-303 (drained to zero) but not TC-301: a reading frozen near cruise speed stays inside that band. Correction to the preparation notes: airspeed does matter without `apa_pow`, in turns. TURN ASSIST divides by it (limited to 3 to 60 m/s), so a pitot reading zero asks for about ten times the turn rate. The climb of TC-301 and TC-303 is straight and does not show that; a loiter would.
+- **TC-303, in the loiter (D-052): INAV's blocked-pitot check works, and the aircraft survives without it.** Both sets fly the same until the reading falls to 30 % of true, 7 s into the drain, with the yaw command growing from about -28 to -89.
+  - `VIRTUAL`: INAV flies on 0 m/s to the end of the fault. Yaw stays at -92, true airspeed falls from 32.2 to 30.7 m/s, altitude moves by up to 2.8 m, and the nose dips 4 deg when the reading comes back.
+  - `MSP`: about 0.2 s after the 30 % point INAV switches to its own estimate (32.3 m/s, true 32.2) and yaw returns to -30. Altitude moves by up to 1.4 m, and the end of the fault passes without a bump.
+  - The check leaves a gap: down to 30 % a wrong reading is believed, with up to three times the normal yaw command. The yaw command drives a rudder in the X-Plane model, so an aircraft with another rudder, or none, may react differently. Calm air only.
+- **Pitot, read in the rc2 source before those flights.** `pitot_hardware = MSP` turns the blocked-pitot check on: ten bad readings (about 0.2 s) outside 30 to 200 % of the GPS-and-wind estimate, and INAV flies on that estimate until 2 s of good readings. So it can catch TC-303 (drained to zero) but not TC-301: a reading frozen near cruise speed stays inside that band. Correction to the preparation notes: airspeed does matter without `apa_pow`, in turns. TURN ASSIST divides by it (limited to 3 to 60 m/s), so a pitot reading zero asks for about ten times the turn rate. The climb of TC-301 and TC-303 is straight and does not show that; a loiter would.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
 
 - PR-006: TC-004 with the gyro filters off (FC write, owner).
-- TC-303 (owner): move it to the loiter and fly it with `pitot_hardware = VIRTUAL` (no check) and `MSP` (check on); log INAV's own airspeed (`MSP2_INAV_AIR_SPEED`) to see it switch to the estimate. TC-301 needs `apa_pow` to mean anything: leave it on hold.
+- Owner: make `pitot_hardware = MSP` part of the baseline? It is on the FC now. The G1 runs and all others before TC-303 flew on `VIRTUAL`.
+- TC-301 needs `apa_pow` to mean anything: on hold.
 - TC-203: replay PR-002's arc law on these logs.
 - TC-206, PR-005 and the disarm report as listed under 24 Dec.
 
