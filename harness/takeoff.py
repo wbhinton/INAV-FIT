@@ -77,7 +77,13 @@ from harness.runway import (
 from harness.rx_link import RxLink, RxLinkError
 from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
-from harness.xplane_reset import GE99_05, parse_start, reset_flight, start_error
+from harness.xplane_reset import (
+    GE99_05,
+    parse_start,
+    place_aircraft,
+    reset_flight,
+    start_error,
+)
 from harness.xplane_weather import WebApi, WindResult, set_wind
 
 AFTER_FAULT_S = 5.0  # a return home is watched this long after GPS and the like come back
@@ -428,6 +434,51 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _prepare_xplane(
+    args: argparse.Namespace, xplane_addr: tuple[str, int]
+) -> tuple[TruthSample, WindResult | None] | None:
+    """Step 1: reset the flight, set the wind, and say where the aircraft stands then.
+    None, with the reason printed, if X-Plane did not do it."""
+    if not args.no_reset:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reset_sock:
+            reset_sock.bind(("0.0.0.0", 0))
+            with TruthReader(reset_sock, xplane_addr) as reset_reader:
+                reset = reset_flight(reset_reader, lambda p: reset_sock.sendto(p, xplane_addr))
+        if not reset.ok:
+            print(f"X-Plane reset failed: {reset.reason}", file=sys.stderr)
+            return None
+        print(f"X-Plane reset: aircraft at rest on the runway after {reset.seconds:.1f} s")
+    standing = _read_truth(xplane_addr)
+    if standing is None:
+        return None
+    if args.wind is None:
+        return standing, None
+    ground_m = standing.rpos.elevation_m - standing.rpos.agl_m
+    wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m,
+                        to_ground=args.wind_to_ground)  # fmt: skip
+    if not wind_set.ok:
+        print(f"X-Plane wind not set: {wind_set.reason}", file=sys.stderr)
+        return None
+    low = "the same" if args.wind_to_ground else "calm"
+    print(f"X-Plane wind: {args.wind[0]:.1f} m/s from {args.wind[1]:.0f} above"
+          f" {wind_set.altitudes_msl_m[1]:.0f} m MSL, {low} below"
+          f" {wind_set.altitudes_msl_m[0]:.0f} m, set in {wind_set.seconds:.1f} s"
+          f" ({wind_set.writes} writes)")  # fmt: skip
+    standing = _read_truth(xplane_addr)
+    return None if standing is None else (standing, wind_set)
+
+
+def _read_truth(xplane_addr: tuple[str, int]) -> TruthSample | None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("0.0.0.0", 0))
+        with TruthReader(sock, xplane_addr) as reader:
+            reader.subscribe()
+            sample = reader.read(2.0)
+    if sample is None:
+        print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
+    return sample
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     defaults = RunwayConfig()
     link_defaults = LinkLossConfig()
@@ -491,36 +542,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # Step 1, before either serial port is open: the reset takes 10-25 s, and
     # nothing may sit unread meanwhile (the ESP32-S3 stopped answering after it).
-    if not args.no_reset:
-        reset_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        reset_sock.bind(("0.0.0.0", 0))
-        with TruthReader(reset_sock, xplane_addr) as reset_reader:
-            reset = reset_flight(reset_reader, lambda p: reset_sock.sendto(p, xplane_addr))
-        if not reset.ok:
-            print(f"X-Plane reset failed: {reset.reason}", file=sys.stderr)
-            return 1
-        print(f"X-Plane reset: aircraft at rest on the runway after {reset.seconds:.1f} s")
     wind_set: WindResult | None = None
-    if args.wind is not None:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ground_sock:
-            ground_sock.bind(("0.0.0.0", 0))
-            with TruthReader(ground_sock, xplane_addr) as ground_reader:
-                ground_reader.subscribe()
-                standing = ground_reader.read(2.0)
-        if standing is None:
-            print("No data from X-Plane. Is a flight loaded?", file=sys.stderr)
-            return 1
-        ground_m = standing.rpos.elevation_m - standing.rpos.agl_m
-        wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m,
-                            to_ground=args.wind_to_ground)  # fmt: skip
-        if not wind_set.ok:
-            print(f"X-Plane wind not set: {wind_set.reason}", file=sys.stderr)
-            return 1
-        low = "the same" if args.wind_to_ground else "calm"
-        print(f"X-Plane wind: {args.wind[0]:.1f} m/s from {args.wind[1]:.0f} above"
-              f" {wind_set.altitudes_msl_m[1]:.0f} m MSL, {low} below"
-              f" {wind_set.altitudes_msl_m[0]:.0f} m, set in {wind_set.seconds:.1f} s"
-              f" ({wind_set.writes} writes)")  # fmt: skip
+
+    def attempt() -> TruthSample | None:
+        nonlocal wind_set
+        placed = _prepare_xplane(args, xplane_addr)
+        if placed is None:
+            return None
+        sample, wind_set = placed
+        return sample
+
+    if (not args.no_reset or args.wind is not None) and place_aircraft(
+        attempt, args.start, tries=1 if args.no_reset else 3
+    ) is None:
+        return 1
 
     try:
         rx = RxLink(open_rx(args.rx_port))

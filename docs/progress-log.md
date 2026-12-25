@@ -81,7 +81,10 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - TC-206: more landings in this wind, one of them logged, then decide with the owner whether 7.6 m is a fair limit for a landing on the estimate.
 - Problem report for INAV's disarm on the frozen wind (F722, rc2): needs one stop without GPS in a blackbox log.
-- Start check: when the parked heading is out, reset X-Plane again instead of ending the run.
+- Start check: a crooked start now makes the harness reset X-Plane again (D-049). Tested offline only, X-Plane was closed: watch the first run.
+- For the logged TC-206: `blackbox_rate_denom` 2 to 4, so that the log covers the stop (FC save and reboot, then a warm-up flight).
+
+Bench at the end of the day: FC on rc2 with the test configuration (`configs/applied/2026-12-24-skystarsf722hdpro-7.txt`), blackbox flash full (its last log, `takeoff-20261224-193758`, is saved); ESP32-S3 on COM10 with firmware 0.3.1.
 - TC-205: why the hold sometimes starts 335 m out and sometimes 175 m.
 - PR-005: post the issue (owner).
 - Takeoff steering, and TC-206's sideways error, as below.

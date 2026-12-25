@@ -6,7 +6,14 @@ from dataclasses import replace
 
 from bridge.xplane_truth import TruthSample
 from bridge.xplane_udp import Rpos
-from harness.xplane_reset import GE99_05, RESET_COMMAND, parse_start, reset_flight, start_error
+from harness.xplane_reset import (
+    GE99_05,
+    RESET_COMMAND,
+    parse_start,
+    place_aircraft,
+    reset_flight,
+    start_error,
+)
 
 REST = TruthSample(
     host_ns=0,
@@ -98,6 +105,26 @@ def test_start_check_refuses_the_wrong_runway_and_a_parking_spot() -> None:
     assert "0 m from the start spot, heading 97" in start_error(turned, GE99_05)
     beside = replace(REST, rpos=replace(REST.rpos, lon_deg=REST.rpos.lon_deg - 0.00015))
     assert "14 m from the start spot" in start_error(beside, GE99_05)
+
+
+def test_a_crooked_start_is_reset_again_but_a_wrong_place_is_not() -> None:
+    def resets(*samples: TruthSample | None) -> tuple[TruthSample | None, int]:
+        left = list(samples)
+        got = place_aircraft(lambda: left.pop(0), GE99_05)
+        return got, len(samples) - len(left)
+
+    def parked(heading: float) -> TruthSample:
+        return replace(REST, rpos=replace(REST.rpos, heading_deg=heading))
+
+    crooked, good = parked(34.0), parked(37.0)  # 34 deg ended a run on 24 Dec 2026
+    assert resets(good, good) == (good, 1)
+    assert resets(crooked, good, good) == (good, 2)
+    assert resets(crooked, crooked, crooked, good) == (crooked, 3)  # start_error refuses it
+    assert start_error(crooked, GE99_05)
+    elsewhere = replace(crooked, rpos=replace(crooked.rpos, lat_deg=34.92))
+    assert resets(elsewhere, good) == (elsewhere, 1)
+    assert resets(None, good) == (None, 1)
+    assert place_aircraft(lambda: crooked, None) == crooked  # --start any
 
 
 def test_parse_start() -> None:

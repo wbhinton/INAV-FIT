@@ -26,7 +26,7 @@ from bridge.xplane_udp import encode_cmnd
 from harness.runway import distance_m
 
 __all__ = ["GE99_05", "RESET_COMMAND", "ResetResult", "Start", "TruthSource", "at_rest_on_ground",
-           "parse_start", "reset_flight", "start_error"]  # fmt: skip
+           "parse_start", "place_aircraft", "reset_flight", "start_error"]  # fmt: skip
 
 RESET_COMMAND = "sim/operation/reset_flight"
 
@@ -53,16 +53,43 @@ def parse_start(text: str) -> Start | None:
     return Start(lat, lon, heading)
 
 
+def _start_offsets(sample: TruthSample, start: Start) -> tuple[float, float]:
+    """Metres and degrees off the start."""
+    away = distance_m(start.lat, start.lon, sample.rpos.lat_deg, sample.rpos.lon_deg)
+    return away, abs((sample.rpos.heading_deg - start.heading_deg + 180.0) % 360.0 - 180.0)
+
+
 def start_error(sample: TruthSample, start: Start) -> str:
     """Why the aircraft is not at ``start``, or "". ``reset_flight`` goes back to
     the flight loaded in X-Plane, which may be another runway or a parking spot."""
-    away = distance_m(start.lat, start.lon, sample.rpos.lat_deg, sample.rpos.lon_deg)
-    off = abs((sample.rpos.heading_deg - start.heading_deg + 180.0) % 360.0 - 180.0)
+    away, off = _start_offsets(sample, start)
     if away <= start.max_distance_m and off <= start.max_heading_deg:
         return ""
     heading = sample.rpos.heading_deg % 360.0
     return (f"aircraft {away:.0f} m from the start spot, heading {heading:.0f}"
             f" deg instead of {start.heading_deg:.0f}")  # fmt: skip
+
+
+def place_aircraft(
+    attempt: Callable[[], TruthSample | None],
+    start: Start | None,
+    tries: int = 3,
+    margin_deg: float = 0.5,
+) -> TruthSample | None:
+    """Call ``attempt`` (reset X-Plane, return where the aircraft stands) again while the
+    aircraft is on its spot but turned too far, up to ``tries`` times. X-Plane parks it 1 to
+    6 deg off the runway heading, differently each time. Another place is another flight
+    loaded: resetting does not cure that. ``margin_deg`` leaves room for it to turn a little
+    before ``start_error`` decides. None if ``attempt`` failed."""
+    sample = attempt()
+    while sample is not None and start is not None and tries > 1:
+        away, off = _start_offsets(sample, start)
+        if away > start.max_distance_m or off <= start.max_heading_deg - margin_deg:
+            break
+        print(f"Parked at heading {sample.rpos.heading_deg % 360.0:.1f} deg: resetting again")
+        tries -= 1
+        sample = attempt()
+    return sample
 
 
 @dataclass(frozen=True, slots=True)
