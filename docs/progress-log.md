@@ -65,10 +65,23 @@ Newest first. One entry per working session: what was done, what was learned, wh
   - The first flight's 42 m is not explained: it was not logged.
   - The FC's USB port locked up at the log copy again: three times out of three on rc2 after a flight filled the flash, never on the nightly. A replug cured it each time.
 
+- **Suite `gps-loss-headwind-20261224-200612`: TC-206 landed on the runway twice, FAIL only on the disarm.** FC restarted first, then the warm-up (5.9 m off with GPS). No blackbox (flash full).
+
+  | Run | Touchdown off the centreline | INAV disarmed at |
+  | --- | --- | --- |
+  | `takeoff-20261224-201625` | 3.5 m | 2.6 m/s ground speed, 4.7 m/s airspeed |
+  | not flown | rig error | |
+  | `takeoff-20261224-202142` | 4.1 m | 3.2 m/s ground speed, 5.3 m/s airspeed |
+
+  - So in this wind 3.5, 4.1, 13.3 and 42.0 m so far. Why they spread is not known.
+  - **INAV disarms while the aircraft is still rolling:** three of four landings, at 4.7 to 5.3 m/s of airspeed. That is within 1 m/s of a frozen wind of 4.9 m/s, as the explanation above predicts. The fourth slowed down faster and never disarmed.
+  - **Rig error:** X-Plane's reset left the aircraft at 34 deg and the start check (D-035) wants 40 within 5. Not the wind: over 27 runs of 23 and 24 Dec with the wind set by the harness, the parked heading was 35.0 to 38.6 deg, so the check has had almost no room all along.
+
 ### Next
 
-- TC-206: fly suite `gps-loss-headwind` for more landings, then decide with the owner whether 7.6 m is a fair limit for a landing on the estimate (so far 5 to 50 m in calm air, 13 and 42 m in this wind).
-- INAV's disarm on the frozen wind: write a problem report once a stop without GPS is in a blackbox log.
+- TC-206: more landings in this wind, one of them logged, then decide with the owner whether 7.6 m is a fair limit for a landing on the estimate.
+- Problem report for INAV's disarm on the frozen wind (F722, rc2): needs one stop without GPS in a blackbox log.
+- Start check: when the parked heading is out, reset X-Plane again instead of ending the run.
 - TC-205: why the hold sometimes starts 335 m out and sometimes 175 m.
 - PR-005: post the issue (owner).
 - Takeoff steering, and TC-206's sideways error, as below.
