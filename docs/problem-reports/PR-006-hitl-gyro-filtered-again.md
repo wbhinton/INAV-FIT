@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open; probable cause read in the INAV source, not yet confirmed by a flight with the gyro filters off. Not reported upstream |
+| Status | Cause confirmed on 25 Dec 2026: with INAV's gyro filters off the lag is gone. Workaround: the `gyro-filters-off` variant for IMU tests. Not reported upstream |
 | Found | 25 Dec 2026, first TC-004 flights (suite `imu-20261225-060949`) |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, `configs/applied/2026-12-24-skystarsf722hdpro-7.txt` |
 | Host | Windows 11, harness at `4557ebf` |
-| Affects | TC-004, TC-401, TC-402: no valid result until this is solved. Runs without `--use-imu` take their attitude from X-Plane, but the gyro in INAV's rate control goes through the same filter |
+| Affects | TC-004, TC-401, TC-402: no valid result with the filters on. Runs without `--use-imu` take their attitude from X-Plane, but the gyro in INAV's rate control goes through the same filter |
 
 ## What happens
 
@@ -26,7 +26,7 @@ Attitude change over 0.2 s against the change the sent gyro implies, over the fi
 
 The 0.88 s is the end of the search range, so that lag is at least that long. The sent gyro agrees with X-Plane's motion, so the bridge's signs and scale are right.
 
-## Probable cause
+## Cause
 
 - `mspProcessSimulatorCommand` writes `gyro.gyroADCf` once per frame, every 20 ms.
 - In HITL `gyroUpdate()` returns early, so nothing refreshes that value in between.
@@ -34,12 +34,23 @@ The 0.88 s is the end of the search range, so that lag is at least that long. Th
 
 The low-pass (`gyro_main_lpf_hz = 25`) is thus applied many times to each sample.
 
+## Confirmed with the filters off
+
+TC-004 twice on the `gyro-filters-off` variant (`configs/applied/2026-12-25-skystarsf722hdpro-3.txt`, suite `imu-check-20261225-120117`), the only change being the three filter settings. Same measure as above:
+
+| Run | Truth, roll / pitch | FC, roll / pitch | FC lag, roll / pitch (s) |
+| --- | --- | --- | --- |
+| `takeoff-20261225-120359` | 1.01 / 1.07 | 0.99 / 1.01 | 0.06 / 0.02 |
+| `takeoff-20261225-120637` | 1.01 / 1.03 | 1.00 / 1.03 | 0.06 / 0.00 |
+
+Both took off and held the loiter for 120 s. Largest FC attitude errors in the loiter: roll 2.3 and 3.0 deg, pitch 0.9 and 1.1, heading 2.1 and 1.7. Around the takeoff the roll error still reached 13.1 and 6.9 deg.
+
 ## Not explained
 
 - How much each filter contributes. Three run on our setup: the low-pass, the dynamic notch and the Kalman filter (`setpoint_kalman_enabled`, on by default).
-- What starts the sudden roll 20 to 40 s after T0.
+- What started the sudden roll 20 to 40 s after T0 with the filters on. It did not happen in the two flights without them.
+- What the repeated filtering does to runs without `--use-imu`, whose rate control reads the same gyro. Not measured.
 
 ## Next
 
-- Fly TC-004 with the gyro filters off, in the `gyro-filters-off` variant, for IMU tests only (suite `imu-check`). If the lag goes, the cause is confirmed.
-- Then TC-401 and TC-402 again.
+- TC-401 and TC-402 again, on the `gyro-filters-off` variant.

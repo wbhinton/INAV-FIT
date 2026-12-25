@@ -48,12 +48,14 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
   - `MSP`: about 0.2 s after the 30 % point INAV switches to its own estimate (32.3 m/s, true 32.2) and yaw returns to -30. Altitude moves by up to 1.4 m, and the end of the fault passes without a bump.
   - The check leaves a gap: down to 30 % a wrong reading is believed, with up to three times the normal yaw command. The yaw command drives a rudder in the X-Plane model, so an aircraft with another rudder, or none, may react differently. Calm air only.
 - **Pitot, read in the rc2 source before those flights.** `pitot_hardware = MSP` turns the blocked-pitot check on: ten bad readings (about 0.2 s) outside 30 to 200 % of the GPS-and-wind estimate, and INAV flies on that estimate until 2 s of good readings. So it can catch TC-303 (drained to zero) but not TC-301: a reading frozen near cruise speed stays inside that band. Correction to the preparation notes: airspeed does matter without `apa_pow`, in turns. TURN ASSIST divides by it (limited to 3 to 60 m/s), so a pitot reading zero asks for about ten times the turn rate. The climb of TC-301 and TC-303 is straight and does not show that; a loiter would.
+- **Later the same day: `pitot_hardware = MSP` is the baseline (owner, D-053).** TC-302 on it: 5 of 5 (`pitot-fail-20261225-115116`), failure reported after 0.68 to 0.88 s (limit 1.0).
+- **PR-006 confirmed: with INAV's gyro filters off, its attitude keeps up.** TC-004 2 of 2 (`imu-check-20261225-120117`, FC on `2026-12-25-skystarsf722hdpro-3.txt`): lag 0.06 s in roll instead of 0.28 s or more, all of the motion followed, at most 3.0 deg of attitude error in the loiter. The variant turns off the low-pass, the dynamic notch and the Kalman filter; which one matters most was not tested.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
 
-- PR-006: TC-004 with the gyro filters off (FC write, owner).
-- Owner: make `pitot_hardware = MSP` part of the baseline? It is on the FC now. The G1 runs and all others before TC-303 flew on `VIRTUAL`.
+- TC-401 and TC-402 on the `gyro-filters-off` variant.
+- PR-006: does the repeated gyro filtering also change runs without `--use-imu`? Compare the same test with the filters on and off.
 - TC-301 needs `apa_pow` to mean anything: on hold.
 - TC-203: replay PR-002's arc law on these logs.
 - TC-206, PR-005 and the disarm report as listed under 24 Dec.
