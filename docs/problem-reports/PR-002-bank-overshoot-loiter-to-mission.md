@@ -59,7 +59,7 @@ Same mission and settings, one flight each (`suite-tc001-split-20261218-194605`)
 
 Any mission started or resumed with the course 30 to 150 deg off the first leg, from a loiter or not.
 
-## Probably also: a position jump during a turn (TC-203)
+## Also: a position jump during a turn (TC-203)
 
 In TC-203 a GPS drift of 60 m ends during the turn onto the last leg. The bank falls from 35 to about 19 deg, then rises to 54.8 to 55.2 deg about 2.7 s after the jump (six flights, 25 Dec 2026). The same replay, with a circle planned 0.1 to 0.5 s after the jump, starts 26 to 31 m outside it:
 
@@ -69,7 +69,13 @@ In TC-203 a GPS drift of 60 m ends during the turn onto the last leg. The bank f
 | Replay | 54.6 to 54.9 deg, 72.6 to 72.8 s |
 | Replay without the distance term | 41.2 to 42.1 deg |
 
-The time of the peak says more than its size, which the 55 deg cap limits. What makes INAV plan the turn again there was not found in the source. A log with `debug_mode = FW_TURN` would show it.
+The time of the peak says more than its size, which the 55 deg cap limits. A flight with the blackbox and `debug_mode = FW_TURN` (`takeoff-20261225-174712`, 55.0 deg) shows why INAV plans the turn again:
+
+1. The 60 m jump raises INAV's position uncertainty from 106 to 1421 cm in one GPS update, past `inav_max_eph_epv` (1000). It declares position and speed invalid (speed 0 in the log) and stops commanding roll. The bank starts to fall.
+2. The next GPS update, 0.2 s later, resets the estimate to the GPS position. `applyFixedWingPositionController` takes the gap for a glitch and calls `resetFixedWingPositionController`, which forgets the turn being flown (`prevLegBearing = -1`).
+3. `updateFwTurnArc` treats "no known leg, more than 30 deg off it" as a corner, and `fwArcPlanCornerTurn` plans a new turn with 65 deg to go. INAV's own numbers put the aircraft 26.8 m outside the new circle, and 54 m by 1.7 s later, when the bank command reaches 55 deg.
+
+So a GPS jump of this size in the middle of a mission turn is enough; no loiter is needed.
 
 ## Workaround
 

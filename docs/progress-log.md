@@ -64,15 +64,29 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - **TC-206's distance from the centreline is now recorded, not judged** (owner, D-054). The seven landings regraded in memory (their files are unchanged): all still FAIL, each only on the disarm.
 - **Logged flights prepared, nothing written to the FC yet.** New variant `blackbox-log` (`blackbox_rate_denom` 16, `debug_mode = FW_TURN`) and `pixi run blackbox info|read|erase` (SYS-LOG-002). The FC loop runs at 2 kHz; at a denominator of 2 a log grows by 65 kB/s and fills the flash in 4 minutes, at 16 it should last 13 to 18 minutes (worked out from yesterday's log, not flown). TC-206 stays armed for up to 550 s.
 - The flash is still full with the log of `takeoff-20261224-193758`; 152 blocks compared equal to the copy in `runs/blackbox/`, so it can be erased. Reading it did not lock the USB port.
+- **The logged flights, on `2026-12-25-skystarsf722hdpro-5.txt`.** One flight takes 4 to 5 MB at a denominator of 16 (16 kB/s, so about 17 minutes fit), and none of the three reads locked the USB port.
+
+  | Run | Result |
+  | --- | --- |
+  | `takeoff-20261225-174712`, TC-203 | FAIL, 55.0 deg |
+  | `takeoff-20261225-175341`, warm-up with GPS | 6.0 m off the centreline, disarmed 2.4 s after the stop |
+  | `takeoff-20261225-175911`, TC-206 | 41.5 m left, FAIL only on the disarm (still rolling) |
+
+- **TC-203 explained: PR-002, set off by the jump itself.** When the drift ends, INAV rejects its position for one GPS update, resets its turn controller and plans the turn afresh, from 26.8 m outside the new circle. Steps in PR-002.
+- **TC-206's distance explained: small sideways errors over 162 s.** INAV believed it was within 7 m of the line, so the whole miss is its position estimate, 44.6 m of drift to one side.
+  - About 34 m is the frozen wind: right within 0.05 m/s along the runway, but 0.2 m/s off across it (against the 5 m/s from 40 deg that X-Plane was set to).
+  - About 13 m is mostly sideslip: the aircraft flies about 0.3 m/s to the left of its nose, in calm air too, and INAV assumes it does not.
+  - Yesterday's logged flight fits: wind 0.07 m/s off across gives 13 m, sideslip 12 m, 21 m measured. The unlogged 84 m left would take a wind about 0.4 m/s off; not checked.
+  - To land within 7.6 m after this long, INAV would have to know the wind to about 0.05 m/s. That is no fair limit, so the distance stays recorded (D-054).
+- **TC-206's disarm explained: PR-007 (new).** INAV takes airspeed minus the frozen 5.0 m/s as its ground speed, and disarmed at a true 3.1 m/s believing 0.3.
 
 ### Next
 
 - TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
 - TC-301 needs `apa_pow` to mean anything: on hold.
-- Logged flights, on the baseline with `autoland-ge99`, `gps-fix-estimation` and `blackbox-log` (FC write and log erase: owner). Read and erase the log after each flight, without restarting the FC in between:
-  1. TC-203: does INAV really plan the turn afresh when the drift ends, and why?
-  2. TC-003 as the warm-up in 5 m/s of headwind (`gps-loss-headwind`).
-  3. TC-206: is INAV's wind or its position off in the hold, and what does the land detector see at the disarm?
+- Owner: put the normal test setup back on the FC (it still has `blackbox-log`).
+- PR-002 and PR-007 are ready to report upstream (owner).
+- TC-206 fails on PR-007 until INAV changes; should its disarm check stay counted (owner)?
 - PR-005 as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
