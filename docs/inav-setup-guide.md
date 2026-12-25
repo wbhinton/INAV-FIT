@@ -95,6 +95,7 @@ A variant file changes one behaviour on top of the baseline, so a test can compa
 | `variants/gps-fix-estimation.txt` | `inav_allow_gps_fix_estimation = ON`, `nav_rth_fs_landing_delay = 30` | TC-201: return home on an estimated position, and hold above home for 30 s before a failsafe landing |
 | `variants/pitot-virtual.txt` | `pitot_hardware = VIRTUAL` | TC-303 without INAV's blocked-pitot check |
 | `variants/gyro-filters-off.txt` | gyro low-pass, dynamic notch and Kalman filter off | IMU tests only (TC-004, TC-401, TC-402): in HITL INAV filters each simulated gyro sample many times (PR-006) |
+| `variants/blackbox-log.txt` | `blackbox_rate_denom = 16`, `debug_mode = FW_TURN` | Single logged flights (TC-203, TC-206): a whole flight fits in the flash. Copy and erase logs with `pixi run blackbox` |
 | `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
 | `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
 

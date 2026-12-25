@@ -7,6 +7,7 @@ Test orchestrator: loads scenarios, configures X-Plane through its Web API, driv
 | `fc_cli.py` | A session with the INAV CLI over the FC's USB port (enter, run, save, exit) |
 | `set_rx.py` | `pixi run set-rx esp32 --port COM11`: applies a `configs/inav/rx/` file, reads it back, asks before `save`, verifies after the reboot |
 | `apply_config.py` | `pixi run apply-config`: wipes the FC, applies the baseline files in one CLI session, reads back before `save`, stores `diff all` in `configs/applied/`; `read_diff_all` for the suite's config check |
+| `blackbox.py` | `pixi run blackbox info\|read\|erase`: copies the FC's blackbox log to `runs/blackbox/`, or erases it (SYS-LOG-002) |
 | `provenance.py` | Harness commit, newest `configs/applied` snapshot, `diff all` comparison (D-028) |
 | `rx_link.py` | Driver for the ESP32-S3 receiver emulator over its USB port |
 | `rc_map.py` | The fixed RC channel map (CH5 ARM to CH12 FAILSAFE) |

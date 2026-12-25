@@ -61,14 +61,19 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
   - **Disarm:** two of the three disarmed while rolling, at 4.9 and 5.0 m/s of airspeed (2.8 and 3.0 m/s over the ground); the third stood still for 5 minutes and never disarmed. As on 24 Dec: five of seven rolling, two never.
   - Today's misses are larger than most of yesterday's, and the pitot type changed in between (D-053). From the rc2 source it is not the cause: `updateEstimatedGPSFix` takes the same airspeed for both types as long as the reading is plausible, and the wind estimator does not read the pitot. Not tested in flight.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
+- **TC-206's distance from the centreline is now recorded, not judged** (owner, D-054). The seven landings regraded in memory (their files are unchanged): all still FAIL, each only on the disarm.
+- **Logged flights prepared, nothing written to the FC yet.** New variant `blackbox-log` (`blackbox_rate_denom` 16, `debug_mode = FW_TURN`) and `pixi run blackbox info|read|erase` (SYS-LOG-002). The FC loop runs at 2 kHz; at a denominator of 2 a log grows by 65 kB/s and fills the flash in 4 minutes, at 16 it should last 13 to 18 minutes (worked out from yesterday's log, not flown). TC-206 stays armed for up to 550 s.
+- The flash is still full with the log of `takeoff-20261224-193758`; 152 blocks compared equal to the copy in `runs/blackbox/`, so it can be erased. Reading it did not lock the USB port.
 
 ### Next
 
 - TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
 - TC-301 needs `apa_pow` to mean anything: on hold.
-- TC-203: one flight with `debug_mode = FW_TURN` and the blackbox on, to see whether INAV really plans the turn afresh when the drift ends, and why (FC write, owner).
-- Owner: is 7.6 m from the centreline a fair limit for TC-206, a landing on INAV's estimate? 2 of 7 landings in this wind meet it.
-- TC-206 with the blackbox on, to see whether INAV's wind or its position is off during the hold; the same log can cover the disarm report (FC write, owner). PR-005 as listed under 24 Dec.
+- Logged flights, on the baseline with `autoland-ge99`, `gps-fix-estimation` and `blackbox-log` (FC write and log erase: owner). Read and erase the log after each flight, without restarting the FC in between:
+  1. TC-203: does INAV really plan the turn afresh when the drift ends, and why?
+  2. TC-003 as the warm-up in 5 m/s of headwind (`gps-loss-headwind`).
+  3. TC-206: is INAV's wind or its position off in the hold, and what does the land detector see at the disarm?
+- PR-005 as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
 

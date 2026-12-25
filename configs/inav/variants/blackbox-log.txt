@@ -1,0 +1,11 @@
+# Variant: a blackbox log that holds a whole flight, with INAV's turn debugging.
+# For single logged flights (TC-203, TC-206; PR-002, SYS-LOG-002), not for suites.
+# At the default rate_denom of 2 the 16 MB flash fills in about 4 minutes, and rc2's USB
+# port locked up on the log read after each such flight (progress log, 24 Dec 2026).
+# At 16 the FC logs one main frame about every 16 ms and should fit at least 13 minutes (an estimate).
+set blackbox_rate_num = 1
+set blackbox_rate_denom = 16
+# debug[0..7]: turn radius, stage, exit course, heading left, bank commands, roll ease time
+# (navigation_fixedwing.c, DEBUG_FW_TURN). The land detector's inputs (speed, climb rate,
+# gyro) are in every log, so TC-206's disarm needs no debug mode of its own.
+set debug_mode = FW_TURN

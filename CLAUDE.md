@@ -79,6 +79,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run typecheck` | `mypy --strict` over `bridge` and `harness` |
 | `pixi run set-rx esp32 --port COM11` | Switch the receiver UART (`esp32` or `elrs`) through the CLI; asks before `save` (D-017) |
 | `pixi run apply-config --port COM11 --rx esp32` | Wipe the FC and apply the baseline files in one CLI session; reads back before `save`, stores `diff all` in `configs/applied/` |
+| `pixi run blackbox read --port COM11` | Copy the FC's blackbox log to `runs/blackbox/`; `info` shows how full the flash is, `erase` clears the logs (asks first; `--yes` needs the owner's word, like any FC write) |
 | `pixi run takeoff --port COM11 --rx-port COM10` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b; `--program link-loss` flies TC-101 |
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |

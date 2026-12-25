@@ -23,11 +23,12 @@ A loss that never ends (``gps-loss@40+end``, TC-206) is judged on the landing to
 
 | Check | Pass |
 | --- | --- |
-| touchdown | on the paved runway: between its ends and its edges (D-046) |
+| touchdown | between the runway's ends (D-046) |
 | sink | under ``sink_ms`` at touchdown |
 | disarmed | by INAV once the aircraft has stopped, not earlier and not by the time limit |
 
-The wind is not judged here: a run flown with ``--wind`` is INVALID at T0 if the
+How far beside the centreline it lands is INAV's position error: recorded as a fact, not
+judged (D-054). The wind is not judged here: a run flown with ``--wind`` is INVALID at T0 if the
 wind is wrong (``harness.runway``). The numbers are guesses (``docs/requirements.md``).
 
 Pure functions plus a small CLI: ``pixi run grade-estimate runs/takeoff-...``.
@@ -141,7 +142,7 @@ def grade(
     facts["flown without GPS (s)"] = lost_until - start
     if endless:
         touched = "touchdown_lat" in metrics
-        along = across = math.inf
+        along = math.inf
         if touched:
             spot = (metrics["touchdown_lat"], metrics["touchdown_lon"])
             facts["touchdown from the safehome (m)"] = distance_m(*spot, *home)
@@ -150,8 +151,6 @@ def grade(
             facts["touchdown heading (deg)"] = metrics["touchdown_heading_deg"]
         add("touchdown past the 05 threshold (m)", along, f"0 to {GE99.length_m:.0f}",
             0.0 <= along <= GE99.length_m)  # fmt: skip
-        half = GE99.width_m / 2
-        add("touchdown off the centreline (m)", abs(across), f"<= {half:.1f}", abs(across) <= half)
         sink = -metrics["touchdown_vs_ms"] if touched else math.inf
         add("sink at touchdown (m/s)", sink, f"< {env.sink_ms:.1f}", sink < env.sink_ms)
         by_fc = metrics.get("disarmed_by_fc", 0.0)

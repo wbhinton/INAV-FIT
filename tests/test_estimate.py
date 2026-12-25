@@ -263,7 +263,6 @@ def failed(rows: list[Row], loss: FaultSpec, metrics: dict[str, float] = TOUCHDO
 
 FAR = "max true distance from the safehome in the hold (m)"
 PAST = "touchdown past the 05 threshold (m)"
-BESIDE = "touchdown off the centreline (m)"
 NO_HOLD = "hold above home reached without GPS (s after the loss)"
 
 
@@ -317,7 +316,7 @@ def test_an_emergency_landing_fails_an_endless_loss() -> None:
     names = failed(rows, ENDLESS, {})
     assert "NAV RTH after the loss (s)" in names and NO_HOLD in names
     assert "altitude change without GPS (m)" in names
-    assert names[-4:] == [PAST, BESIDE, "sink at touchdown (m/s)", "disarmed by INAV"]
+    assert names[-3:] == [PAST, "sink at touchdown (m/s)", "disarmed by INAV"]
 
 
 def test_the_touchdown_is_judged_when_gps_never_returns() -> None:
@@ -328,14 +327,21 @@ def test_the_touchdown_is_judged_when_gps_never_returns() -> None:
 
     runway = GE99.bearing_deg
     assert at(runway, 310.0) == []  # long, but on the runway
-    assert at(runway + 90.0, 20.0) == [BESIDE]  # near the safehome, but beside the runway
     assert at(runway, 1600.0) == [PAST]
-    assert at(runway - 90.0, 400.0, 4.0) == [BESIDE, "sink at touchdown (m/s)"]
+    assert at(runway - 90.0, 400.0, 4.0) == ["sink at touchdown (m/s)"]
     assert failed(flight(ENDLESS), ENDLESS, {**TOUCHDOWN, "disarmed_by_fc": 0.0}) == [
         "disarmed by INAV"
     ]
     rolling = {k: v for k, v in TOUCHDOWN.items() if k != "stop_lat"}
     assert failed(flight(ENDLESS), ENDLESS, rolling) == ["stopped before the disarm"]
+
+
+def test_the_distance_beside_the_centreline_is_recorded_not_judged() -> None:
+    lat, lon = destination(*GE99.aim, GE99.bearing_deg - 90.0, 84.0)
+    metrics = {**TOUCHDOWN, "touchdown_lat": lat, "touchdown_lon": lon}
+    checks, facts = grade(flight(ENDLESS), ENDLESS, metrics)
+    assert all(c.passed for c in checks)
+    assert facts["touchdown right of the centreline (m)"] == pytest.approx(-84.0, abs=0.5)
 
 
 def test_a_run_that_ended_early_fails() -> None:
