@@ -185,3 +185,16 @@ def test_switch_chatter_is_judged_after_it_stops() -> None:
     assert not passes({0.0: cruise, 0.1: poshold})  # stuck in POSHOLD after the first flip
     assert not passes({0.0: cruise, 6.0: poshold})  # drops out of CRUISE later
     assert not passes({0.0: cruise}, disarm_at=2.0)
+
+
+def test_flight_steps_never_make_the_emergency_landing_gesture() -> None:
+    """INAV starts an emergency landing once NAV POSHOLD goes on five times in quick
+    succession; the first chatter step did that (25 Dec 2026)."""
+    from harness.mode_tests import flight_steps
+
+    for step in flight_steps():
+        on = [
+            NavMode.POSHOLD in (cmd.nav, *cmd.extra_nav)
+            for cmd in (step.command(i / 50) for i in range(int(step.hold_s * 50)))
+        ]
+        assert sum(b and not a for a, b in zip([False, *on], on, strict=False)) <= 1, step.name

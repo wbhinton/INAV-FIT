@@ -201,12 +201,15 @@ def _nav(nav: NavMode | None, **kw: object) -> RcCommand:
 
 
 def _chatter(period_s: float, length_s: float) -> Callable[[float], RcCommand]:
-    """NAV CRUISE switch flipped every ``period_s`` in POSHOLD, ending on."""
+    """NAV CRUISE switch alone flipped every ``period_s``, ending on; off is ANGLE.
+
+    Never flip NAV POSHOLD like this: turning it on five times in a few seconds is
+    INAV's manual emergency landing (``checkManualEmergencyLandingControl``)."""
 
     def cmd(t: float) -> RcCommand:
         if t >= length_s:
             return _nav(NavMode.CRUISE)
-        return _nav(NavMode.CRUISE if int(t / period_s) % 2 == 0 else NavMode.POSHOLD)
+        return _nav(NavMode.CRUISE if int(t / period_s) % 2 == 0 else None)
 
     return cmd
 
