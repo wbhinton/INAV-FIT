@@ -372,9 +372,8 @@ def test_fault_grade_pitot_freeze_uses_the_airspeed_band() -> None:
     assert [c.name for c in checks if not c.passed] == ["pitot-freeze@10+30: min TAS (m/s)"]
 
 
-@pytest.mark.parametrize("kind", ["pitot-freeze", "pitot-drain"])
-def test_fault_grade_pitot_fault_must_stay_in_the_climb(kind: str) -> None:
-    """TC-301, TC-303: a fault that outlasts the climb did not test the climb (D-034)."""
+def test_fault_grade_pitot_freeze_must_stay_in_the_climb() -> None:
+    """TC-301: a fault that outlasts the climb did not test the climb (D-034)."""
     from dataclasses import replace
 
     def at(t: float, frac: float) -> FRow:
@@ -382,13 +381,12 @@ def test_fault_grade_pitot_fault_must_stay_in_the_climb(kind: str) -> None:
         return replace(frow(t), lat=a.lat + frac * (b.lat - a.lat),
                        lon=a.lon + frac * (b.lon - a.lon))  # fmt: skip
 
-    args = (5.0,) if kind == "pitot-drain" else ()
     # Along the leg from 14 s, at 39 s a leg: 90 % of it is reached at 49 s.
     rows = [at(t, (t - 14) / 39) for t in range(14, 53)]
     rows += [replace(frow(t), wp_number=3) for t in range(53, 80)]
 
     def off_leg(start: float, duration: float, wps: list[Wp]) -> float:
-        checks, _ = fault_grade(rows, [FaultSpec(kind, start, duration, args)], wps)
+        checks, _ = fault_grade(rows, [FaultSpec("pitot-freeze", start, duration)], wps)
         (check,) = [c for c in checks if c.name.endswith("off the climbing leg")]
         assert check.passed == (check.value == 0)
         return check.value
@@ -446,3 +444,44 @@ def test_fault_grade_gps_drift_records_how_far_it_led() -> None:
     checks, facts = fault_grade([frow(t) for t in range(60)], f)
     assert all(c.passed for c in checks)
     assert facts["gps-drift@5+20:2,90: drift at the end (m)"] == 40.0
+
+
+def _drain_rows(rejects_at: float) -> list[FRow]:
+    """A loiter with the pitot drained from 40 to 50 s, zero to 80 s; INAV on its own
+    estimate from ``rejects_at``."""
+    from dataclasses import replace
+
+    rows = []
+    for i in range(1100):
+        t = i / 10
+        pitot = 31.0 if t < 40 or t >= 80 else 31.0 * max(0.0, 1 - (t - 40) / 10)
+        inav = 31.0 if rejects_at <= t < 80 else pitot
+        rows.append(replace(frow(t, modes=("NAV POSHOLD",)), roll_deg=35.0,
+                            sent_airspeed_ms=pitot, fc_airspeed_ms=inav))  # fmt: skip
+    return rows
+
+
+def test_fault_grade_pitot_drain_in_the_loiter() -> None:
+    from dataclasses import replace
+
+    f = [FaultSpec("pitot-drain", 40.0, 40.0, (10.0,))]
+
+    def failed(rows: list[FRow], hardware: str) -> list[str]:
+        checks, _ = fault_grade(rows, f, pitot_hardware=hardware)
+        return [c.name.split(": ")[1] for c in checks if not c.passed]
+
+    estimate = "INAV on its own estimate to stay (s)"
+    assert failed(_drain_rows(48.0), "MSP") == []
+    assert failed(_drain_rows(math.inf), "MSP") == [estimate]
+    assert failed(_drain_rows(55.0), "MSP") == [estimate]  # too late
+    assert failed(_drain_rows(math.inf), "VIRTUAL") == []  # no check there to require
+    unpolled = [replace(r, fc_airspeed_ms=math.nan) for r in _drain_rows(48.0)]
+    assert failed(unpolled, "MSP") == [estimate]
+    level = [replace(r, roll_deg=2.0) for r in _drain_rows(48.0)]
+    assert failed(level, "MSP") == ["bank in the loiter at the start (deg)"]
+    upset = [replace(r, roll_deg=70.0, elevation_m=850.0) if 60 < r.t_s < 61 else r
+             for r in _drain_rows(48.0)]  # fmt: skip
+    assert failed(upset, "MSP") == ["max bank (deg)", "altitude change (m)"]
+    left = [replace(r, modes=frozenset({"NAV RTH"})) if r.t_s > 70 else r
+            for r in _drain_rows(48.0)]  # fmt: skip
+    assert failed(left, "MSP") == ["rows disarmed or with another nav mode"]

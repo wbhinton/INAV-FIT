@@ -13,7 +13,8 @@ import re
 import subprocess
 from pathlib import Path
 
-__all__ = ["APPLIED_DIR", "compare_diffs", "git", "harness_commit", "last_applied_config"]
+__all__ = ["APPLIED_DIR", "compare_diffs", "git", "harness_commit", "last_applied_config",
+           "setting"]  # fmt: skip
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLIED_DIR = ROOT / "configs" / "applied"
@@ -50,6 +51,15 @@ def last_applied_config(applied_dir: Path = APPLIED_DIR) -> Path | None:
 
     files = [p for p in applied_dir.glob("*.txt") if "before" not in p.stem]
     return max(files, key=key) if files else None
+
+
+def setting(diff: str, name: str) -> str | None:
+    """The value of ``set <name> = ...`` in a ``diff all``; None if at its default."""
+    for line in _settings(diff):
+        key, _, value = line.removeprefix("set ").partition("=")
+        if line.startswith("set ") and key.strip() == name:
+            return value.strip()
+    return None
 
 
 def _settings(diff: str) -> list[str]:

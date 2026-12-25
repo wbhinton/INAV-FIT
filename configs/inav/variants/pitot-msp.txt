@@ -1,0 +1,5 @@
+# Variant: a pitot INAV treats as real hardware (TC-303).
+# With the baseline's VIRTUAL type INAV 10 skips its blocked-pitot check
+# (isPitotAirspeedValid, sensors/pitotmeter.c). The MSP type needs no sensor: INAV
+# always detects it, and in HITL the airspeed still comes from the bridge.
+set pitot_hardware = MSP

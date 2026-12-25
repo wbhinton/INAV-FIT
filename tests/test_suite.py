@@ -237,3 +237,11 @@ def test_compare_diffs_ignores_an_uploaded_mission_but_not_the_rth_approach() ->
     flown = "fwapproach 0 5000 0 0 40 0 0\nwp 0 1 349096070 -834640532 20000 0 0 0 0\n"
     assert compare_diffs(applied, flown) == []
     assert compare_diffs(applied, "") == ["- fwapproach 0 5000 0 0 40 0 0"]
+
+
+def test_setting_reads_a_diff_all() -> None:
+    from harness.provenance import setting
+
+    diff = "# set pitot_hardware = ADC\nset pitot_hardware = MSP\nset pitot_scale =  1.000\n"
+    assert setting(diff, "pitot_hardware") == "MSP" and setting(diff, "pitot_scale") == "1.000"
+    assert setting(diff, "pitot") is None

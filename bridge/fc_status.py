@@ -23,6 +23,7 @@ __all__ = [
     "BLOCKER_MASK",
     "BOX_NAMES",
     "HW_SENSOR_STATES",
+    "MSP2_INAV_AIR_SPEED",
     "MSP2_INAV_ANALOG",
     "MSP2_INAV_STATUS",
     "MSP_BOXIDS",
@@ -36,6 +37,7 @@ __all__ = [
     "NavStatus",
     "SensorStatus",
     "arming_blockers",
+    "decode_air_speed",
     "decode_analog",
     "decode_box_ids",
     "decode_inav_status",
@@ -256,6 +258,18 @@ def decode_sensor_status(payload: bytes) -> SensorStatus:
     if len(payload) < 9:
         raise ValueError(f"MSP_SENSOR_STATUS payload too short: {len(payload)} bytes")
     return SensorStatus(*payload[:9])
+
+
+MSP2_INAV_AIR_SPEED = 0x2009
+
+
+def decode_air_speed(payload: bytes) -> int:
+    """``MSP2_INAV_AIR_SPEED``: the airspeed INAV flies on, cm/s (u32). That is
+    the pitot's, or INAV's own GPS and wind estimate once its blocked-pitot check
+    has rejected a hardware pitot (``getAirspeedEstimate``, ``pitotmeter.c``)."""
+    if len(payload) < 4:
+        raise ValueError(f"MSP2_INAV_AIR_SPEED payload too short: {len(payload)} bytes")
+    return int.from_bytes(payload[:4], "little")
 
 
 MSP2_INAV_ANALOG = 0x2002

@@ -211,3 +211,18 @@ def test_battery_status_decodes_and_is_polled() -> None:
     assert fc.analog_requests >= 1 and fc.sensor_requests >= 1
     assert rows[-1]["bat_state"] == 1 and rows[-1]["bat_cv"] == 1050
     assert any("FC battery: WARNING at 10.50 V" in e for e in result.events)
+
+
+def test_inav_airspeed_is_polled_and_logged() -> None:
+    from bridge.fc_status import decode_air_speed
+
+    with pytest.raises(ValueError):
+        decode_air_speed(b"\0\0")
+    rows: list[dict[str, int | float | str]] = []
+    xp = StreamingXPlane()
+    config = BridgeConfig(rate_hz=100, duration_s=0.8, status_every_s=100, fc_poll_hz=40,
+                          sensor_status_poll=True, airspeed_poll=True)  # fmt: skip
+    run_bridge(MspSerialLink(FakeFc()), TruthReader(xp), xp, ("127.0.0.1", 49000),
+               SensorEncoder(), config, rows, log=False)  # fmt: skip
+    assert rows[0]["fc_airspeed_cms"] == -1 and rows[-1]["fc_airspeed_cms"] == 3150
+    assert rows[-1]["hw_pitot"] == 1

@@ -12,6 +12,7 @@ from __future__ import annotations
 import struct
 
 from bridge.fc_status import (
+    MSP2_INAV_AIR_SPEED,
     MSP2_INAV_ANALOG,
     MSP2_INAV_STATUS,
     MSP_BOXIDS,
@@ -54,6 +55,7 @@ class FakeFc:
         self.status_requests = 0
         self.sensor_requests = 0
         self.analog_requests = 0
+        self.air_speed_cms = 3150
         self.analog = bytes([(1 << 2) | (3 << 4)]) + (1050).to_bytes(2, "little") + bytes(23)
         self.sensors = bytes([1, 1, 1, 0, 1, 1, 0, 1, 0])  # healthy, gyro ... pitot OK
         self.last_request: SimulatorInput | None = None
@@ -84,6 +86,8 @@ class FakeFc:
             elif frame.cmd == MSP_SENSOR_STATUS:
                 self.sensor_requests += 1
                 self._reply(MSP_SENSOR_STATUS, self.sensors)
+            elif frame.cmd == MSP2_INAV_AIR_SPEED:
+                self._reply(MSP2_INAV_AIR_SPEED, self.air_speed_cms.to_bytes(4, "little"))
             elif frame.cmd == MSP2_INAV_ANALOG:
                 self.analog_requests += 1
                 self._reply(MSP2_INAV_ANALOG, self.analog)

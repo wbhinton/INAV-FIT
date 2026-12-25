@@ -21,9 +21,18 @@ row) and checks each fault in the schedule against its test case:
 | ``gps-sats`` (TC-204) | as ``gps-loss`` | below ``gps_min_sats`` INAV has no fix |
 | ``gps-drift`` (TC-203) | bank | under ``bank_deg`` to ``after_s`` past the end; how far the |
 | | | aircraft was led off its leg is recorded, not judged |
-| ``pitot-freeze``, ``pitot-drain`` (TC-301, TC-303) | in the climb | every row with the |
-| | | fault on is on a climbing mission leg, before INAV levels off |
+| ``pitot-freeze`` (TC-301) | in the climb | every row with the fault on is on a |
+| | | climbing mission leg, before INAV levels off |
 | | airspeed | as ``pitot-fail`` |
+| ``pitot-drain`` (TC-303) | in a turn | banked ``turn_bank_deg`` or more in NAV POSHOLD |
+| | | when it starts: only turns use the airspeed (D-052) |
+| | airspeed | as ``pitot-fail`` |
+| | bank | under ``bank_deg`` from the start to the test end |
+| | altitude | within ``drain_alt_m`` of the altitude at the start, same window |
+| | no mode change | armed, and the same nav mode, same window |
+| | rejected | only with a hardware pitot type set (``pitot_hardware`` in the run's |
+| | | FC snapshot): INAV on its own airspeed estimate within ``pitot_reject_s`` |
+| | | of the reading falling under 30 % of true, to the end of the fault |
 | ``bat-sag`` (TC-601) | simulated | battery OK just before the sag (NOT_PRESENT: no battery) |
 | | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
 | | | after the ramp ends |
@@ -63,6 +72,7 @@ from bridge.faults import FaultSpec
 from bridge.fc_status import BATTERY_STATES
 from harness.landing_grade import GE99, Check, _wrap180
 from harness.mission_grade import Wp, along_cross
+from harness.provenance import APPLIED_DIR, setting
 from harness.runway import LAND_IN_PROGRESS, distance_m
 
 __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
@@ -70,6 +80,8 @@ __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams",
 HW_OK, HW_UNHEALTHY = 1, 3
 BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
 RTH_ENROUTE = 2  # navSystemStatus_State_e
+PITOT_MIN_RATIO = 0.3  # isPitotReadingPlausible, pitotmeter.c: rejects less than this
+ON_ESTIMATE_RATIO = 0.5  # INAV's airspeed over the true one: clearly not the drained pitot's
 CLIMB_ENDS = 0.9  # INAV reaches the waypoint altitude with 10 % of the leg to go
 
 
@@ -80,6 +92,9 @@ class Envelope:
     stall_margin: float = 1.2
     vne_ms: float = 45.0  # (guess)
     recover_s: float = 2.0
+    turn_bank_deg: float = 15.0  # TC-303: the loiter flies 17 to 41 deg
+    drain_alt_m: float = 20.0  # TC-303, as TC-201 (guess)
+    pitot_reject_s: float = 3.0  # TC-303: INAV needs 0.2 s, the polls up to 1 s (guess)
     bank_deg: float = 45.0  # TC-201
     gps_alt_m: float = 20.0  # TC-201
     rth_s: float = 15.0  # TC-201
@@ -115,6 +130,8 @@ class Row:
     pitch_deg: float = 0.0  # truth, nose up
     fc_roll_deg: float = math.nan  # FC's attitude estimate (MSP_SIMULATOR reply)
     fc_pitch_deg: float = math.nan  # nose up, like truth
+    sent_airspeed_ms: float = math.nan  # what the pitot reads
+    fc_airspeed_ms: float = math.nan  # what INAV flies on (MSP2_INAV_AIR_SPEED)
     bat_state: int = -1  # BATTERY_STATES index (MSP2_INAV_ANALOG)
     armed: bool = True
     surface_deg: Mapping[int, float] = field(default_factory=dict)  # read back from X-Plane
@@ -144,6 +161,7 @@ def grade(
     env: Envelope | None = None,
     jams: Sequence[Jam] = (),
     home_at: tuple[float, float] = GE99.aim,  # safehome 0 (autoland-ge99.txt)
+    pitot_hardware: str = "",
 ) -> tuple[list[Check], dict[str, float]]:
     env = env or Envelope()
     checks: list[Check] = []
@@ -201,7 +219,9 @@ def grade(
                             math.inf)  # fmt: skip
                 add(f"{tag}: pitot OK again (s)", back, f"<= {env.recover_s:.0f}",
                     back <= env.recover_s)  # fmt: skip
-        elif f.kind in ("pitot-freeze", "pitot-drain"):
+        elif f.kind == "pitot-drain":
+            _drain_checks(add, facts, tag, f, rows, env, pitot_hardware)
+        elif f.kind == "pitot-freeze":
             # Judged by position on the leg, not climb rate: the fault may upset that.
             off_leg = sum(not _on_climb(r, wps) for r in rows if start <= r.t_s < stop)
             add(f"{tag}: fault rows off the climbing leg", float(off_leg), "== 0",
@@ -301,6 +321,41 @@ def _airspeed_band(add: Callable[[str, float, str, bool], None], tag: str,
     add(f"{tag}: max TAS (m/s)", tas_hi, f"<= {hi:.0f}", tas_hi <= hi)
 
 
+def _drain_checks(add: Callable[[str, float, str, bool], None], facts: dict[str, float],
+                  tag: str, f: FaultSpec, rows: Sequence[Row], env: Envelope,
+                  pitot_hardware: str) -> None:  # fmt: skip
+    start, stop = f.start_s, f.start_s + f.duration_s
+    span = [r for r in rows if r.t_s >= start]
+    first = span[0]
+    turning = "NAV POSHOLD" in first.modes and abs(first.roll_deg) >= env.turn_bank_deg
+    add(f"{tag}: bank in the loiter at the start (deg)", abs(first.roll_deg),
+        f">= {env.turn_bank_deg:.0f} in NAV POSHOLD", turning)  # fmt: skip
+    _airspeed_band(add, tag, span, env)
+    bank = max(abs(r.roll_deg) for r in span)
+    add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
+    alt = max(abs(r.elevation_m - first.elevation_m) for r in span)
+    add(f"{tag}: altitude change (m)", alt, f"<= {env.drain_alt_m:.0f}", alt <= env.drain_alt_m)
+    changed = sum(not r.armed or _nav_modes(r.modes) != _nav_modes(first.modes) for r in span)
+    add(f"{tag}: rows disarmed or with another nav mode", float(changed), "== 0", changed == 0)
+
+    # INAV's check, by the airspeed it flies on. NaN (never polled) fails every comparison.
+    bad = [r for r in span if r.t_s < stop and r.sent_airspeed_ms < PITOT_MIN_RATIO * r.tas_ms]
+    flown = [r.fc_airspeed_ms for r in bad if not math.isnan(r.fc_airspeed_ms)]
+    if flown:
+        facts[f"{tag}: lowest airspeed INAV flew on (m/s)"] = min(flown)
+    on_estimate = math.inf
+    for r in bad:
+        if not r.fc_airspeed_ms >= ON_ESTIMATE_RATIO * r.tas_ms:
+            on_estimate = math.inf
+        elif math.isinf(on_estimate):
+            on_estimate = r.t_s - bad[0].t_s
+    if pitot_hardware not in ("", "NONE", "VIRTUAL"):
+        add(f"{tag}: INAV on its own estimate to stay (s)", on_estimate,
+            f"<= {env.pitot_reject_s:.0f}", on_estimate <= env.pitot_reject_s)  # fmt: skip
+    else:
+        facts[f"{tag}: INAV used its own estimate"] = float(math.isfinite(on_estimate))
+
+
 def _nav_modes(modes: frozenset[str]) -> frozenset[str]:
     return frozenset(m for m in modes if m.startswith("NAV") or m == "FAILSAFE")
 
@@ -348,6 +403,12 @@ def _en(a: Wp, b: Wp) -> tuple[float, float]:
     return east, north
 
 
+def _cms(text: str | None) -> float:
+    """cm/s to m/s; NaN for a missing column or the "never polled" -1."""
+    value = float(text or -1)
+    return value / 100.0 if value >= 0 else math.nan
+
+
 def load_jams(run: Path) -> list[Jam]:
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     return [
@@ -356,6 +417,16 @@ def load_jams(run: Path) -> list[Jam]:
             int(a["surface"]), float(a["deg"]))
         for a in summary.get("actuator_faults") or []
     ]  # fmt: skip
+
+
+def load_pitot_hardware(run: Path) -> str:
+    """``pitot_hardware`` in the FC snapshot the run names. A missing snapshot gives
+    "UNKNOWN", which is graded as a hardware pitot: the stricter way."""
+    summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    snapshot = APPLIED_DIR / Path(str(summary.get("fc_config", "?"))).name.replace("?", "unknown")
+    if not snapshot.is_file():
+        return "UNKNOWN"
+    return setting(snapshot.read_text(encoding="utf-8"), "pitot_hardware") or "NONE"
 
 
 def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
@@ -403,6 +474,8 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         pitch_deg=float(row.get("pitch_deg") or 0.0),
                         fc_roll_deg=float(row.get("fc_roll_ddeg") or "nan") / 10.0,
                         fc_pitch_deg=-float(row.get("fc_pitch_ddeg") or "nan") / 10.0,
+                        sent_airspeed_ms=float(row.get("sent_airspeed_cms") or "nan") / 100.0,
+                        fc_airspeed_ms=_cms(row.get("fc_airspeed_cms")),
                         bat_state=int(row.get("bat_state") or -1),
                         armed=row.get("fc_armed", "1") != "0",
                         landing=row["phase"] == "land",
@@ -431,7 +504,7 @@ def grade_run(run: Path) -> Grade | None:
     jams = load_jams(run)
     if all(r.landing for r in rows) or not (faults or jams):
         return None
-    checks, facts = grade(rows, faults, wps, jams=jams)
+    checks, facts = grade(rows, faults, wps, jams=jams, pitot_hardware=load_pitot_hardware(run))
     result = Grade(all(c.passed for c in checks), checks, facts)
     out = {
         "verdict": "PASS" if result.passed else "FAIL",

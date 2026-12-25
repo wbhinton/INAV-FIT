@@ -534,6 +534,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Modes every 0.2 s; nav status, and with faults sensor health, every 0.4 s.
         bridge_cfg = replace(bridge_cfg, fc_poll_hz=10.0, sensor_status_poll=bool(faults))
         mode_poll_s = 0.2
+    # Not for pitot-fail: it would halve the sensor-health polls TC-302 is timed by.
+    if any(f.kind in ("pitot-drain", "pitot-freeze") for f in faults):
+        bridge_cfg = replace(bridge_cfg, airspeed_poll=True)
     if args.battery_v:
         bridge_cfg = replace(bridge_cfg, analog_poll=True)
     sensor_cfg = SensorConfig(use_imu=args.use_imu, battery_dv=round(args.battery_v * 10))
