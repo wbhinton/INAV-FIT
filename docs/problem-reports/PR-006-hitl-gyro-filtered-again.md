@@ -53,4 +53,5 @@ Both took off and held the loiter for 120 s. Largest FC attitude errors in the l
 
 ## Next
 
-- TC-401 and TC-402 again, on the `gyro-filters-off` variant.
+- Done: TC-401 and TC-402 have valid results on the `gyro-filters-off` variant (progress log, 25 Dec 2026).
+- Fly a test without `--use-imu` with the filters off and compare: TC-203.

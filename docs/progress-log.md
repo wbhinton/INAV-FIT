@@ -50,11 +50,14 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - **Pitot, read in the rc2 source before those flights.** `pitot_hardware = MSP` turns the blocked-pitot check on: ten bad readings (about 0.2 s) outside 30 to 200 % of the GPS-and-wind estimate, and INAV flies on that estimate until 2 s of good readings. So it can catch TC-303 (drained to zero) but not TC-301: a reading frozen near cruise speed stays inside that band. Correction to the preparation notes: airspeed does matter without `apa_pow`, in turns. TURN ASSIST divides by it (limited to 3 to 60 m/s), so a pitot reading zero asks for about ten times the turn rate. The climb of TC-301 and TC-303 is straight and does not show that; a loiter would.
 - **Later the same day: `pitot_hardware = MSP` is the baseline (owner, D-053).** TC-302 on it: 5 of 5 (`pitot-fail-20261225-115116`), failure reported after 0.68 to 0.88 s (limit 1.0).
 - **PR-006 confirmed: with INAV's gyro filters off, its attitude keeps up.** TC-004 2 of 2 (`imu-check-20261225-120117`, FC on `2026-12-25-skystarsf722hdpro-3.txt`): lag 0.06 s in roll instead of 0.28 s or more, all of the motion followed, at most 3.0 deg of attitude error in the loiter. The variant turns off the low-pass, the dynamic notch and the Kalman filter; which one matters most was not tested.
+- **TC-401 and TC-402 on that setup (`imu-faults-refly-20261225-120711`), the first valid results:**
+  - TC-401 (gyro roll drift, 1 deg/s per minute) **0 of 2**: the attitude error passes the 5 deg limit 130 s into the drift, at a bias of 2.2 deg/s, and grows to 13.1 and 12.9 deg by the end (5 deg/s). INAV does not remove the bias, and nothing we log shows a warning (not checked further). It kept flying the loiter, with bank under 44 deg and altitude up to about 7 m above the start. When the drift stopped the error was under 5 deg again in 3.7 s, but the aircraft lost 11 m on the way.
+  - TC-402 (accelerometer off by 50 mg) **2 of 2**: at most 3.4 and 2.8 deg, about the 3 deg that 50 mg of false tilt amounts to.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
 
-- TC-401 and TC-402 on the `gyro-filters-off` variant.
+- TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
 - PR-006: does the repeated gyro filtering also change runs without `--use-imu`? Compare the same test with the filters on and off.
 - TC-301 needs `apa_pow` to mean anything: on hold.
 - TC-203: replay PR-002's arc law on these logs.
