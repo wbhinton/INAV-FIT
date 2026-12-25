@@ -51,11 +51,24 @@ Newest first. One entry per working session: what was done, what was learned, wh
   - The miss itself is PR-005: FINAL was the target for 21 ms, 156 m away. By its own estimate INAV came down about 134 m left of the line; the drift made that smaller, not larger.
   - No disarm: standing still, INAV still believed it was moving at 2.1 m/s, the frozen wind. The landing detector wants less than 1 m/s (default sensitivity). This should happen after any landing without GPS if the frozen wind is above 1 m/s, whatever our wind profile.
   - INAV's estimate builds up slowly in the first flight after a start (1.8 to 2.1 m/s after 80 s in two logs) and faster in a later one (4.4 m/s in one log). The three misses of 326 to 437 m were later flights, so a frozen wind of 4 to 5 m/s and a larger drift in the calm air are likely there. Not logged, so inferred.
-- **Why INAV did not disarm is not known.** Perhaps its landing detection sees the leftover wind as motion.
+- **TC-206 in a wind down to the ground (D-048), after a warm-up flight: much closer, still FAIL.** 5 m/s from 40 deg, straight down runway 05; three flights without restarting the FC:
+
+  | Run | GPS | Touchdown off the centreline | Disarm |
+  | --- | --- | --- | --- |
+  | `takeoff-20261224-192218` (warm-up) | on | 5.6 m | INAV, 2.7 s after the stop |
+  | `takeoff-20261224-192720` | lost at T0 + 40 s | 42.0 m | INAV, still rolling at about 3 m/s |
+  | `takeoff-20261224-193758`, blackbox | lost at T0 + 40 s | 13.3 m | not by INAV |
+
+  - From the blackbox of the last one: INAV's wind froze at 4.9 m/s, close to the real 5, and its position stayed within about 25 m of truth over 172 s without GPS. At touchdown it was about 21 m off across the runway: INAV believed it was about 8 m right of the line, truth was 13 m left. So this miss is the estimate's.
+  - FINAL was skipped here too (27 ms, PR-005), but 1.1 km before the landing point and with the runway line still caught in time.
+  - Disarm: rolling out, INAV believed 5.6 m/s when it was 8.0. Without GPS its speed is airspeed minus the frozen wind, and near the ground the wind is only about 2 m/s. Taking 4.9 from the airspeed gives about 0.3 m/s for the first flight when it disarmed at 3 m/s, and about 2.7 m/s backwards for the second one standing still, which is over the detector's 1 m/s. The log ends before the stop, so those two numbers are worked out, not logged.
+  - The first flight's 42 m is not explained: it was not logged.
+  - The FC's USB port locked up at the log copy again: three times out of three on rc2 after a flight filled the flash, never on the nightly. A replug cured it each time.
 
 ### Next
 
-- TC-206 in wind: choose a wind that blows down to the ground (along the runway, so that takeoffs still work), and make sure INAV's wind estimate has settled before GPS is lost (D-047).
+- TC-206: fly suite `gps-loss-headwind` for more landings, then decide with the owner whether 7.6 m is a fair limit for a landing on the estimate (so far 5 to 50 m in calm air, 13 and 42 m in this wind).
+- INAV's disarm on the frozen wind: write a problem report once a stop without GPS is in a blackbox log.
 - TC-205: why the hold sometimes starts 335 m out and sometimes 175 m.
 - PR-005: post the issue (owner).
 - Takeoff steering, and TC-206's sideways error, as below.
