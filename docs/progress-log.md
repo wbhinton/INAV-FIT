@@ -2,9 +2,9 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
-## 2026-12-25: Unflown suites made ready
+## 2026-12-25: The unflown suites made ready and flown
 
-Nothing flown. X-Plane only: one reset with `--wind 0`, and the surface probe.
+Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The flights follow below.
 
 - **None of the unflown suites would have taken off.** The loaded X-Plane flight still has 5.1 m/s from 310 (2.2 m/s at the runway), none of them set a wind, and the parked aircraft stood at 27.6 deg. They now fly in calm air (D-050). Step 1 as the suites run it (reset, `--wind 0`, start check) worked live: 9 s, parked at 36.3 deg. D-049's second reset was not needed, so it is still untried live.
 - **Surface map measured** (`configs/xplane/surfwing-surfaces.toml`): ailerons +-10 deg, elevators and rudder +-15 deg. Surface 0 is `aileron1_deg[0]`, the left aileron, not `aileron1_deg[8]` as written since 18 Dec: the `.acf` numbers wings 8 higher than these datarefs. The seven elements that moved are exactly the `.acf`'s wings 8, 9, 16 to 19 and 24, less 8. X-Plane reports aileron, elevator and rudder angles for all seven, so 16 of the map's 21 entries are not real surfaces. A test now checks that TC-501 jams a real aileron.
@@ -16,11 +16,38 @@ Nothing flown. X-Plane only: one reset with `--wind 0`, and the surface probe.
 - **Terrain under `missions/tc301-ge99-climb.mission`:** X-Plane's ground is flat there (818.8 to 818.9 m MSL over 14 flights), 80 m of clearance or more.
 - TC-004 now reports the FC's largest attitude errors (`rig` grader, not counted).
 
+### Flown
+
+48 runs, no rig errors, and no ESP32-S3 restart (its clock ran on through all of them). FC on `configs/applied/2026-12-24-skystarsf722hdpro-7.txt` (checked before each suite), calm air. A fan on its own supply now cools the FC and the ESP32-S3.
+
+| Test | PASS | Suite |
+| --- | --- | --- |
+| TC-107 arming checks | 3 of 3 | `arming-modes-20261225-055352` |
+| TC-108 flight modes | 2 of 2 after a test fix | `tc108-refly-20261225-060446` |
+| TC-501 jammed aileron | 2 of 2 | `actuator-20261225-060035` |
+| TC-004, TC-401, TC-402 IMU | no valid result (PR-006) | `imu-20261225-060949` |
+| TC-203 GPS drift | 0 of 3 | `sensor-faults-2-20261225-062040` |
+| TC-204 4 satellites | 3 of 3 | same |
+| TC-109 random packet loss | 8 of 8 | `degraded-link-20261225-065039` |
+| TC-110 burst loss | 4 of 4 | same |
+| TC-111 bad CRC | 4 of 4 | same |
+| TC-112 wrong channel values | 9 of 11 | same |
+
+- **TC-108's first two flights ended in an emergency landing that our own test asked for.** Its chatter step alternated CRUISE and POSHOLD every 0.1 s, and five POSHOLD cycles are INAV's manual emergency landing (`checkManualEmergencyLandingControl`). The step now flips CRUISE alone. Recorded: ARM off for 1 s in flight disarms, and INAV re-arms about 1 s after the switch is back on.
+- **TC-501:** at most 43 deg of bank and 1.2 m of altitude lost with the left aileron held at 5 deg.
+- **IMU:** with `--use-imu` INAV's attitude lags about 0.3 s or more and misses part of the motion; four of six takeoffs ended INVALID. The two FAILs (TC-401 14.1 deg, TC-402 18.8 deg) do not count: the rig check TC-004 failed. Probable cause in INAV's HITL mode, see PR-006.
+- **TC-203 fails on bank only, 54.8 to 55.0 deg.** The drift itself is followed smoothly. It ends at 70 s, during the turn onto the last leg: the position jumps back 60 m and the bank peaks about 1.5 s later. Six flights of the same mission without a fault stay under 45 deg there. It fits PR-002's arc law (bank per metre outside the circle, up to 55 deg), but that was not replayed.
+- **TC-109 to TC-111:** up to 70 % random loss, short bursts and half the frames bad never failed safe, bank at most 1.2 deg. 95 % loss failed safe after 3.1 and 3.5 s, long bursts after 3.0 and 3.1 s, all frames bad after 0.73 s. Control came back within 0.1 s of the stick moving each time.
+- **TC-112's two failures are the limit, not INAV:** throttle at 2159 us failed safe after 1.02 and 1.05 s (limit 1.0). INAV first holds an invalid flight channel for 300 ms (`MAX_INVALID_RX_PULSE_TIME`), then its 0.7 s starts. The limit is unchanged for now. A roll stick stuck at 1600 us gave 7 deg of bank.
+- The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
+
 ### Next
 
-- Fly, on the FC setup as it is: `arming-modes`, `actuator`, `imu`, `sensor-faults-2`, `degraded-link`.
+- Owner: TC-112's failsafe limit for an out-of-range flight channel (1.3 s instead of 1.0 s?).
+- PR-006: TC-004 with the gyro filters off (FC write, owner).
 - `battery` after applying the `battery-sim` variant (FC write, owner).
 - Decide the FC setup for TC-301 and TC-303 (owner): `pitot_hardware = MSP` for the blocked-pitot check, and whether to turn on `apa_pow`, which changes the gains the aircraft was tuned with.
+- TC-203: replay PR-002's arc law on these logs.
 - TC-206, PR-005 and the disarm report as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
