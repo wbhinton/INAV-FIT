@@ -56,7 +56,6 @@ __all__ = ["EXPECT", "RX_FAULT_COMMANDS", "OutageConfig", "RcOutage"]
 
 RX_FAULT_COMMANDS = ("DROP", "BURST", "CORRUPT")  # ESP32-S3 faults that CLEAR ends
 EXPECT = {"none": 0.0, "failsafe": 1.0, "either": 0.5}  # grader codes; "auto" = by length
-RX_MIN_US, RX_MAX_US = 885, 2115  # INAV rx_min_usec / rx_max_usec defaults
 
 
 def _wrap180(deg: float) -> float:
@@ -130,11 +129,7 @@ class RcOutage:
         """``auto``: plain outages are graded by length; so is a flight channel held
         outside INAV's valid range, which makes every frame invalid."""
         f = self._channel_fault
-        invalid_stick = (
-            f is not None and f.kind == "set" and f.args[0] <= 4
-            and not RX_MIN_US <= f.args[1] <= RX_MAX_US
-        )  # fmt: skip
-        if not self.config.fault or invalid_stick:
+        if not self.config.fault or (f is not None and f.invalid_flight_channel):
             return "auto"
         return "either"
 

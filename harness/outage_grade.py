@@ -17,7 +17,9 @@ checks what INAV 10 should do with that outage (``harness.rc_outage``):
 | any | altitude | at least ``floor_agl_m`` above ground from the first outage to the end |
 
 A run with another link fault (``--link-fault``, D-029) states its own
-expectation in ``expect_failsafe``; "either" grades only the altitude.
+expectation in ``expect_failsafe``; "either" grades only the altitude. A flight
+channel held out of range gets ``invalid_channel_hold_s`` more to fail safe:
+INAV first holds its last good value that long (``MAX_INVALID_RX_PULSE_TIME``).
 
 Between the two thresholds INAV may go either way (its 100 ms grid and the
 ELRS slot timing decide), so the run records what happened and grades only
@@ -36,12 +38,23 @@ import json
 import math
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from harness.landing_grade import Check
+from harness.rc_faults import parse_channel_fault
 
-__all__ = ["Envelope", "Grade", "Row", "expectation", "grade", "grade_run", "load_rows", "main"]
+__all__ = [
+    "Envelope",
+    "Grade",
+    "Row",
+    "envelope_for",
+    "expectation",
+    "grade",
+    "grade_run",
+    "load_rows",
+    "main",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +64,7 @@ class Envelope:
     no_failsafe_max_ms: float = 600.0
     failsafe_min_ms: float = 950.0
     failsafe_limit_s: float = 1.0  # failsafe_delay + 0.5 s, as TC-101
+    invalid_channel_hold_s: float = 0.3  # rx.c MAX_INVALID_RX_PULSE_TIME
     clear_limit_s: float = 1.0
     cruise_back_s: float = 2.0
     transient_s: float = 5.0
@@ -78,6 +92,15 @@ def expectation(outage_ms: float, env: Envelope | None = None) -> str:
     if outage_ms >= env.failsafe_min_ms:
         return "failsafe"
     return "either"
+
+
+def envelope_for(fault: str) -> Envelope:
+    """The envelope for a run with this ``--link-fault`` ("" = plain outage)."""
+    env = Envelope()
+    if fault.startswith("set:") and parse_channel_fault(fault).invalid_flight_channel:
+        limit = env.failsafe_limit_s + env.invalid_channel_hold_s
+        return replace(env, failsafe_limit_s=limit)
+    return env
 
 
 def grade(
@@ -181,13 +204,15 @@ def grade_run(run: Path) -> Grade | None:
     rows, metrics = load_rows(run)
     if not rows:
         return None
-    checks, facts = grade(rows, metrics)
+    summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    env = envelope_for((summary.get("outage_config") or {}).get("fault") or "")
+    checks, facts = grade(rows, metrics, env)
     result = Grade(all(c.passed for c in checks), checks, facts)
     out = {
         "verdict": "PASS" if result.passed else "FAIL",
         "checks": [asdict(c) for c in checks],
         "facts": facts,
-        "envelope": asdict(Envelope()),
+        "envelope": asdict(env),
     }
     (run / "outage-grade.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return result

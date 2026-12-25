@@ -31,19 +31,18 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 | TC-109 random packet loss | 8 of 8 | `degraded-link-20261225-065039` |
 | TC-110 burst loss | 4 of 4 | same |
 | TC-111 bad CRC | 4 of 4 | same |
-| TC-112 wrong channel values | 9 of 11 | same |
+| TC-112 wrong channel values | 9 of 11, 11 of 11 regraded (D-051) | same |
 
 - **TC-108's first two flights ended in an emergency landing that our own test asked for.** Its chatter step alternated CRUISE and POSHOLD every 0.1 s, and five POSHOLD cycles are INAV's manual emergency landing (`checkManualEmergencyLandingControl`). The step now flips CRUISE alone. Recorded: ARM off for 1 s in flight disarms, and INAV re-arms about 1 s after the switch is back on.
 - **TC-501:** at most 43 deg of bank and 1.2 m of altitude lost with the left aileron held at 5 deg.
 - **IMU:** with `--use-imu` INAV's attitude lags about 0.3 s or more and misses part of the motion; four of six takeoffs ended INVALID. The two FAILs (TC-401 14.1 deg, TC-402 18.8 deg) do not count: the rig check TC-004 failed. Probable cause in INAV's HITL mode, see PR-006.
 - **TC-203 fails on bank only, 54.8 to 55.0 deg.** The drift itself is followed smoothly. It ends at 70 s, during the turn onto the last leg: the position jumps back 60 m and the bank peaks about 1.5 s later. Six flights of the same mission without a fault stay under 45 deg there. It fits PR-002's arc law (bank per metre outside the circle, up to 55 deg), but that was not replayed.
 - **TC-109 to TC-111:** up to 70 % random loss, short bursts and half the frames bad never failed safe, bank at most 1.2 deg. 95 % loss failed safe after 3.1 and 3.5 s, long bursts after 3.0 and 3.1 s, all frames bad after 0.73 s. Control came back within 0.1 s of the stick moving each time.
-- **TC-112's two failures are the limit, not INAV:** throttle at 2159 us failed safe after 1.02 and 1.05 s (limit 1.0). INAV first holds an invalid flight channel for 300 ms (`MAX_INVALID_RX_PULSE_TIME`), then its 0.7 s starts. The limit is unchanged for now. A roll stick stuck at 1600 us gave 7 deg of bank.
+- **TC-112's two failures are the limit, not INAV:** throttle at 2159 us failed safe after 1.02 and 1.05 s (limit 1.0). INAV first holds an invalid flight channel for 300 ms (`MAX_INVALID_RX_PULSE_TIME`), then its 0.7 s starts. The limit for this case is now 1.3 s (owner, D-051), and both runs pass regraded. A roll stick stuck at 1600 us gave 7 deg of bank.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
 
-- Owner: TC-112's failsafe limit for an out-of-range flight channel (1.3 s instead of 1.0 s?).
 - PR-006: TC-004 with the gyro filters off (FC write, owner).
 - `battery` after applying the `battery-sim` variant (FC write, owner).
 - Decide the FC setup for TC-301 and TC-303 (owner): `pitot_hardware = MSP` for the blocked-pitot check, and whether to turn on `apa_pow`, which changes the gains the aircraft was tuned with.

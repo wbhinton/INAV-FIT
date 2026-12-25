@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from harness.outage_grade import Row, grade
+from harness.outage_grade import Envelope, Row, envelope_for, grade
 from harness.rc_faults import ChannelFault, check_rate, parse_channel_fault
 from harness.rc_map import RcCommand
 from harness.rc_outage import OutageConfig, RcOutage
@@ -98,3 +98,10 @@ def test_out_of_range_values_need_a_full_resolution_rate() -> None:
         check_rate(parse_channel_fault(text), "100F")
     for text in ("set:1:1600", "glitch:1:2000:500", "noise:30:50", "swap:1:2"):
         check_rate(parse_channel_fault(text), "150")
+
+
+def test_only_an_invalid_flight_channel_gets_more_time_to_fail_safe() -> None:
+    """INAV holds an invalid flight channel for 300 ms before failsafe starts to count."""
+    assert envelope_for("set:3:2159").failsafe_limit_s == pytest.approx(1.3)
+    for fault in ("", "set:7:2159", "set:1:1600", "DROP 950 44", "CORRUPT 1000 48"):
+        assert envelope_for(fault) == Envelope()

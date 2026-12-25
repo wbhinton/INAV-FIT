@@ -35,6 +35,7 @@ __all__ = ["KINDS", "ChannelFault", "check_rate", "parse_channel_fault"]
 KINDS = {"set": 2, "glitch": 3, "noise": 2, "swap": 2}  # kind -> argument count
 US_MIN, US_MAX = 881, 2159  # what the ESP32-S3 accepts (CRSF 0-2047 as INAV reads it)
 STICKS = range(4)
+RX_MIN_US, RX_MAX_US = 885, 2115  # INAV rx_min_usec / rx_max_usec defaults
 ELRS_MIN, ELRS_MAX = 988, 2012  # widest a normal (not full-resolution) packet carries
 
 
@@ -70,6 +71,15 @@ class ChannelFault:
     @property
     def seed(self) -> int | None:
         return self.args[1] if self.kind == "noise" else None
+
+    @property
+    def invalid_flight_channel(self) -> bool:
+        """True if it holds a flight channel where INAV calls every frame invalid."""
+        return (
+            self.kind == "set"
+            and self.args[0] <= len(STICKS)
+            and not RX_MIN_US <= self.args[1] <= RX_MAX_US
+        )
 
     def reset(self) -> None:
         """Restart the noise and the glitch timer, for the next time it is on."""
