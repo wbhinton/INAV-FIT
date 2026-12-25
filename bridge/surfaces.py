@@ -46,7 +46,7 @@ __all__ = [
 
 OVERRIDE_SURFACES = "sim/operation/override/override_control_surfaces"
 SURFACE_KINDS = ("aileron1", "aileron2", "elevator1", "elevator2", "rudder1", "rudder2")
-WING_ELEMENTS = 48  # every wing X-Plane 12 has; the Surfwing's surfaces are on 8 to 18
+WING_ELEMENTS = 48  # every wing X-Plane 12 has; the .acf's wing number less 8
 CANDIDATES = tuple(
     f"sim/flightmodel2/wing/{kind}_deg[{i}]" for kind in SURFACE_KINDS for i in range(WING_ELEMENTS)
 )

@@ -9,6 +9,8 @@
 name = "g1-refly"
 run_timeout_s = 900
 max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 # TC-000: 60 s of level flight in NAV CRUISE, handed over at 200 m AGL (D-043).
 [[run]]

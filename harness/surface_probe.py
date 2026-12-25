@@ -9,7 +9,11 @@ surfaces that move become ``configs/xplane/surfwing-surfaces.toml``, the map
 ``--actuator-fault`` jams one surface of. It prints the map so a person can
 check it before the first jam. The NK FPV Surfwing V2 has no elevons: its
 ``.acf`` has ailerons on wings 8 and 9, elevators on 16 and 17 and a rudder on
-18, so surface 0 should be ``aileron1_deg[8]``.
+18. The ``.acf`` counts 8 more wings in front than these datarefs do, so they
+are ``aileron1_deg[0]`` and ``[1]``, ``elevator1_deg[8]`` and ``[9]`` and
+``rudder1_deg[10]``, and surface 0 is the left aileron. X-Plane also reports
+all three angles for every other wing of the model (0, 1, 8 to 11 and 16):
+those entries are in the map too but move nothing, so never jam one.
 
 Every candidate must answer before anything moves. X-Plane can drop requests
 sent in a burst, so missing ones are asked for again, and the probe stops

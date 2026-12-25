@@ -8,6 +8,8 @@
 name = "rc-link-settings"
 run_timeout_s = 600
 max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 # TC-104 (RX-P1): a 1.5 s outage fails safe at every rate, about 0.8 s after it starts.
 [[run]]

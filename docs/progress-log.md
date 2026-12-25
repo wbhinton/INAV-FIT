@@ -2,6 +2,27 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-25: Unflown suites made ready
+
+Nothing flown. X-Plane only: one reset with `--wind 0`, and the surface probe.
+
+- **None of the unflown suites would have taken off.** The loaded X-Plane flight still has 5.1 m/s from 310 (2.2 m/s at the runway), none of them set a wind, and the parked aircraft stood at 27.6 deg. They now fly in calm air (D-050). Step 1 as the suites run it (reset, `--wind 0`, start check) worked live: 9 s, parked at 36.3 deg. D-049's second reset was not needed, so it is still untried live.
+- **Surface map measured** (`configs/xplane/surfwing-surfaces.toml`): ailerons +-10 deg, elevators and rudder +-15 deg. Surface 0 is `aileron1_deg[0]`, the left aileron, not `aileron1_deg[8]` as written since 18 Dec: the `.acf` numbers wings 8 higher than these datarefs. The seven elements that moved are exactly the `.acf`'s wings 8, 9, 16 to 19 and 24, less 8. X-Plane reports aileron, elevator and rudder angles for all seven, so 16 of the map's 21 entries are not real surfaces. A test now checks that TC-501 jams a real aileron.
+- **TC-301 and TC-303 are on hold: they would pass without testing anything.** From the rc2 source (`f1cd5c6f`):
+  - `pitot_hardware = VIRTUAL` makes INAV skip its blocked-pitot check (`isPitotAirspeedValid`). With `MSP` it should run in HITL, without a sensor, but not tried.
+  - `apa_pow` is 0 (default) and Auto Speed is not used, so airspeed changes neither gains nor throttle. What is left is the turn coordination, and the fault falls on a straight leg.
+  - The same goes for TC-302's 5 of 5: it shows that INAV reports the failure, not that it copes with it.
+  - `MSP_SENSOR_STATUS` shows only a pitot that stopped answering, not one INAV has judged implausible. A test of that needs another signal.
+- **Terrain under `missions/tc301-ge99-climb.mission`:** X-Plane's ground is flat there (818.8 to 818.9 m MSL over 14 flights), 80 m of clearance or more.
+- TC-004 now reports the FC's largest attitude errors (`rig` grader, not counted).
+
+### Next
+
+- Fly, on the FC setup as it is: `arming-modes`, `actuator`, `imu`, `sensor-faults-2`, `degraded-link`.
+- `battery` after applying the `battery-sim` variant (FC write, owner).
+- Decide the FC setup for TC-301 and TC-303 (owner): `pitot_hardware = MSP` for the blocked-pitot check, and whether to turn on `apa_pow`, which changes the gains the aircraft was tuned with.
+- TC-206, PR-005 and the disarm report as listed under 24 Dec.
+
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
 
 - **Wind layers (D-047):** `--wind 5,310` now writes X-Plane's wind layers after the reset: calm up to 80 m above the runway, full wind from 140 m. Live check: set in 6 s with one write, still there 15 s later, no wind at the parked aircraft. With the old preset wind the parked aircraft had swung to 28 deg (runway start 39.6).

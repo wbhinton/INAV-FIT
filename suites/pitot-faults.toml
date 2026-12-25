@@ -1,0 +1,33 @@
+# NOT READY: do not fly before the FC setup for it is decided (docs/progress-log.md,
+# 25 Dec 2026). Pitot frozen and draining in a climb (TC-301, TC-303), about 30 min.
+# On the current FC configuration both would pass without testing anything:
+# - pitot_hardware = VIRTUAL makes INAV 10.0.0-rc2 skip its blocked-pitot check
+#   (isPitotAirspeedValid, sensors/pitotmeter.c);
+# - apa_pow = 0 and no Auto Speed leave airspeed out of the gains and the throttle.
+# X-Plane's ground is flat under missions/tc301-ge99-climb.mission: 80 m clear or more.
+
+[suite]
+name = "pitot-faults"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-301: pitot frozen for 25 s from 20 s after T0, inside the climb (about 14 to
+# 49 s after T0, estimated; the grader checks it).
+[[run]]
+test = "TC-301"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "pitot-freeze@20+25"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-303: pitot reading drains to zero over 10 s (icing), on the same climb.
+[[run]]
+test = "TC-303"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "pitot-drain@20+25:10"]
+graders = ["fault"]
+report = ["mission", "landing"]

@@ -1,0 +1,19 @@
+# Jammed aileron (TC-501), about 10 min, on the normal test setup.
+# Needs configs/xplane/surfwing-surfaces.toml from pixi run surface-probe (Surfwing on
+# the runway). Surface 0 is the left aileron, aileron1_deg[0] (wing 8 of the .acf; the
+# datarefs count 8 lower): this model has no elevons.
+# Run: pixi run suite suites/actuator.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "actuator"
+run_timeout_s = 600
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-501: surface 0 jammed at +5 deg for 30 s in the POSHOLD loiter.
+[[run]]
+test = "TC-501"
+repeat = 2
+args = ["--handover-agl", "80", "--test-seconds", "70", "--actuator-fault", "jam@20+30:0,5"]
+graders = ["fault"]

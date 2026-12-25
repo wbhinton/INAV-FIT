@@ -121,6 +121,15 @@ def test_load_suite(tmp_path: Path) -> None:
         load_suite(path)
 
 
+def test_suite_args_come_before_each_runs_own(tmp_path: Path) -> None:
+    path = tmp_path / "s.toml"
+    path.write_text('[suite]\nargs = ["--wind", "0"]\n[[run]]\ntest = "TC-107"\n'
+                    '[[run]]\ntest = "TC-205"\nargs = ["--wind", "5,310"]\n')  # fmt: skip
+    first, second = load_suite(path).entries
+    assert first.args == ("--wind", "0")
+    assert second.args == ("--wind", "0", "--wind", "5,310")
+
+
 def test_the_first_hour_suite_loads() -> None:
     s = load_suite(Path("suites/first-hour.toml"))
     assert [(e.test, e.repeat) for e in s.entries] == [("TC-002", 3), ("TC-003", 5), ("TC-101", 5)]
@@ -165,6 +174,23 @@ def test_every_suite_file_loads_and_parses_its_takeoff_args(name: str) -> None:
         fault = RcOutage(OutageConfig(fault=args.link_fault)).channel_fault
         if fault is not None:
             check_rate(fault, args.elrs_rate)  # the bad value must reach the FC
+        assert args.wind is not None, "a suite must set its wind (D-050)"
+
+
+def test_the_actuator_suite_jams_a_real_aileron() -> None:
+    """The map also lists surfaces X-Plane reports but the Surfwing does not have:
+    jamming one would pass TC-501 without touching the aircraft."""
+    from bridge.surfaces import load_surface_map
+    from harness.takeoff import build_parser
+
+    surfaces = load_surface_map(Path("configs/xplane/surfwing-surfaces.toml")).surfaces
+    for entry in load_suite(Path("suites/actuator.toml")).entries:
+        args = build_parser().parse_args(["--port", "COM11", "--rx-port", "COM3", *entry.args])
+        for jam in args.actuator_fault:
+            assert surfaces[jam.surface].dataref in (
+                "sim/flightmodel2/wing/aileron1_deg[0]",
+                "sim/flightmodel2/wing/aileron1_deg[1]",
+            )
 
 
 def test_newest_applied_config_by_name(tmp_path: Path) -> None:

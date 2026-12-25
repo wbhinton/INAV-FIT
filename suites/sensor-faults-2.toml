@@ -1,33 +1,15 @@
-# More sensor faults (about 60 min): pitot frozen and draining in a climb (TC-301,
-# TC-303), slow GPS drift (TC-203) and too few satellites (TC-204), on missions
-# over GE99 with the faults timed from T0 (bridge/faults.py, D-027).
-# FC: baseline + autoland-ge99 with the ESP32-S3 receiver. X-Plane: GE99 runway 05.
-# Check missions/tc301-ge99-climb.mission on a map first: it climbs to 160 m.
+# More GPS faults (about 30 min): slow GPS drift (TC-203) and too few satellites
+# (TC-204), on TC-001's box with the faults timed from T0 (bridge/faults.py, D-027).
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05. The pitot faults are in pitot-faults.toml.
 # Run: pixi run suite suites/sensor-faults-2.toml --port COM11 --rx-port COM10 --check-config
 
 [suite]
 name = "sensor-faults-2"
 run_timeout_s = 900
 max_rig_errors = 2
-
-# TC-301: pitot frozen for 25 s from 20 s after T0, inside the climb (about 14 to
-# 49 s after T0, estimated; the grader checks it).
-[[run]]
-test = "TC-301"
-repeat = 3
-args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
-        "--handover-agl", "60", "--end", "land", "--fault", "pitot-freeze@20+25"]
-graders = ["fault"]
-report = ["mission", "landing"]
-
-# TC-303: pitot reading drains to zero over 10 s (icing), on the same climb.
-[[run]]
-test = "TC-303"
-repeat = 3
-args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
-        "--handover-agl", "60", "--end", "land", "--fault", "pitot-drain@20+25:10"]
-graders = ["fault"]
-report = ["mission", "landing"]
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 # TC-203: GPS position drifts 2 m/s to the left of the WP2-WP3 leg (bearing 309.6 deg) for
 # 30 s: up to 60 m. How far INAV is led off is recorded; stability is judged.

@@ -1,0 +1,21 @@
+# Battery sag (TC-601), about 10 min.
+# FC: needs feature VBAT, so apply the battery-sim variant on top of the test setup first:
+#   pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99
+#   --variant gps-fix-estimation --variant battery-sim (it asks before saving).
+# Run: pixi run suite suites/battery.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "battery"
+run_timeout_s = 600
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-601: a 3S battery (12.6 V) sags to 9.6 V over 60 s in the loiter. INAV 10 only
+# warns (WARNING at 10.5 V, CRITICAL at 9.9 V); it must not change mode or disarm.
+[[run]]
+test = "TC-601"
+repeat = 2
+args = ["--battery-v", "12.6", "--handover-agl", "60", "--test-seconds", "110",
+        "--fault", "bat-sag@10+90:9.6,60"]
+graders = ["fault"]

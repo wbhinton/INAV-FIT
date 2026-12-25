@@ -122,6 +122,8 @@ class RunResult:
 def load_suite(path: Path) -> Suite:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     head = data.get("suite", {})
+    # Shared by every run, before its own: a run can override them (the last one wins).
+    shared = tuple(str(a) for a in head.get("args", ()))
     entries = []
     for i, raw in enumerate(data.get("run", [])):
         graders = tuple(raw.get("graders", ()))
@@ -130,7 +132,7 @@ def load_suite(path: Path) -> Suite:
         if unknown or "test" not in raw:
             raise ValueError(f"run {i + 1}: needs 'test'; unknown graders {unknown}")
         entries.append(Entry(raw["test"], int(raw.get("repeat", 1)),
-                             tuple(str(a) for a in raw.get("args", ())), graders,
+                             shared + tuple(str(a) for a in raw.get("args", ())), graders,
                              report))  # fmt: skip
     if not entries:
         raise ValueError(f"{path}: no [[run]] entries")

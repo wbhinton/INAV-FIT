@@ -1,0 +1,193 @@
+# Control surfaces of the X-Plane aircraft, measured by pixi run surface-probe.
+# deflection (deg) = offset + k_roll * roll + k_pitch * pitch + k_yaw * yaw,
+# with yoke ratios in -1..1, clamped to lo..hi (bridge/surfaces.py, D-030).
+aircraft = "NK FPV Surfwing V2"
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[0]"
+offset = 0.000
+k_roll = 10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[1]"
+offset = 0.000
+k_roll = -10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[8]"
+offset = 0.000
+k_roll = 10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[9]"
+offset = 0.000
+k_roll = -10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[10]"
+offset = 0.000
+k_roll = -10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[11]"
+offset = 0.000
+k_roll = -10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/aileron1_deg[16]"
+offset = 0.000
+k_roll = -10.000
+k_pitch = 0.000
+k_yaw = 0.000
+lo = -10.000
+hi = 10.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[0]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[1]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[8]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = -15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[9]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = -15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[10]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = -15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[11]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = -15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/elevator1_deg[16]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = -15.000
+k_yaw = 0.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[0]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = 15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[1]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = -15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[8]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = -15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[9]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = 15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[10]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = 15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[11]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = 15.000
+lo = -15.000
+hi = 15.000
+
+[[surface]]
+dataref = "sim/flightmodel2/wing/rudder1_deg[16]"
+offset = 0.000
+k_roll = 0.000
+k_pitch = 0.000
+k_yaw = 15.000
+lo = -15.000
+hi = 15.000

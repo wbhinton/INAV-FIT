@@ -8,6 +8,8 @@
 name = "arming-modes"
 run_timeout_s = 600
 max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 # TC-107 (RX-B1 to RX-B5, RX-C2): throttle high, ARM switch already on, nav switch
 # on, FAILSAFE switch on and no RC link each block arming; then a normal arm and

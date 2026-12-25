@@ -6,6 +6,8 @@
 name = "first-hour"
 run_timeout_s = 900       # per run, reset included
 max_rig_errors = 2        # in a row, then stop: the rig needs a person
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 [[run]]
 test = "TC-002"

@@ -13,6 +13,8 @@
 name = "rc-outage-sweep"
 run_timeout_s = 600
 max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
 
 [[run]]
 test = "TC-103"  # outage threshold sweep (RX-D2), ELRS 150 Hz
