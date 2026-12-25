@@ -18,7 +18,7 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 
 ### Flown
 
-56 runs, no rig errors, and no ESP32-S3 restart (its clock ran on through all of them). FC on `configs/applied/2026-12-24-skystarsf722hdpro-7.txt`, for TC-601 on `2026-12-25-skystarsf722hdpro.txt` (the same plus `battery-sim`), for the second TC-303 set on `2026-12-25-skystarsf722hdpro-2.txt` (`pitot-msp` instead), checked before each suite, calm air. A fan on its own supply now cools the FC and the ESP32-S3.
+74 runs, no rig errors, and no ESP32-S3 restart (its clock ran on through all of them). FC on `configs/applied/2026-12-24-skystarsf722hdpro-7.txt`, for TC-601 on `2026-12-25-skystarsf722hdpro.txt` (the same plus `battery-sim`), for the second TC-303 set on `2026-12-25-skystarsf722hdpro-2.txt` (`pitot-msp` instead), checked before each suite, calm air. A fan on its own supply now cools the FC and the ESP32-S3.
 
 | Test | PASS | Suite |
 | --- | --- | --- |
@@ -55,6 +55,11 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
   - TC-402 (accelerometer off by 50 mg) **2 of 2**: at most 3.4 and 2.8 deg, about the 3 deg that 50 mg of false tilt amounts to.
 - **The gyro filters do not cause TC-203's 55 deg.** Flown again with them off (`tc203-filters-off-20261225-122407`): 0 of 3, peak bank 55.1 to 55.2 deg against 54.8 to 55.0 this morning, and the same peaks elsewhere in the mission within 0.7 deg. So PR-006 hardly matters for this mission without `--use-imu`; other tests were not compared. The pitot type differed too (`MSP`, this morning `VIRTUAL`), with a good reading throughout.
 - **TC-203 fits PR-002's defect (`fwArcPlanCornerTurn`), replayed on all six flights.** When the drift ends in the middle of a turn, the bank falls from 35 to about 19 deg and then builds up again, as if INAV started a new turn there. A circle planned at that moment leaves the aircraft 26 to 31 m outside it. The replay then peaks at 54.6 to 54.9 deg, within 0.1 s of the flights, and at 41 to 42 deg without the term for distance outside the circle. Not proven: the peak is close to INAV's 55 deg cap in any case, and what makes INAV start afresh was not found in the source.
+- **TC-206 again, 0 of 3** (`gps-loss-headwind-20261225-133739`, FC on `2026-12-25-skystarsf722hdpro-4.txt`, the new baseline): home, held and down on the estimate every time, but 43.3, 29.2 and 83.6 m left of the centreline (limit 7.6), sinking 2.0 to 2.2 m/s. The warm-up with GPS touched down 5.8 m off.
+  - Seven landings in this wind now, from 84 m left to 4 m right; two meet the limit.
+  - **Most of the spread is there before the final approach.** From 20 s before touchdown to touchdown all seven move 15 to 29 m to the left; 20 s before touchdown they are anywhere from 55 m left to 19 m right.
+  - **Disarm:** two of the three disarmed while rolling, at 4.9 and 5.0 m/s of airspeed (2.8 and 3.0 m/s over the ground); the third stood still for 5 minutes and never disarmed. As on 24 Dec: five of seven rolling, two never.
+  - Today's misses are larger than most of yesterday's, and the pitot type changed in between (D-053). From the rc2 source it is not the cause: `updateEstimatedGPSFix` takes the same airspeed for both types as long as the reading is plausible, and the wind estimator does not read the pitot. Not tested in flight.
 - The lowest clearance in the outage runs, 36 m, is terrain: INAV held its altitude within 0.3 m, and the ground rises about 24 m under the outbound leg.
 
 ### Next
@@ -62,7 +67,8 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
 - TC-301 needs `apa_pow` to mean anything: on hold.
 - TC-203: one flight with `debug_mode = FW_TURN` and the blackbox on, to see whether INAV really plans the turn afresh when the drift ends, and why (FC write, owner).
-- TC-206, PR-005 and the disarm report as listed under 24 Dec.
+- Owner: is 7.6 m from the centreline a fair limit for TC-206, a landing on INAV's estimate? 2 of 7 landings in this wind meet it.
+- TC-206 with the blackbox on, to see whether INAV's wind or its position is off during the hold; the same log can cover the disarm report (FC write, owner). PR-005 as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
 
