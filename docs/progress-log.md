@@ -81,14 +81,28 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
 - **TC-206's disarm explained: PR-007 (new).** INAV takes airspeed minus the frozen 5.0 m/s as its ground speed, and disarmed at a true 3.1 m/s believing 0.3.
 - The normal test setup is back on the FC (`2026-12-25-skystarsf722hdpro-6.txt`, identical to `-4.txt`).
 
+- **PR-002 is already fixed in INAV:** #12271, merged on 23 Dec, after rc2. No new report; a comment with our data is drafted. PR-007 has a bug report drafted. Neither is posted.
+- New suite `bank-fix` (TC-005 and TC-203, three runs each) for a build with that fix, not flown. The nightly `v10.0.0-20261223.554` (`9af67f8`) has the fix, its file matches the published checksum, and it knows all 67 settings we use.
+
+Bench at the end of the day: FC on rc2 (`f1cd5c6f`) with the plain test setup (`configs/applied/2026-12-25-skystarsf722hdpro-6.txt`); ESP32-S3 on COM10, with a fan on its own supply blowing on both boards. The blackbox flash holds the log of `takeoff-20261225-175911`, which is saved in `runs/blackbox/`.
+
 ### Next
 
-- TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
-- TC-301 needs `apa_pow` to mean anything: on hold.
-- PR-002 is fixed upstream (#12271, merged 23 Dec, not in rc2). Fly TC-005 and TC-203 on the nightly `v10.0.0-20261223.554`, which has it; that means flashing the FC (owner).
-- Drafts for the owner to post: a comment on #12271 (PR-002, better after those flights) and a new issue for PR-007.
-- TC-206 fails on PR-007 until INAV changes; should its disarm check stay counted (owner)?
-- PR-005 as listed under 24 Dec.
+**First, the test of INAV's fix for PR-002, about an hour with the flashing:**
+
+1. Owner: flash `runs/firmware/inav_10.0.0_SKYSTARSF722HDPRO_ci-20261223-9af67f8.hex` with INAV Configurator, full chip erase. Skip the defaults it offers, then close it. This PC has no command-line flasher.
+2. `pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99 --variant gps-fix-estimation` (wipes the FC: owner's word first). Check that the snapshot says `9af67f8`.
+3. X-Plane on GE99 runway 05, then `pixi run suite suites/bank-fix.toml --port COM11 --rx-port COM10 --check-config`. Prediction: all six pass, with bank under 45 deg.
+4. Owner: flash `runs/firmware/inav_10.0.0-rc2_SKYSTARSF722HDPRO.hex` the same way; then step 2 again, and the snapshot should equal `2026-12-25-skystarsf722hdpro-6.txt`.
+5. Add the results to PR-002 and to the comment draft.
+
+**For the owner to decide or post:**
+
+- Post the PR-007 issue (attach the blackbox log and the `diff all`), and the comment on #12271 after step 5.
+- TC-206 fails on PR-007 until INAV changes; should its disarm check stay counted?
+- TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess.
+
+**Later:** TC-301 is on hold (needs `apa_pow` to mean anything); PR-005 as listed under 24 Dec.
 
 ## 2026-12-24: The harness sets the wind; TC-205's mission in wind without a fault
 
