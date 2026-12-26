@@ -1,6 +1,6 @@
 # Draft for INAV (not posted)
 
-On hold until we have a tested fix (D-055).
+On hold until we have a tested fix (D-055). **Not correct as it stands** (26 Dec 2026): all these flights had `nav_fw_wp_tracking_max_angle` at 30, not the default 60, which the draft does not say and which may cause much of the miss. See the correction in PR-005.
 
 **Title:** Fixed-wing autoland still skips the base leg after #12176 when the turn point is reached close to the final-approach point
 

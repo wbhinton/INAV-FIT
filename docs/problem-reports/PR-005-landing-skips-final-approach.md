@@ -7,6 +7,30 @@
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
 
+## Correction, 26 Dec 2026
+
+Read this first: parts of the sections below are wrong. INAV's own targets were read from every blackbox log with a landing, and the source again at `3b49f08`.
+
+**Skipping FINAL is not enough to miss the runway.** On rc2 INAV drops FINAL after 9 to 27 ms in all five other landings logged, whatever the distance, and those with GPS landed normally:
+
+| Log | Firmware | FINAL was the target for | Landing |
+| --- | --- | --- | --- |
+| `2026-12-25-tc203` | rc2 | 9 ms, from 293 m | not graded |
+| `2026-12-25-warmup` | rc2 | 16 ms, from 197 m | 6.0 m off the centreline |
+| `2026-12-25-tc206` | rc2 | 17 ms, from 446 m | on the estimate, no GPS |
+| `2026-12-24-tc206-headwind` | rc2 | 27 ms, from 189 m | on the estimate, no GPS |
+| `2026-12-24-tc206-wind` | rc2 | 21 ms, from 156 m | on the estimate, no GPS |
+
+So the replay table under "Evidence" ("FINAL reached 1 s or more after TURN", 74 flights) does not describe rc2. What it does pick out is the geometry that ends in a miss.
+
+**The leg to LAND is the runway line**, not a line from the aircraft's position: `calculateAndSetActiveWaypointToLocalPosition` takes the bearing from the waypoint before. INAV does steer back. In `takeoff-20261224-161058` the aircraft closes on the line at about 25 deg all the way down, from 369 m beside it 20 s before touchdown to 201 m at 7 s, and runs out of room.
+
+**Our own setting may be a large part of it.** The angle onto the line is limited by `nav_fw_wp_tracking_max_angle`. `autoland-ge99` sets 30, the lowest INAV allows; the default is 60. At 60 the same flight might get back to the line in time. That is an estimate from the track, not flown.
+
+**What makes the bad case:** the loiter exit sends the aircraft to TURN flying almost straight away from FINAL, a turn of about 157 deg. INAV begins it 190 m early as for an ordinary corner, FINAL is dropped at once, and the turn goes the short way, away from the runway.
+
+**Test that decides it:** the northwest mission on an unpatched `3b49f08` with the angle at 60 (variant `track-angle-default`) and at 30, the lead time at its default. If 60 lands on the runway, this is a weakness that our setting turns into a miss, and the report to INAV has to say so.
+
 ## What happens
 
 INAV flies its landing through three points: TURN, FINAL (start of the final approach, on the runway line) and LAND. With our settings TURN is 300 m to the side of FINAL.
