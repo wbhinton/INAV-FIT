@@ -23,15 +23,19 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Nine more patched flights: 7 of 7 now, counting only those that needed the fix.** Northwest at 30 deg 0.0 to 0.9 m off (4 flights), west at 60 deg 2.8 to 5.2 m (3 flights). An ordinary mission passes and a right-hand pattern lands 0.5 m off, but that one did not reach the bad geometry. Five of the nine fail `grade-landing` on the centreline limits only. The draft for INAV is rewritten as a pull request.
 - The blackbox flash holds about one flight at the current settings: copy and erase after each when the log matters. The full flash from before was saved as `runs/blackbox/2026-12-26-before-erase.bbl`.
 - The owner forked INAV (`wbhinton/inav`); our fixes get one branch each there (`fix-mission-approach-wipe`, `fix-autoland-base-leg`), local clone in `development/inav`. Nothing pushed.
+- **Landing angle flown again on rc2, 13 landings (E6 in `docs/autoland.md`):** at 60 deg the S-turn is back, but it is over by the aim point and the touchdowns are about the same as at 30. No miss. All three ordinary missions pass. Going back to 60 is proposed, not done.
+- **The two approach heights are explained:** in the high landings INAV dropped the final-approach point early and began its descent about 200 m late. It is a second symptom of PR-005 and #12176, not a new defect; found in the log of one landing in four on rc2.
+- Nothing else unusual in those nine angle flights: no lost frames, all disarmed by INAV within 3.1 s of stopping. The 55 deg of bank at the mission start is PR-002, as known on rc2.
+- Owner: the fixes stay private until reviewed completely; the blackbox may be erased before a test flight once its log is saved.
 
-Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-18.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
+Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-22.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
 
 **Owner, 26 Dec 2026: no pull request to the official INAV repository.** The PR-004 and PR-005 drafts stay in this repository only.
 
 ### Next
 
 1. PR-004: owner reviews the patch and the pull request draft (D-055).
-2. PR-005: owner reviews the patch and the pull request draft; decide on our own angle (30 or 60).
+2. PR-005: owner reviews the patch and the pull request draft; decide on our own angle (60 proposed, E6).
 3. Perhaps a `flash-fc` command for the steps above.
 4. Owner: review the comment draft for #12271.
 

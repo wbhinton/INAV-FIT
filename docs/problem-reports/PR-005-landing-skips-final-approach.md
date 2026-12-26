@@ -97,6 +97,24 @@ Patched build (`b6581658`, D-056: evidence for the fix, not test results), same 
 
 - Configurations of the first three flights: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
 
+**A second symptom: a late, steep descent (26 Dec 2026).** Landings here touch down in two groups, about 140 or about 260 m past the aim point, with the final about 13 m higher in the second (an open question in `docs/autoland.md` since 17 Dec). FINAL dropped early is the reason:
+
+- When LAND becomes the target, INAV takes the distance and height of that moment as the start of the descent. If FINAL is dropped before the aircraft has flown the base leg, it is still flying away from LAND or level with it. It then holds its height until it is back within that distance, and comes down more steeply.
+- Four standard landings on rc2, normal setup, same start, logged:
+
+  | Run | FINAL set at | kept for | LAND set at | Descent begins, before the aim point | Touchdown past the aim point |
+  | --- | --- | --- | --- | --- | --- |
+  | `takeoff-20261226-163419` | 212 m | **0.010 s** | 1080 m | 464 m | **256 m** |
+  | `takeoff-20261226-163919` | 211 m | 6.9 s | 1283 m | 665 m | 145 m |
+  | `takeoff-20261226-164418` | 211 m | 6.9 s | 1283 m | 666 m | 145 m |
+  | `takeoff-20261226-164917` | 211 m | 6.9 s | 1283 m | 665 m | 145 m |
+
+- The eight other landings checked fit as well: FINAL dropped at once, descent from 445 to 454 m (2); FINAL kept, from 642 to 843 m (6).
+- **This corrects "rc2 drops FINAL in every landing logged" above:** it does not always. At 211 to 212 m, outside the lead limit, the same landing kept it three times and lost it once. That is the timing-dependent defect of #12176.
+- `takeoff-20261226-125011` (northwest at 60 deg, unpatched, 5.8 m off, no log) also came down late and steep, 265 m past the aim point. So FINAL was probably dropped there too, without a miss.
+- None of the 13 patched landings came down late.
+- Logs: `runs/blackbox/2026-12-26-heights-rc2-*.bbl` (not in git).
+
 ## What happens
 
 INAV flies its landing through three points: TURN, FINAL (start of the final approach, on the runway line) and LAND. With our settings TURN is 300 m to the side of FINAL.

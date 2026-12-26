@@ -24,6 +24,8 @@ It depends on the direction from which the aircraft comes home. In HITL, on unpa
 
 **The large misses are at 30, which is my setting and not the default.** At the default the same defect costs much less, but the base leg is skipped all the same.
 
+There is a second, milder symptom. The descent to LAND is scaled from the distance and height at which LAND becomes active. When the base leg is dropped early, the aircraft holds its height until it is back inside that distance, then comes down more steeply and lands about 100 m farther along.
+
 ## Cause
 
 This is not the stale `wpDistance` that #12176 fixed: the new distance is itself too short.
