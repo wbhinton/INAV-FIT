@@ -1,0 +1,36 @@
+# Reproductions and fixes
+
+What an INAV developer needs to see a defect and check its fix without our test rig (D-055).
+
+| File | What it is |
+| --- | --- |
+| `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in 30 s |
+| `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
+
+## Run the script
+
+Disarmed FC on USB, INAV Configurator closed, Python 3.12 or later:
+
+```
+pip install pyserial
+python pr004_approach_wipe.py COM11
+```
+
+In this repository: `pixi run python docs/problem-reports/repro/pr004_approach_wipe.py COM11`. It reboots the FC several times, never saves, and checks at the end that the stored approaches are back. Exit code 0 means the defect is gone, 1 that it is there, 2 or an error message that the test did not run.
+
+## Build the fix
+
+```
+git clone -b maintenance-10.x https://github.com/iNavFlight/inav.git
+cd inav
+git checkout 3b49f08
+git apply path/to/pr004-fix.patch
+cmake -S . -B build -G Ninja
+cmake --build build --target SKYSTARSF722HDPRO
+```
+
+Pick your own board as the target. CMake, Ninja and Ruby must be installed; INAV fetches its own compiler. For the unit tests, configure another folder with `-DTOOLCHAIN=none` and build the target `check`.
+
+## License
+
+The patches change INAV and quote its source, so INAV's license applies to them (GPL-3.0 or later), not this repository's Apache-2.0.

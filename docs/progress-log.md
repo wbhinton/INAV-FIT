@@ -21,7 +21,7 @@ Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-4.txt`
 
 ### Next
 
-1. PR-004: owner reviews the patch, then a pull request draft (D-055).
+1. PR-004: owner reviews the patch and the pull request draft (D-055); an upload of several missions still has to be tried on the FC.
 2. Perhaps a `flash-fc` command for the steps above.
 3. Owner: review the comment draft for #12271.
 

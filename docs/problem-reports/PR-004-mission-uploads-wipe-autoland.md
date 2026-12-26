@@ -52,6 +52,32 @@ Tools that send waypoints and nothing else, as our harness did. INAV Configurato
 - The three new tests pass with the fix and fail with the old logic put back.
 - INAV's other unit tests still pass: 531 tests in 44 of its 49 test programs. The other five, all DroneCAN, do not compile with the MinGW compiler used here, in files the patch does not touch.
 
+### The bug and the fix, step by step
+
+INAV keeps 17 autoland approach records in one list. Records 0 to 7 belong to the safehomes, 8 to 16 to missions 1 to 9. An uploaded mission may land somewhere new, so INAV clears that mission's old approach. To know which record that is, it counts missions during the upload in `mmIdx`.
+
+The old code, for every waypoint received:
+
+```c
+if (msp_wp_no == 0) {
+    mmIdx = 0;
+} else if (msp_wp.flag == NAV_WP_FLAG_LAST) {
+    mmIdx++;
+}
+resetFwAutolandApproach(fwAppraochStartIdx + mmIdx);
+```
+
+| Problem | Why | What the fix does |
+| --- | --- | --- |
+| The count never starts again | It waits for waypoint 0, but missions start at waypoint 1; waypoint 0 means "home" | Waypoint 1 sets the count to 0 |
+| The next mission's record goes too | On the last waypoint the count goes up first, and the record is cleared after | The record is chosen first, then the count goes up |
+| The ninth upload clears everything | 8 + 9 = 17 is past the end of the list, and `resetFwAutolandApproach()` takes any number outside the list as "clear all" | A mission without a record clears nothing |
+| Waypoints 0 and 255 clear a record | They set home or a target position and are not part of a mission, but the last line runs for them as well | They clear nothing |
+
+An upload of several missions still works: its waypoints are numbered straight through, so waypoint 1 comes only once, and each "last" flag moves on to the next record.
+
+Not changed: INAV refuses new waypoints while a mission is being flown, but the approach record is cleared all the same. That is from reading the source, not tested.
+
 ### On the FC
 
 Patched build (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
@@ -64,5 +90,5 @@ Limits: one board, one flight. The script's "before" run was on rc2, not on an u
 ## Next steps
 
 1. Owner: review the patch and this report.
-2. Draft the pull request.
-3. Report upstream with the patch, once the owner has reviewed it (D-055). No existing report was found on 26 Dec 2026.
+2. Run an upload of several missions on the FC, before and after the fix.
+3. Open the pull request, draft in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md), with the patch, once the owner has reviewed it (D-055). No existing report was found on 26 Dec 2026.
