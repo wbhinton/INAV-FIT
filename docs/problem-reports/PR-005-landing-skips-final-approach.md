@@ -131,4 +131,4 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 - The northeast mission on the nightly at 4000, to see that good landings stay good.
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
-- Report it to INAV as a follow-up to #12176: draft in [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md), for the owner to post.
+- A tested fix, then report it to INAV as a follow-up to #12176 (D-055). Draft: [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md).

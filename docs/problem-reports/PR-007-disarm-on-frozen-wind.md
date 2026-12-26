@@ -39,4 +39,4 @@ Any fixed-wing autoland on an estimated position where the wind measured at heig
 
 ## Next steps
 
-Report upstream (STK-011): draft in [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md), for the owner to post. The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.
+Log a landing that never disarms, find and test a fix, then report upstream (STK-011, D-055). Draft: [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md). The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.

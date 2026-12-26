@@ -1,5 +1,7 @@
 # Draft for INAV (not posted)
 
+On hold until we have a tested fix (D-055).
+
 **Title:** Fixed-wing autoland still skips the base leg after #12176 when the turn point is reached close to the final-approach point
 
 **Build:** nightly v10.0.0-20261223.554 (`9af67f8`, contains #12176), SKYSTARSF722HDPRO. Also seen on 10.0.0-rc2.

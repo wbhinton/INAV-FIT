@@ -98,7 +98,7 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 | STK-008 | Replicator | Use stock or published INAV firmware, so results reflect what people actually fly. |
 | STK-009 | Developer | Get the same verdicts from repeated runs of the same suite on the same firmware. |
 | STK-010 | Everyone | Keep the bench safe: no motor can spin and no real radio link is disturbed during a test. |
-| STK-011 | Community | Report firmware findings in a form INAV developers can reproduce (scenario file, logs, firmware hash). |
+| STK-011 | Community | Report firmware findings in a form INAV developers can reproduce (scenario file, logs, firmware hash), together with a tested fix (D-055). |
 
 ## System requirements
 
@@ -258,7 +258,7 @@ G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of fi
 | --- | --- | --- |
 | Bridge | Our own bridge outside X-Plane | XITL is a reference for packing frames, not a dependency. |
 | Language | Python for orchestration, grading and reports; Rust for the bridge if Python cannot hold the loop rate | The Phase 0 timing spike decides. A Rust bridge would talk to Python over a local socket or PyO3 bindings. |
-| Firmware | Stock INAV 10, no patches | The INAV 10 source already includes simulator protocol v3 ([`maintenance-10.x`](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/runtime_config.h)), so no XITL patched build is needed. |
+| Firmware | Stock INAV 10, no patches (except to prove a fix of our own, D-056) | The INAV 10 source already includes simulator protocol v3 ([`maintenance-10.x`](https://github.com/iNavFlight/inav/blob/maintenance-10.x/src/main/fc/runtime_config.h)), so no XITL patched build is needed. |
 | RC link | ESP32-S3 pretends to be the ELRS receiver (CRSF on an FC UART) | All arming, mode changes and RC link faults go through it. `HITL_SIM_RC_INPUT` is not used. |
 | Platform | Everything on one Windows 11 PC | New SYS-ENV-001. X-Plane and the harness share the CPU, so loop timing must be measured under load. |
 | Repository | Public from day one, Apache-2.0 | Patent grant and NOTICE handling read well to employers. Code ported from XITL (MIT) keeps its notice. |

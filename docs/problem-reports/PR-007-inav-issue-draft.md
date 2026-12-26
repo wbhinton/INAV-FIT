@@ -1,5 +1,7 @@
 # Draft for INAV (not posted)
 
+On hold until we have a tested fix (D-055).
+
 A new bug report, laid out as INAV's template asks. Not a duplicate as far as a search on 25 Dec 2026 shows. The nearest are #11644 and its open fix #12054, about detecting flight during a GPS loss; #12054 does not change `isFixedWingLandingDetected()`.
 
 **Title:** Fixed-wing autoland on an estimated GPS fix: disarms while still rolling, or never

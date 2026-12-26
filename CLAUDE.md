@@ -14,7 +14,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | --- | --- |
 | Bridge | Our own bridge process outside X-Plane, not an extension of the XITL plugin. XITL (MIT) is a reference for frame packing only. |
 | Languages | Python everywhere, including the bridge (D-013: the timing spike showed the FC, not Python, limits the loop rate). The one exception is the ESP32-S3 firmware: C++17 on PlatformIO + Arduino, with all logic in `esp32-rx/lib/rxcore`, free of Arduino calls and unit-tested on the PC (D-018). |
-| Firmware | Stock INAV 10. No firmware patches. INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
+| Firmware | Stock INAV 10. No firmware patches, except builds that prove a fix of our own (D-056). INAV 10 already has `MSP_SIMULATOR` sim protocol v3. |
 | RC link | ESP32-S3 pretends to be an ELRS receiver: CRSF on FC UART6, drives arming, modes and RC link faults, and relays CRSF telemetry back to the harness. A real ELRS receiver on UART1 is for flying by hand; `configs/inav/rx/` files pick which one is active (D-012). |
 | Platform | Everything runs on one Windows 11 PC. No WSL or Linux dependency. Use Windows paths and COM ports; scripts must work in PowerShell. |
 | License | Apache-2.0. |
@@ -111,6 +111,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 - Never send `defaults`, `save` or any CLI write to the FC without the owner confirming in this session; it wipes or reboots the board.
 - Keep docs in step with code: when behaviour changes, update `docs/requirements.md` or `docs/decisions.md` in the same commit.
 - Fault injection lives in the bridge as pure, unit-tested transforms on the sensor stream. Never edit X-Plane truth to fake a sensor fault.
+- Nothing is posted to INAV without a tested fix, an evidence pack and the owner's go-ahead (D-055).
 - Log every run: scenario, seed, INAV version and `diff all`, harness commit, per-frame bridge log, truth log, verdicts.
 - Prefer small, reviewable commits with messages that reference requirement or test IDs.
 - Python: type hints (mypy strict), `pytest`, `ruff`; keep the bridge free of X-Plane or hardware calls in its core so it can be tested offline with recorded data.

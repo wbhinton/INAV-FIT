@@ -2,6 +2,15 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-26: When a finding goes to INAV
+
+- Owner's decision: nothing is posted to INAV without a fix we have tested and evidence others can repeat (D-055). Patched builds are allowed for proving such a fix only (D-056). The issue drafts for PR-005 and PR-007 are on hold.
+- Proposed first fix: PR-004 (mission uploads wipe the autoland approaches). It shows on the bench without flying.
+
+### Next
+
+The `bank-fix` test on the INAV nightly, steps 1 to 5 under 25 Dec. The "decide or post" list there is replaced by D-055 as far as posting goes.
+
 ## 2026-12-25: The unflown suites made ready and flown
 
 Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The flights follow below.
