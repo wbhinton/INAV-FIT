@@ -238,11 +238,38 @@ Thirteen landings on rc2, configuration otherwise the normal test setup, in the 
 | Stop off centreline (limit 7.6) | 8.7-10.7 m | 9.1-10.7 m |
 | Sink at touchdown | 1.7-1.8 m/s | 1.8 m/s |
 
-- **The S-turn is back at 60, but it is over by the aim point,** and the touchdowns are about the same.
+- The S-turn is back at 60. The touchdowns are about the same in these thirteen. (First written here: "it is over by the aim point". Wrong, see E7: the offset is small there, but the aircraft is still moving sideways.)
 - An ordinary mission also swings 13 m at 30 (`takeoff-20261226-161119`), so 30 does not remove the S-turn everywhere.
 - Runs at 60: `takeoff-20261226-155223`, `-155741`, `-160205`, `-161848`, `-162403`, `-162817`; at 30: `-160608`, `-161119`, `-161443`, `-163419`, `-163919`, `-164418`, `-164917`. Two of the 60 deg runs were in wind (5 m/s from 310), the rest calm.
 - **TC-101 at 60 lands wider.** Five failsafe landings on the new setting: 8.0-9.7 m off the centreline at touchdown and 9.1-12.4 m at the stop. The ten TC-101 landings of 21 and 23 Dec at 30: 6.3-7.0 m and 9.7-10.4 m. The runway is 15 m wide, so at 60 these touch down just beside it. INAV dropped the final-approach point in all five (PR-005), and they pass the aim point 3.4-6.4 m right of the line.
 - **Back to 60** (owner, D-057), because 30 can end more than 110 m beside the runway (PR-005).
+
+### E7, why TC-101 lands wide at 60 deg (26 Dec 2026)
+
+TC-101 flown three times on the patched PR-005 build (`b6581658`, D-056: not test results), same settings, to see whether the dropped final-approach point is the reason. **It is not:** INAV kept the point for 8.3 s in all three, and they landed wider.
+
+| | rc2 (5) | Patched build (3) |
+| --- | --- | --- |
+| Final-approach point | dropped after 0.02 s | kept 8.3 s |
+| Touchdown past the aim point | 265-268 m | 143-144 m |
+| Touchdown off centreline | 8.0-9.7 m | 11.4-13.9 m |
+| Stop off centreline | 9.1-12.4 m | 12.3-15.2 m |
+
+What the logs show, at the moment the motor stops for the glide (offsets from the runway's true line, + = right):
+
+| Landings | Motor off, from the aim point | Offset | Moving right at | Drift in the glide |
+| --- | --- | --- | --- | --- |
+| TC-101 patched (3) | 46-47 m before | 1.9 to 4.9 m | **4.1-4.6 deg** | **8.3-9.1 m** |
+| Descent on time at 60, others (`-155223`, `-162403`, `-152610`) | 21-30 m before | -3.4 to -1.2 m | 3.4-5.0 deg | 7.3-8.6 m |
+| Late descent at 60 (TC-101 on rc2, all 5) | 107-109 m past | 5.9 to 8.3 m | -0.4 to -0.1 deg | 1.0-1.7 m |
+| Descent on time at 30 (`-163919`) | 23 m before | 2.8 m | 0.4 deg | 3.1 m |
+
+- **The S-turn is not finished when the motor stops.** The aircraft is still crossing the line to the right, and in the glide INAV holds the landing heading, not the line, so it keeps drifting.
+- A late descent hides this: the aircraft has another 130 m or more to settle. That is a side effect of losing the final-approach point, so **landings at 60 will get wider on INAV builds with #12176.**
+- INAV's position estimate is not the cause: within 0.4 m of truth across the runway over the last 100 m before the aim point, in the seven landings where the log covers it.
+- The PR-005 fix is not the cause either: in these three flights the point was given up at 188-189 m, at the normal lead distance, 29-30 deg off the leg, where the fix does nothing.
+- Runs: `takeoff-20261226-181236`, `-181856`, `-182518`. Logs: `runs/blackbox/2026-12-26-tc101-pr005-patched-*.bbl` (not in git).
+- To try: 45 deg, as a compromise between a finished S-turn and PR-005's misses; or a longer final, which needs the terrain checked first.
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 

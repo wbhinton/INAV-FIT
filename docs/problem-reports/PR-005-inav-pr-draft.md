@@ -50,14 +50,14 @@ The check is a small function in `navigation_waypoint_logic.h`, so that it can b
 
 SKYSTARSF722HDPRO, HITL with X-Plane 12 over MSP_SIMULATOR, 32 m/s ground speed, wind 5 m/s from 310 deg above 140 m AGL, runway 05/23, `nav_fw_loiter_radius` 5000, `nav_fw_land_approach_length` 60000, `nav_fw_bank_angle` 35.
 
-Thirteen landings with this change. In seven of them FINAL_APPROACH became active inside the lead distance, the case that fails without it:
+Sixteen landings with this change. In seven of them FINAL_APPROACH became active inside the lead distance, the case that fails without it:
 
 | Angle | From | Flights | FINAL_APPROACH active for, before | With this change | Off the centreline, before | With this change |
 | --- | --- | --- | --- | --- | --- | --- |
 | 60 | west | 3 | 26 ms (one log) | 18.1 to 18.8 s | 16 and 17 m | 2.8 to 5.2 m |
 | 30 | northwest | 4 | 13 to 20 ms (three logs) | 18.1 to 18.5 s | 112 to 133 m | 0.0 to 0.9 m |
 
-- The other six did not reach that geometry and landed 0.1 to 8.6 m off, one of them on a right-hand pattern and one after an ordinary mission.
+- The other nine did not reach that geometry. Six landed 0.1 to 8.6 m off, one of them on a right-hand pattern and one after an ordinary mission. Three failsafe landings were 11 to 14 m off: the aircraft was still settling onto the runway line when the motor stopped. The change did not act in them.
 - Two new unit tests. They fail with the rule switched off.
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 
