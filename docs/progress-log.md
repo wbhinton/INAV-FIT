@@ -10,12 +10,15 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **INAV's fix for PR-002 works: `bank-fix` 6 of 6** (`bank-fix-20261226-072022`, nightly `9af67f8`, FC on `2026-12-26-skystarsf722hdpro.txt`). TC-005 and TC-203 pass 3 of 3 each. Peak bank 35 deg at the mission start and 36.4 to 36.7 deg after the GPS jump, against 55 deg on rc2. The mission started 66 deg off WP1 instead of rc2's 82 to 84; limits in PR-002.
 - Landings on the nightly: 5.2 to 7.2 m off the centreline at touchdown (limit 5.0), stop 7.6 to 11.1 m (limit 7.6). Recorded, not counted; much like rc2.
 
-Bench: the FC still has the nightly.
+- rc2 and the normal test setup are back on the FC: `2026-12-26-skystarsf722hdpro-2.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`.
+- **PR-004 reproduced on the bench in 30 s, without a simulator**, and it is worse than thought: the first upload already clears a second mission's approach record. Configurator hides the defect by sending all approaches again. A patch with unit tests is ready and has not run on an FC yet.
+
+Bench: FC on rc2 with the plain test setup.
 
 ### Next
 
-1. Owner: flash rc2 again (`runs/firmware/inav_10.0.0-rc2_SKYSTARSF722HDPRO.hex`, full chip erase), then `apply-config` as in step 2 under 25 Dec.
-2. PR-004: reproduce on the bench without the harness workaround, then a patch (D-055).
+1. PR-004: build the patched firmware, flash it (owner), run the reproduction script and one mission with a landing.
+2. Flash rc2 again afterwards (owner) and restore the test setup.
 3. Owner: review the comment draft for #12271.
 
 ## 2026-12-25: The unflown suites made ready and flown

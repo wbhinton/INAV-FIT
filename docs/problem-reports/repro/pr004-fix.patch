@@ -1,0 +1,133 @@
+diff --git a/src/main/fc/fc_msp.c b/src/main/fc/fc_msp.c
+index 98b01a1..5bb34a2 100644
+--- a/src/main/fc/fc_msp.c
++++ b/src/main/fc/fc_msp.c
+@@ -116,6 +116,7 @@
+ #include "navigation/navigation.h"
+ #include "navigation/navigation_private.h" //for MSP_SIMULATOR
+ #include "navigation/navigation_pos_estimator_private.h" //for MSP_SIMULATOR
++#include "navigation/navigation_waypoint_logic.h"
+ 
+ #include "rx/rx.h"
+ #include "rx/msp.h"
+@@ -3405,12 +3406,11 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
+ #ifdef USE_SAFE_HOME
+             fwAppraochStartIdx = MAX_SAFE_HOMES;
+ #endif
+-            if (msp_wp_no == 0) {
+-                mmIdx = 0;
+-            } else if (msp_wp.flag == NAV_WP_FLAG_LAST) {
+-                mmIdx++;
++            uint8_t approachIdx;
++            if (navMissionUploadApproachIndex(msp_wp_no, msp_wp.flag == NAV_WP_FLAG_LAST, NAV_MAX_WAYPOINTS,
++                    fwAppraochStartIdx, MAX_FW_LAND_APPOACH_SETTINGS, &mmIdx, &approachIdx)) {
++                resetFwAutolandApproach(approachIdx);
+             }
+-            resetFwAutolandApproach(fwAppraochStartIdx + mmIdx);
+ #endif
+         } else {
+             return MSP_RESULT_ERROR;
+diff --git a/src/main/navigation/navigation_waypoint_logic.h b/src/main/navigation/navigation_waypoint_logic.h
+index 5104fae..77a5266 100644
+--- a/src/main/navigation/navigation_waypoint_logic.h
++++ b/src/main/navigation/navigation_waypoint_logic.h
+@@ -46,3 +46,40 @@ static inline bool navMissionRelativeWaypointIndexToAbsolute(
+     *absoluteIndex = (int16_t)resolvedIndex;
+     return true;
+ }
++
++/*
++ * Which autoland approach record belongs to an uploaded mission waypoint.
++ *
++ * Waypoint 1 starts a new upload; a multi mission upload numbers its waypoints
++ * straight through and flags the last one of every mission. missionIndex keeps
++ * the mission being received between calls. Returns false when no record belongs
++ * to the waypoint: special waypoints (0 = home, 255 = desired position) and
++ * missions beyond the last record.
++ */
++static inline bool navMissionUploadApproachIndex(
++    const uint8_t waypointNumber,
++    const bool isLastOfMission,
++    const uint8_t maximumWaypointCount,
++    const uint8_t firstMissionApproachIndex,
++    const uint8_t approachCount,
++    uint8_t *missionIndex,
++    uint8_t *approachIndex)
++{
++    if (waypointNumber < 1 || waypointNumber > maximumWaypointCount) {
++        return false;
++    }
++
++    if (waypointNumber == 1) {
++        *missionIndex = 0;
++    }
++
++    if (firstMissionApproachIndex + *missionIndex >= approachCount) {
++        return false;
++    }
++
++    *approachIndex = firstMissionApproachIndex + *missionIndex;
++    if (isLastOfMission) {
++        (*missionIndex)++;
++    }
++    return true;
++}
+diff --git a/src/test/unit/navigation_waypoint_logic_unittest.cc b/src/test/unit/navigation_waypoint_logic_unittest.cc
+index e8e7249..64c0c3c 100644
+--- a/src/test/unit/navigation_waypoint_logic_unittest.cc
++++ b/src/test/unit/navigation_waypoint_logic_unittest.cc
+@@ -35,3 +35,54 @@ TEST(NavigationWaypointLogicTest, RejectsIndexesOutsideSelectedMission)
+     EXPECT_FALSE(navMissionRelativeWaypointIndexToAbsolute(0, 58, 4, 60, &absoluteIndex));
+     EXPECT_FALSE(navMissionRelativeWaypointIndexToAbsolute(0, 5, 4, 60, nullptr));
+ }
++
++// 8 safehome records, then 9 mission records
++static bool uploadWaypoint(uint8_t number, bool isLast, uint8_t *missionIndex, uint8_t *approachIndex)
++{
++    return navMissionUploadApproachIndex(number, isLast, 120, 8, 17, missionIndex, approachIndex);
++}
++
++TEST(NavigationWaypointLogicTest, RepeatedUploadsKeepUsingTheFirstMissionApproach)
++{
++    uint8_t missionIndex = 0;
++
++    for (int upload = 0; upload < 300; upload++) {
++        for (uint8_t number = 1; number <= 3; number++) {
++            uint8_t approachIndex = 0;
++            EXPECT_TRUE(uploadWaypoint(number, number == 3, &missionIndex, &approachIndex));
++            EXPECT_EQ(8, approachIndex);
++        }
++    }
++}
++
++TEST(NavigationWaypointLogicTest, MultiMissionUploadUsesOneApproachPerMission)
++{
++    uint8_t missionIndex = 0;
++    uint8_t number = 1;
++
++    for (uint8_t mission = 0; mission < 9; mission++) {
++        for (int i = 0; i < 2; i++) {
++            uint8_t approachIndex = 0;
++            EXPECT_TRUE(uploadWaypoint(number++, i == 1, &missionIndex, &approachIndex));
++            EXPECT_EQ(8 + mission, approachIndex);
++        }
++    }
++
++    // A tenth mission has no record, however long it is
++    for (int i = 0; i < 100; i++) {
++        uint8_t approachIndex = 99;
++        EXPECT_FALSE(uploadWaypoint(number++, true, &missionIndex, &approachIndex));
++        EXPECT_EQ(99, approachIndex);
++    }
++}
++
++TEST(NavigationWaypointLogicTest, SpecialWaypointsHaveNoApproach)
++{
++    uint8_t missionIndex = 3;
++    uint8_t approachIndex = 99;
++
++    EXPECT_FALSE(uploadWaypoint(0, false, &missionIndex, &approachIndex));
++    EXPECT_FALSE(uploadWaypoint(255, true, &missionIndex, &approachIndex));
++    EXPECT_EQ(3, missionIndex);
++    EXPECT_EQ(99, approachIndex);
++}
