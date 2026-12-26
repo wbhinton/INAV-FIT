@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
+| Status | Open in INAV. Our fix works in the 7 flights that needed it (26 Dec 2026, below); waiting for the owner's review. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -73,7 +73,27 @@ Patched build (`b6581658`, D-056: evidence for the fix, not test results), same 
 - **Two flights exercised the fix, the second and the fourth, and both kept FINAL.** They reached TURN at the same distance and course as flights that dropped it.
 - The first landed the other way (toward 40 instead of 220), where FINAL was outside the lead limit. It says nothing about the fix. The wind is almost square to the runway, so either direction can come out.
 - The other checks that failed: 5.1 and 8.6 m at touchdown (limit 5.0), 8.8 and 9.7 m at the stop (limit 7.6), as on unpatched builds; sink 2.2 m/s in the third (limit 2.0; 1.7 without the fix). One flight each, so no trend can be read from it.
-- Still open: more repeats, a right-hand pattern, other approach lengths and speeds, and an ordinary mission as a regression check.
+
+**Repeats and regression flights, same patched build, 26 Dec 2026.** Nine more, wind as above except run 4 (calm), in this order:
+
+| | Run | Mission | Angle | FINAL became the target at | FINAL stayed the target for | Touchdown off the centreline | Stop off the centreline |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `takeoff-20261226-144834` | northwest | 30 | **110 m** (limit 191) | 18.5 s | 0.0 m | 1.2 m |
+| 2 | `takeoff-20261226-145455` | northwest | 30 | **131 m** (limit 191) | 18.1 s | 0.9 m | 3.9 m |
+| 3 | `takeoff-20261226-150115` | northwest | 30 | **122 m** (limit 191) | 18.3 s | 0.5 m | 1.1 m |
+| 4 | `takeoff-20261226-150800` | `tc001-ge99-box` | 30 | 263 m | 8.8 s | 6.0 m | 7.7 m |
+| 5 | `takeoff-20261226-151425` | from 270 deg | 60 | 294 m | 7.7 s | 6.8 m, toward 40 | 8.3 m |
+| 6 | `takeoff-20261226-152020` | from 270 deg | 60 | **137 m** (limit 190) | 18.1 s | 2.8 m | 8.8 m |
+| 7 | `takeoff-20261226-152610` | from 270 deg | 60 | 294 m | 7.8 s | 6.4 m, toward 40 | 7.7 m |
+| 8 | `takeoff-20261226-153148` | from 270 deg | 60 | **177 m** (limit 191) | 18.8 s | 5.2 m | 11.1 m |
+| 9 | `takeoff-20261226-153824` | from 270 deg, right-hand pattern | 60 | 278 m | 8.3 s | 0.5 m, toward 40 | 0.5 m |
+
+- **With the first four, seven flights have exercised the fix, and all seven kept FINAL** (18.1 to 18.8 s): four from the northwest at 30 deg, 0.0 to 0.9 m off, and three from the west at 60, 2.8 to 5.2 m off. Without it the same missions gave 112 to 133 m and 16 to 17 m.
+- **The right-hand pattern landed well but did not exercise the fix:** FINAL was set 278 m away, outside the limit. It shows that the rule does no harm there, not that it cures a right-hand miss.
+- **The ordinary mission passes `grade-mission`:** 35.9 deg of bank at most, legs flown within 8.2 m. The rule acts only in the landing approach.
+- Runs 1, 2, 3 and 9 pass every landing check. Runs 4 to 8 fail only on the centreline limits (5.0 m at touchdown, 7.6 m at the stop), as unpatched landings here often do. Sink was 1.6 to 1.9 m/s, so the 2.2 m/s above was not seen again; that mission was not repeated.
+- Still open: a right-hand landing that reaches the bad geometry, other approach lengths and speeds, any other airframe, a real aircraft.
+- Configurations: `2026-12-26-skystarsf722hdpro-15.txt` (runs 1 to 4), `-16.txt` (5 to 8), `-17.txt` (9, with the variant `land-right-pattern`). Logs: `runs/blackbox/2026-12-26-pr005-patched-r2-*.bbl` (not in git).
 
 - Configurations of the first three flights: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
 
@@ -199,7 +219,7 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Regression flights on the patched build (see "Still open" above), then rewrite the draft for INAV.
+- Owner reviews the patch and the pull request draft: [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md) (D-055). No pull request to the official INAV repository (owner, 26 Dec 2026).
 - Decide whether `autoland-ge99` goes back to 60. It was set to 30 to remove an S-turn on final (E4 in `docs/autoland.md`).
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
-- A tested fix, then report it to INAV as a follow-up to #12176 (D-055). Draft: [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md).
+- If wanted before posting: an unpatched right-hand landing that misses, then the same with the fix.

@@ -97,6 +97,7 @@ A variant file changes one behaviour on top of the baseline, so a test can compa
 | `variants/gyro-filters-off.txt` | gyro low-pass, dynamic notch and Kalman filter off | IMU tests only (TC-004, TC-401, TC-402): in HITL INAV filters each simulated gyro sample many times (PR-006) |
 | `variants/blackbox-log.txt` | `blackbox_rate_denom = 16`, `debug_mode = FW_TURN` | Single logged flights (TC-203, TC-206): a whole flight fits in the flash. Copy and erase logs with `pixi run blackbox` |
 | `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
+| `variants/land-right-pattern.txt` | `fwapproach` 0 and 8 with a right-hand pattern | PR-005 regression flights; apply after `autoland-ge99` |
 | `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
 
 To add a variant, copy one of these files, change one `set` line, and give it a name that says what it changes.

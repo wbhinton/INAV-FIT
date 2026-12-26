@@ -1,0 +1,6 @@
+# Variant: right-hand landing pattern at GE99 instead of autoland-ge99's left-hand one (PR-005).
+# Apply after autoland-ge99. The ground on that side is at most 23 m above the runway in all logged
+# flights; the pattern is flown at 50 m.
+# fwapproach <index> <approach alt cm> <land alt cm> <0 left / 1 right> <heading 1> <heading 2> <sea level ref>
+fwapproach 0 5000 0 1 40 0 0
+fwapproach 8 5000 0 1 40 0 0

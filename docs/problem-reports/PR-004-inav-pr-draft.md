@@ -1,5 +1,7 @@
 # Draft for INAV (not posted)
 
+**Do not open this pull request.** Owner's instruction, 26 Dec 2026: no pull request to the official INAV repository. This text is kept as a record of the fix.
+
 A pull request into `maintenance-10.x`, as INAV's `Development.md` asks for fixes that break nothing. On hold for the owner's review (D-055). The change is [`repro/pr004-fix.patch`](repro/pr004-fix.patch).
 
 The last line says the owner has reviewed the change: only true, and only to be posted, once that has happened.
