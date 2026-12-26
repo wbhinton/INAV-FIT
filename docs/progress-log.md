@@ -79,13 +79,14 @@ Preparation, X-Plane only: one reset with `--wind 0`, and the surface probe. The
   - Yesterday's logged flight fits: wind 0.07 m/s off across gives 13 m, sideslip 12 m, 21 m measured. The unlogged 84 m left would take a wind about 0.4 m/s off; not checked.
   - To land within 7.6 m after this long, INAV would have to know the wind to about 0.05 m/s. That is no fair limit, so the distance stays recorded (D-054).
 - **TC-206's disarm explained: PR-007 (new).** INAV takes airspeed minus the frozen 5.0 m/s as its ground speed, and disarmed at a true 3.1 m/s believing 0.3.
+- The normal test setup is back on the FC (`2026-12-25-skystarsf722hdpro-6.txt`, identical to `-4.txt`).
 
 ### Next
 
 - TC-401: is the 5 deg limit right for a drift that ends at 5 deg/s? It is a guess (owner).
 - TC-301 needs `apa_pow` to mean anything: on hold.
-- Owner: put the normal test setup back on the FC (it still has `blackbox-log`).
-- PR-002 and PR-007 are ready to report upstream (owner).
+- PR-002 is fixed upstream (#12271, merged 23 Dec, not in rc2). Fly TC-005 and TC-203 on the nightly `v10.0.0-20261223.554`, which has it; that means flashing the FC (owner).
+- Drafts for the owner to post: a comment on #12271 (PR-002, better after those flights) and a new issue for PR-007.
 - TC-206 fails on PR-007 until INAV changes; should its disarm check stay counted (owner)?
 - PR-005 as listed under 24 Dec.
 

@@ -28,8 +28,8 @@ The true ground speed is the true airspeed less the 2.1 m/s of wind at the runwa
 Read at `f1cd5c6f`:
 
 1. Without GPS, `updateEstimatedGPSFix` (`io/gps.c`) takes airspeed along the nose plus the estimated wind as the ground speed. `wind_estimator.c` stops updating with an estimated fix, so the wind stays as it was at height: 5.0 m/s, against 2.1 m/s at the runway.
-2. `isFixedWingLandingDetected` (`navigation_fixedwing.c`) wants less than 1 m/s of ground speed, held for a set time. That is met when the airspeed is within 1 m/s of the frozen wind, not when the aircraft stands still. The log shows the disarm 1.8 s after INAV's speed fell under 1 m/s.
-3. Standing still, the airspeed is the 2.1 m/s of surface wind, so INAV's speed is 2.9 m/s, over the limit for good. An aircraft that slows through the window too quickly is therefore never disarmed.
+2. `isFixedWingLandingDetected` (`navigation_fixedwing.c`) wants less than 1 m/s of ground speed, held for a set time. That is met when the airspeed is within 1 m/s of the frozen wind, not when the aircraft stands still. The log shows the disarm 2.0 s after INAV's speed fell under 1 m/s, as the source asks (1 s plus `nav_auto_disarm_delay`, 1 s by default).
+3. Standing still, the airspeed is the 2.1 m/s of surface wind, so INAV's speed is 2.9 m/s, over the limit for good. An aircraft that slows through the window too quickly is therefore never disarmed. Not logged: the log of `takeoff-20261224-193758`, which never disarmed, fills the memory while still rolling (INAV's speed 3.8 m/s).
 
 `updateEstimatedGPSFix` sets the speed to zero after touchdown, but only in `NAV_STATE_RTH_LANDING` with the throttle at zero, not in the fixed-wing autoland states.
 
@@ -39,4 +39,4 @@ Any fixed-wing autoland on an estimated position where the wind measured at heig
 
 ## Next steps
 
-Report upstream (STK-011).
+Report upstream (STK-011): draft in [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md), for the owner to post. The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.
