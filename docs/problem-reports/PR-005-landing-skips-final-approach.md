@@ -25,11 +25,22 @@ So the replay table under "Evidence" ("FINAL reached 1 s or more after TURN", 74
 
 **The leg to LAND is the runway line**, not a line from the aircraft's position: `calculateAndSetActiveWaypointToLocalPosition` takes the bearing from the waypoint before. INAV does steer back. In `takeoff-20261224-161058` the aircraft closes on the line at about 25 deg all the way down, from 369 m beside it 20 s before touchdown to 201 m at 7 s, and runs out of room.
 
-**Our own setting may be a large part of it.** The angle onto the line is limited by `nav_fw_wp_tracking_max_angle`. `autoland-ge99` sets 30, the lowest INAV allows; the default is 60. At 60 the same flight might get back to the line in time. That is an estimate from the track, not flown.
+**Our own setting may be a large part of it.** The angle onto the line is limited by `nav_fw_wp_tracking_max_angle`. `autoland-ge99` sets 30, the lowest INAV allows; the default is 60. At 60 the same flight might get back to the line in time. That was an estimate from the track; the flights below show something else.
 
 **What makes the bad case:** the loiter exit sends the aircraft to TURN flying almost straight away from FINAL, a turn of about 157 deg. INAV begins it 190 m early as for an ordinary corner, FINAL is dropped at once, and the turn goes the short way, away from the runway.
 
-**Test that decides it:** the northwest mission on an unpatched `3b49f08` with the angle at 60 (variant `track-angle-default`) and at 30, the lead time at its default. If 60 lands on the runway, this is a weakness that our setting turns into a miss, and the report to INAV has to say so.
+**Flown at 60 and 30 deg, 26 Dec 2026.** Northwest mission, unpatched `3b49f08`, lead time at its default 6000, same wind, in this order:
+
+| Run | `nav_fw_wp_tracking_max_angle` | Turn at TURN | Aircraft to FINAL when that bank began | Touchdown off the centreline |
+| --- | --- | --- | --- | --- |
+| `takeoff-20261226-123950` | 60 (default) | right, towards the runway | 212 m | 4.6 m |
+| `takeoff-20261226-124446` | 30 (ours) | left, away from it | 145 m | **113.6 m** |
+| `takeoff-20261226-125011` | 60 (default) | right, towards the runway | 193 m | 5.8 m |
+
+- **Our setting decides whether this mission misses.** The 30 deg miss is the same as before; at 60 both landings are normal (they fail `grade-landing` only on 9.6 m at the stop and 5.8 m at touchdown).
+- **Not for the reason predicted above.** At 60 the aircraft does not get back from a miss: it takes another path to TURN, is farther from FINAL there, and turns the right way.
+- **INAV is not cleared by this.** 193 and 212 m are close to the lead distance of about 190 m, so the margin may be small, and another loiter exit might still miss at 60. That is a guess: the distances are from the true track, 25 deg of bank being the mark, not from INAV's own switch of target. The blackbox flash was full, so whether FINAL was skipped in these three flights is not known.
+- Configurations: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
 
 ## What happens
 
@@ -153,6 +164,8 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- The northeast mission on the nightly at 4000, to see that good landings stay good.
+- One 60 deg flight with a blackbox log: is FINAL skipped, and how large is the margin?
+- Look for a loiter exit that misses at 60. If there is one, it is INAV's defect at its default for this setting and needs a fix; if not, this is a weakness that a low angle turns into a miss.
+- Decide whether `autoland-ge99` goes back to 60. It was set to 30 to remove an S-turn on final (E4 in `docs/autoland.md`).
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - A tested fix, then report it to INAV as a follow-up to #12176 (D-055). Draft: [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md).

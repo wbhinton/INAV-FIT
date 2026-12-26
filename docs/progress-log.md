@@ -16,14 +16,15 @@ Newest first. One entry per working session: what was done, what was learned, wh
   - INAV's CLI command `dfu` starts the bootloader. The hex must be converted to a binary image from 0x08000000, gaps filled with 0xFF.
   - `dfu-util -a 0 -d 0483:df11 -s 0x08000000:mass-erase:force -D image.bin`, about 1.5 min; read back with `-U`; then `-s 0x08000000:leave`.
   - The FC answers MSP about 7 s after leaving the bootloader. `apply-config` started sooner stopped without applying anything visible; wait for the FC first.
-- **PR-005 is partly wrong, corrected there.** On rc2 INAV skips the final-approach point in every landing we have a log of, the good ones too, so the skip alone does not cause the miss. Our `nav_fw_wp_tracking_max_angle = 30` (INAV's default is 60) limits how fast the aircraft gets back to the runway line. A test at 60 decides how much of the problem is INAV's.
+- **PR-005 is partly wrong, corrected there.** On rc2 INAV skips the final-approach point in every landing we have a log of, the good ones too, so the skip alone does not cause the miss. Our `nav_fw_wp_tracking_max_angle = 30` (INAV's default is 60) limits how fast the aircraft gets back to the runway line. 
+- **PR-005 at INAV's default angle: no miss.** Northwest mission on unpatched `3b49f08`: 4.6 and 5.8 m off at 60 deg, 113.6 m at 30. At 60 the aircraft reaches TURN farther from FINAL and turns towards the runway. The margin looks small and the flash was full, so there is no log of INAV's targets; INAV is not cleared yet.
 
-Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-5.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
+Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-9.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
 
 ### Next
 
 1. PR-004: owner reviews the patch and the pull request draft (D-055).
-2. PR-005: fly the northwest mission on an unpatched `3b49f08` at 60 and at 30 deg (variant `track-angle-default`), then decide on a fix.
+2. PR-005: copy and erase the full blackbox flash (owner's OK), log a 60 deg landing, and look for a loiter exit that misses at 60. Then decide on a fix, and on our own angle.
 3. Perhaps a `flash-fc` command for the steps above.
 3. Owner: review the comment draft for #12271.
 
