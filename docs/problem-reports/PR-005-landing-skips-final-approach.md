@@ -56,10 +56,24 @@ So the replay table under "Evidence" ("FINAL reached 1 s or more after TURN", 74
 - **The cause fits all nine logged landings on builds with #12176:** FINAL is dropped at once in the four where it is set inside the lead limit, and kept for 10 to 21 s in the five where it is not. In all nine the aircraft flies 133 to 173 deg away from the base leg at that moment; when FINAL is given up normally, it is within 29 deg of it.
 - One landing fills the flash or nearly, hence the two without a log. Logs: `runs/blackbox/2026-12-26-pr005-base-60-*.bbl` (not in git).
 
-**Candidate fix, not flown yet:** in the landing approach, begin a turn early only when the course is within 60 deg of the leg to that point. The lead distance assumes an aircraft that flies along the leg. Patch: [repro/pr005-fix.patch](repro/pr005-fix.patch), commit `b6581658c` on the local branch `fix-autoland-base-leg` of our INAV fork (based on `3b49f08`; nothing it touches has changed in `maintenance-10.x` up to `d8783cbc0`).
+**Fix, flown 26 Dec 2026 (table below):** in the landing approach, begin a turn early only when the course is within 60 deg of the leg to that point. The lead distance assumes an aircraft that flies along the leg. Patch: [repro/pr005-fix.patch](repro/pr005-fix.patch), commit `b6581658c` on the local branch `fix-autoland-base-leg` of our INAV fork (based on `3b49f08`; nothing it touches has changed in `maintenance-10.x` up to `d8783cbc0`).
 
 - By the logged courses it blocks all four drops and changes none of the five normal turns.
 - Two new unit tests pass, and fail with the rule switched off. INAV's other tests pass in the 44 programs that build here (530 tests); the five DroneCAN programs do not compile with MinGW, with or without the patch.
+
+Patched build (`b6581658`, D-056: evidence for the fix, not test results), same wind and lead time, in this order:
+
+| Run | From | Angle | FINAL became the target at | Course off the base leg | FINAL stayed the target for | Touchdown off the centreline | Without the fix |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `takeoff-20261226-140854` | 270 deg | 60 | 293 m | 109 deg | 7.8 s | 8.6 m, landed toward 40 | not comparable |
+| `takeoff-20261226-141432` | 270 deg | 60 | **180 m** (limit 191) | 173 deg | 18.8 s | **5.1 m** | 0.026 s, 17.1 m |
+| `takeoff-20261226-142050` | 330 deg | 60 | 241 m | 126 deg | 9.8 s | 0.1 m | 0.1 m |
+| `takeoff-20261226-142746` | 300 deg | 30 | **110 m** (limit 191) | 156 deg | 18.4 s | **0.3 m**, every landing check passed | 0.013 to 0.021 s, 112 to 133 m (nightly) |
+
+- **Two flights exercised the fix, the second and the fourth, and both kept FINAL.** They reached TURN at the same distance and course as flights that dropped it.
+- The first landed the other way (toward 40 instead of 220), where FINAL was outside the lead limit. It says nothing about the fix. The wind is almost square to the runway, so either direction can come out.
+- The other checks that failed: 5.1 and 8.6 m at touchdown (limit 5.0), 8.8 and 9.7 m at the stop (limit 7.6), as on unpatched builds; sink 2.2 m/s in the third (limit 2.0; 1.7 without the fix). One flight each, so no trend can be read from it.
+- Still open: more repeats, a right-hand pattern, other approach lengths and speeds, and an ordinary mission as a regression check.
 
 - Configurations of the first three flights: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
 
@@ -185,7 +199,7 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Fly the candidate fix (D-056): from 270 at 60 deg, the northwest mission at 30, and one landing that is good without it.
+- Regression flights on the patched build (see "Still open" above), then rewrite the draft for INAV.
 - Decide whether `autoland-ge99` goes back to 60. It was set to 30 to remove an S-turn on final (E4 in `docs/autoland.md`).
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - A tested fix, then report it to INAV as a follow-up to #12176 (D-055). Draft: [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md).

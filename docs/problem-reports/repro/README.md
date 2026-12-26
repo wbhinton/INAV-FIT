@@ -7,7 +7,7 @@ What an INAV developer needs to see a defect and check its fix without our test 
 | `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in under a minute |
 | `pr004-output-rc2.txt`, `pr004-output-patched.txt` | What it printed on our FC before and after the fix, 26 Dec 2026 |
 | `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
-| `pr005-fix.patch` | Candidate fix for [PR-005](../PR-005-landing-skips-final-approach.md), same base, not flown yet |
+| `pr005-fix.patch` | Fix for [PR-005](../PR-005-landing-skips-final-approach.md), same base, flown 26 Dec 2026 |
 
 ## Run the script
 
