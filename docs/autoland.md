@@ -207,7 +207,7 @@ Two landings at 30 deg (`runs/takeoff-20261217-151614`, `-151927`), against the 
 | Stop off centreline | 10.2-13.0 m (FAIL) | 10.6 m (FAIL) | 9.8 m (FAIL) |
 
 - **The S-turn is gone.** The aircraft converges from the right without crossing the line and holds it: track error down from 7 to 2 deg. Kept at 30.
-- **Later (26 Dec 2026):** 30 makes INAV miss the runway by 110 m or more after some loiter exits, where 60 landed normally in 2 of 2 (PR-005). To be decided again.
+- **Later (26 Dec 2026):** 30 makes INAV miss the runway by 110 m or more after some loiter exits, where 60 landed normally in 3 of 3; from another direction 60 missed too, by 16 and 17 m (PR-005). To be decided again.
 - **A steady 3 m right of the centreline on final.** The GPS INAV receives matches truth across the runway to 0.4 m, so this is INAV's tracking, not its estimate: `nav_fw_wp_tracking_accuracy = 2` leaves the track uncorrected within 2 m of the line, and `fwapproach` takes whole degrees, so INAV's line runs at 40 deg against the runway's 39.6.
 - **Drift to the right in the glide.** Heading 40.8-41 deg at the glide start, 42.6-43 deg near touchdown, with the course over ground following: the motor-off aircraft yaws right faster than INAV's heading hold corrects. Over the 140-250 m glide that adds 2-3 m.
 - **Run 1 was 13 m high on final** (44.7 m AGL 350 m before the aim point, against 31.4 m in run 2) and touched down 256 m past the aim point, inside the 300 m limit. Not yet explained; watch it.

@@ -1,0 +1,81 @@
+diff --git a/src/main/navigation/navigation_fixedwing.c b/src/main/navigation/navigation_fixedwing.c
+index 8b781c165..5e85b3ecc 100755
+--- a/src/main/navigation/navigation_fixedwing.c
++++ b/src/main/navigation/navigation_fixedwing.c
+@@ -51,6 +51,7 @@
+ #include "navigation/navigation_fixedwing_autospeed_logic.h"
+ #include "navigation/navigation_fixedwing_turn_math.h"
+ #include "navigation/navigation_private.h"
++#include "navigation/navigation_waypoint_logic.h"
+ 
+ #include "programming/logic_condition.h"
+ 
+@@ -1406,7 +1407,11 @@ static void calculateVirtualPositionTarget_FW(float trackingPeriod, timeDelta_t
+         const bool turnCapped = turnStartDistance > maxLeadDistance;
+         turnStartDistance = MIN(turnStartDistance, maxLeadDistance);
+         DEBUG_SET(DEBUG_FW_TURN, 0, lrintf(turnRadius));        // FLY_BY planning radius while approaching
+-        if (posControl.wpDistance < turnStartDistance) {
++        // The landing legs are short: right after TURN the aircraft can be inside the next lead distance while
++        // still flying away from the base leg, and FINAL_APPROACH would be dropped as soon as it is set
++        const bool cornerCutAllowed = posControl.navState != NAV_STATE_FW_LANDING_APPROACH
++                                      || navFwIsOnCourseForCornerCut(posControl.actualState.cog, posControl.activeWaypoint.bearing);
++        if (cornerCutAllowed && posControl.wpDistance < turnStartDistance) {
+             posControl.flags.wpTurnSmoothingActive = true;
+             fwTurn.arc.flyByCappedLatch = turnCapped; // capped corner cut -> the arc coordinator flies it direct instead
+         }
+diff --git a/src/main/navigation/navigation_waypoint_logic.h b/src/main/navigation/navigation_waypoint_logic.h
+index 5104fae38..2e32dfe3a 100644
+--- a/src/main/navigation/navigation_waypoint_logic.h
++++ b/src/main/navigation/navigation_waypoint_logic.h
+@@ -46,3 +46,21 @@ static inline bool navMissionRelativeWaypointIndexToAbsolute(
+     *absoluteIndex = (int16_t)resolvedIndex;
+     return true;
+ }
++
++// Largest angle between course over ground and leg at which a corner may still be cut
++#define NAV_FW_CORNER_CUT_MAX_OFF_LEG_CD 6000
++
++/* The FLY_BY lead distance is worked out for an aircraft that flies along the leg to the waypoint. While
++ * it is still turning onto that leg, a small distance says nothing about the corner ahead: cutting it
++ * would drop the waypoint, and the leg with it. Angles in centidegrees. */
++static inline bool navFwIsOnCourseForCornerCut(const int32_t courseOverGroundCd, const int32_t legBearingCd)
++{
++    int32_t offLegCd = (courseOverGroundCd - legBearingCd) % 36000;
++    if (offLegCd > 18000) {
++        offLegCd -= 36000;
++    } else if (offLegCd < -18000) {
++        offLegCd += 36000;
++    }
++
++    return offLegCd <= NAV_FW_CORNER_CUT_MAX_OFF_LEG_CD && offLegCd >= -NAV_FW_CORNER_CUT_MAX_OFF_LEG_CD;
++}
+diff --git a/src/test/unit/navigation_waypoint_logic_unittest.cc b/src/test/unit/navigation_waypoint_logic_unittest.cc
+index e8e7249b6..21f097b51 100644
+--- a/src/test/unit/navigation_waypoint_logic_unittest.cc
++++ b/src/test/unit/navigation_waypoint_logic_unittest.cc
+@@ -35,3 +35,25 @@ TEST(NavigationWaypointLogicTest, RejectsIndexesOutsideSelectedMission)
+     EXPECT_FALSE(navMissionRelativeWaypointIndexToAbsolute(0, 58, 4, 60, &absoluteIndex));
+     EXPECT_FALSE(navMissionRelativeWaypointIndexToAbsolute(0, 5, 4, 60, nullptr));
+ }
++
++TEST(NavigationWaypointLogicTest, CutsTheCornerOnlyOnCourseForTheLeg)
++{
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(13000, 13000));
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(13000 + 6000, 13000));
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(13000 - 6000, 13000));
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(13000 + 6001, 13000));
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(13000 - 6001, 13000));
++
++    // Logged autoland that lost its base leg: course 317 deg at TURN, base leg 130 deg
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(31700, 13000));
++}
++
++TEST(NavigationWaypointLogicTest, CornerCutCourseWrapsAroundNorth)
++{
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(35500, 1000));
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(1000, 35500));
++    EXPECT_TRUE(navFwIsOnCourseForCornerCut(-500, 35500));
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(18000, 0));
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(0, 18000));
++    EXPECT_FALSE(navFwIsOnCourseForCornerCut(29000, 1000));
++}

@@ -17,14 +17,17 @@ Newest first. One entry per working session: what was done, what was learned, wh
   - `dfu-util -a 0 -d 0483:df11 -s 0x08000000:mass-erase:force -D image.bin`, about 1.5 min; read back with `-U`; then `-s 0x08000000:leave`.
   - The FC answers MSP about 7 s after leaving the bootloader. `apply-config` started sooner stopped without applying anything visible; wait for the FC first.
 - **PR-005 is partly wrong, corrected there.** On rc2 INAV skips the final-approach point in every landing we have a log of, the good ones too, so the skip alone does not cause the miss. Our `nav_fw_wp_tracking_max_angle = 30` (INAV's default is 60) limits how fast the aircraft gets back to the runway line. 
-- **PR-005 at INAV's default angle: no miss.** Northwest mission on unpatched `3b49f08`: 4.6 and 5.8 m off at 60 deg, 113.6 m at 30. At 60 the aircraft reaches TURN farther from FINAL and turns towards the runway. The margin looks small and the flash was full, so there is no log of INAV's targets; INAV is not cleared yet.
+- **PR-005 at INAV's default angle: no miss.** Northwest mission on unpatched `3b49f08`: 4.6 and 5.8 m off at 60 deg, 113.6 m at 30. At 60 the aircraft reaches TURN farther from FINAL and turns towards the runway. The margin looked small, so five more were flown with logs where the flash allowed.
+- **PR-005 is INAV's defect after all:** at 60 deg the northwest mission keeps FINAL by about 2 m, and coming home from the west INAV drops it after 0.026 s and lands 16 and 17 m off, 2 of 2. Our 30 deg turns that into 110 m or more. Candidate fix written: no early turn while the course is over 60 deg off the leg.
+- The blackbox flash holds about one flight at the current settings: copy and erase after each when the log matters. The full flash from before was saved as `runs/blackbox/2026-12-26-before-erase.bbl`.
+- The owner forked INAV (`wbhinton/inav`); our fixes get one branch each there (`fix-mission-approach-wipe`, `fix-autoland-base-leg`), local clone in `development/inav`. Nothing pushed.
 
-Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-9.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
+Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-11.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
 
 ### Next
 
 1. PR-004: owner reviews the patch and the pull request draft (D-055).
-2. PR-005: copy and erase the full blackbox flash (owner's OK), log a 60 deg landing, and look for a loiter exit that misses at 60. Then decide on a fix, and on our own angle.
+2. PR-005: fly the candidate fix on a patched build (owner's OK), then decide on our own angle.
 3. Perhaps a `flash-fc` command for the steps above.
 3. Owner: review the comment draft for #12271.
 

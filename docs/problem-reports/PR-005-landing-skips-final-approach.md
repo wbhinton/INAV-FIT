@@ -39,8 +39,29 @@ So the replay table under "Evidence" ("FINAL reached 1 s or more after TURN", 74
 
 - **Our setting decides whether this mission misses.** The 30 deg miss is the same as before; at 60 both landings are normal (they fail `grade-landing` only on 9.6 m at the stop and 5.8 m at touchdown).
 - **Not for the reason predicted above.** At 60 the aircraft does not get back from a miss: it takes another path to TURN, is farther from FINAL there, and turns the right way.
-- **INAV is not cleared by this.** 193 and 212 m are close to the lead distance of about 190 m, so the margin may be small, and another loiter exit might still miss at 60. That is a guess: the distances are from the true track, 25 deg of bank being the mark, not from INAV's own switch of target. The blackbox flash was full, so whether FINAL was skipped in these three flights is not known.
-- Configurations: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
+- **INAV was not cleared by this** (and the next table shows the miss at 60). 193 and 212 m are close to the lead distance of about 190 m, so the margin may be small, and another loiter exit might still miss at 60. That is a guess: the distances are from the true track, 25 deg of bank being the mark, not from INAV's own switch of target. The blackbox flash was full, so whether FINAL was skipped in these three flights is not known.
+
+**INAV misses at its default angle too, 26 Dec 2026.** Five more landings at 60, same build, wind and lead time, coming home from different directions (`missions/pr005-ge99-*.mission`, the bearing of the last waypoint from the safehome):
+
+| Run | From | FINAL became the target at | Lead limit | FINAL stayed the target for | Touchdown off the centreline |
+| --- | --- | --- | --- | --- | --- |
+| `takeoff-20261226-133147` | 270 deg | no log | | | **16.0 m**, track error 29.3 deg |
+| `takeoff-20261226-134252` | 270 deg | 181 m | 191 m | **0.026 s** | **17.1 m**, track error 29.1 deg |
+| `takeoff-20261226-134900` | 285 deg | 220 m | 191 m | 10.5 s | 3.3 m |
+| `takeoff-20261226-132752` | 300 deg (northwest) | 188 m | 186 m | 13.4 s | 5.4 m |
+| `takeoff-20261226-133642` | 330 deg | no log | | | 0.1 m, every landing check passed |
+
+- **So it is INAV's defect, and our 30 deg makes it much worse.** With FINAL dropped the aircraft still turns away from the runway. At 60 it gets most of the way back (16 and 17 m off, still crossing the line at 29 deg), at 30 it does not (110 to 133 m).
+- The northwest mission at 60 escapes by about 2 m.
+- **The cause fits all nine logged landings on builds with #12176:** FINAL is dropped at once in the four where it is set inside the lead limit, and kept for 10 to 21 s in the five where it is not. In all nine the aircraft flies 133 to 173 deg away from the base leg at that moment; when FINAL is given up normally, it is within 29 deg of it.
+- One landing fills the flash or nearly, hence the two without a log. Logs: `runs/blackbox/2026-12-26-pr005-base-60-*.bbl` (not in git).
+
+**Candidate fix, not flown yet:** in the landing approach, begin a turn early only when the course is within 60 deg of the leg to that point. The lead distance assumes an aircraft that flies along the leg. Patch: [repro/pr005-fix.patch](repro/pr005-fix.patch), commit `b6581658c` on the local branch `fix-autoland-base-leg` of our INAV fork (based on `3b49f08`; nothing it touches has changed in `maintenance-10.x` up to `d8783cbc0`).
+
+- By the logged courses it blocks all four drops and changes none of the five normal turns.
+- Two new unit tests pass, and fail with the rule switched off. INAV's other tests pass in the 44 programs that build here (530 tests); the five DroneCAN programs do not compile with MinGW, with or without the patch.
+
+- Configurations of the first three flights: `2026-12-26-skystarsf722hdpro-6.txt`, `-7.txt`, `-8.txt`. The angle is the only setting that differs, except stored gyro zeros in the first.
 
 ## What happens
 
@@ -164,8 +185,7 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- One 60 deg flight with a blackbox log: is FINAL skipped, and how large is the margin?
-- Look for a loiter exit that misses at 60. If there is one, it is INAV's defect at its default for this setting and needs a fix; if not, this is a weakness that a low angle turns into a miss.
+- Fly the candidate fix (D-056): from 270 at 60 deg, the northwest mission at 30, and one landing that is good without it.
 - Decide whether `autoland-ge99` goes back to 60. It was set to 30 to remove an S-turn on final (E4 in `docs/autoland.md`).
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - A tested fix, then report it to INAV as a follow-up to #12176 (D-055). Draft: [PR-005-inav-issue-draft.md](PR-005-inav-issue-draft.md).
