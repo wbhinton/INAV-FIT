@@ -1,0 +1,30 @@
+# INAV's fix for PR-002 (#12271): the two tests that failed on bank with rc2 (about 30 min).
+# FC: an INAV build that has the fix (nightly v10.0.0-20261223.554, 9af67f8, or later) with
+# baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05.
+# Run: pixi run suite suites/bank-fix.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "bank-fix"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-005: the mission started from the loiter, 85 deg off WP1. rc2: 55.5 deg of bank, limit 45.
+[[run]]
+test = "TC-005"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "turning", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+# TC-203: the 60 m jump at the end of a GPS drift, in a turn. rc2: 54.8 to 55.2 deg, limit 45.
+[[run]]
+test = "TC-203"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-drift@40+30:2,309.6"]
+graders = ["fault"]
+report = ["mission", "landing"]
