@@ -14,7 +14,7 @@ Every waypoint received with `MSP_SET_WP` clears a fixed-wing autoland approach,
 
 - The first upload already clears two approaches: slot 8 (its own) and slot 9 (mission 2's).
 - Each further upload clears one more slot.
-- The ninth upload since boot reaches index 17. `resetFwAutolandApproach()` treats that as "clear all", so the safehomes' approaches are lost as well.
+- The ninth mission since boot reaches index 17, in nine uploads or in one upload of nine missions. `resetFwAutolandApproach()` treats that as "clear all", so the safehomes' approaches are lost as well.
 
 An RTH then circles down over the safehome instead of flying the configured approach. That is how I noticed it, in a simulator.
 
@@ -39,11 +39,18 @@ SKYSTARSF722HDPRO, a two-waypoint mission uploaded ten times after a reboot, all
 | 8 | 8 to 16 | 8 |
 | 9 | 0 to 16 | 8 |
 
+Several missions in one upload:
+
+| Upload | Slots cleared, 10.0.0-rc2 | Slots cleared, this branch |
+| --- | --- | --- |
+| 3 missions | 8 to 11 | 8 to 10 |
+| 9 missions | 0 to 16 | 8 to 16 |
+
 - The script needs only Python, pyserial and an FC on USB, and saves nothing: (link to `pr004_approach_wipe.py`)
 - Three new unit tests. They fail with the old logic.
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 - One HITL flight in X-Plane 12: a five-waypoint mission, then RTH and autoland on the configured approach.
 
-Not tested: a real aircraft, other boards, and several missions in one upload on hardware (unit test only). The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
+Not tested: a real aircraft and other boards. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

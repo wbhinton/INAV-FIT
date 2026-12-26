@@ -37,6 +37,16 @@ There is a second defect in the same lines: the count goes up **before** the rec
 
 Only record 8 should go.
 
+Several missions in one upload, from a fresh boot:
+
+| Upload | Should lose | rc2 loses |
+| --- | --- | --- |
+| Three missions | 8 to 10 | 8 to 11 |
+| The same, third time | 8 to 10 | **0 to 16** |
+| Nine missions, once | 8 to 16 | **0 to 16** |
+
+Full output: [`repro/pr004-output-rc2.txt`](repro/pr004-output-rc2.txt).
+
 ## Who is affected
 
 Tools that send waypoints and nothing else, as our harness did. INAV Configurator hides the defect: it starts at waypoint 1 too, but sends all 17 approach records again after every mission upload (`saveWaypoints`, then `saveFwApproach` in `mission_control.js`, read on 26 Dec 2026). Other ground stations were not checked.
@@ -82,13 +92,12 @@ Not changed: INAV refuses new waypoints while a mission is being flown, but the 
 
 Patched build (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
 
-- **Reproduction script:** in all three rounds, 30 uploads, only record 8 is cleared. The FC had INAV's default settings at the time; the script writes its own records.
+- **Reproduction script:** right in all five rounds, 34 uploads: each clears the records of the missions in it and no others, with several missions at once as well ([`repro/pr004-output-patched.txt`](repro/pr004-output-patched.txt)). The FC had INAV's default settings at the time; the script writes its own records.
 - **Regression flight** `takeoff-20261226-093507` (calm air, `configs/applied/2026-12-26-skystarsf722hdpro-3.txt`): the box mission passes, and the autoland flew its approach. Touchdown 6.4 m off the centreline (limit 5.0) and stop 7.7 m (limit 7.6), like the nightly flights of the same day (5.2 to 7.2 m and 7.6 to 11.1 m).
 
-Limits: one board, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both. Not tried on the FC: an upload of several missions at once (unit test only).
+Limits: one board, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both.
 
 ## Next steps
 
 1. Owner: review the patch and this report.
-2. Run an upload of several missions on the FC, before and after the fix.
-3. Open the pull request, draft in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md), with the patch, once the owner has reviewed it (D-055). No existing report was found on 26 Dec 2026.
+2. Open the pull request, draft in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md), with the patch, once the owner has reviewed it (D-055). No existing report was found on 26 Dec 2026.

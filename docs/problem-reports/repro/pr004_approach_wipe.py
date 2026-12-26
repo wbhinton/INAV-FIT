@@ -5,13 +5,14 @@ simulator and none of the INAV-FIT code.
 
     python pr004_approach_wipe.py COM11
 
-Each round reboots the FC, writes a marker into all 17 approach records,
-uploads the same two-waypoint mission ten times and prints which records are
-still there after each upload. Everything stays in the FC's memory: nothing is
-saved, and the last reboot brings the stored settings back (checked).
+Each round reboots the FC, writes a marker into all 17 approach records, uploads
+and prints which records are still there. Rounds 1 to 3 upload the same
+two-waypoint mission ten times, rounds 4 and 5 several missions at once.
+Everything stays in the FC's memory: nothing is saved, and the last reboot
+brings the stored settings back (checked).
 
-Exit code: 0 if no upload touched a record of a safehome or of a mission that
-was not uploaded, 1 if one did, 2 if the test could not run.
+Exit code: 0 if every upload cleared the records of the missions in it and no
+others, 1 if not, 2 if the test could not run.
 """
 
 from __future__ import annotations
@@ -83,30 +84,40 @@ def marker(i: int) -> bytes:
     return struct.pack("<BiiBhhB", i, 5000 + i, i, 0, 10 + i, 0, 0)
 
 
-def upload(fc: Fc, wp0_first: bool) -> None:
+def upload(fc: Fc, missions: tuple[int, ...], wp0_first: bool) -> None:
+    """Send missions of the given lengths as one upload, numbered straight through."""
     if wp0_first:
         fc.request(MSP_SET_WP, bytes(21))
-    for number, flag in ((1, 0), (2, FLAG_LAST)):
-        wp = (number, 1, 349100000 + number * 10000, -834600000, 5000, 0, 0, 0, flag)
-        fc.request(MSP_SET_WP, struct.pack("<BBiiihhhB", *wp))
+    number = 0
+    for length in missions:
+        for i in range(1, length + 1):
+            number += 1
+            flag = FLAG_LAST if i == length else 0
+            wp = (number, 1, 349100000 + number * 10000, -834600000, 5000, 0, 0, 0, flag)
+            fc.request(MSP_SET_WP, struct.pack("<BBiiihhhB", *wp))
 
 
-def run_round(fc: Fc, wp0_first: bool) -> bool:
-    """One round from a fresh boot; whether a record was lost that should not be."""
+def run_round(fc: Fc, missions: tuple[int, ...], wp0_first: bool, uploads: int) -> bool:
+    """One round from a fresh boot; whether a wrong set of records was cleared."""
     fc.reboot()
     for i in range(RECORDS):
         fc.request(MSP2_INAV_SET_FW_APPROACH, marker(i))
     if fc.approaches() != [marker(i) for i in range(RECORDS)]:
         raise RuntimeError("the FC did not take the marker records")
-    print("  upload  records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared")
+    expected = [not 8 <= i < 8 + len(missions) for i in range(RECORDS)]
     bad = False
-    for n in range(1, UPLOADS + 1):
-        upload(fc, wp0_first)
-        kept = [r == marker(i) for i, r in enumerate(fc.approaches())]
-        # The uploaded mission is mission 1, so only its own record, 8, may go.
-        bad = bad or not all(k for i, k in enumerate(kept) if i != 8)
+    print("  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared")
+
+    def show(name: str, kept: list[bool], note: str = "") -> None:
         text = "".join("#" if k else "." for k in kept)
-        print(f"  {n:6}  {text[:8]:24} {text[8:]}")
+        print(f"  {name:8}  {text[:8]:24} {text[8:]}{note}")
+
+    show("expected", expected)
+    for n in range(1, uploads + 1):
+        upload(fc, missions, wp0_first)
+        kept = [r == marker(i) for i, r in enumerate(fc.approaches())]
+        bad = bad or kept != expected
+        show(str(n), kept, "" if kept == expected else "   WRONG")
     return bad
 
 
@@ -123,13 +134,15 @@ def main() -> int:
     stored = fc.approaches()
     bad = False
     try:
-        for title, wp0 in (
-            ("Round 1: waypoints 1 and 2 only", False),
-            ("Round 2: the same again", False),
-            ("Round 3: waypoint 0 sent before each upload", True),
+        for title, missions, wp0, uploads in (
+            ("Round 1: one mission, waypoints 1 and 2 only", (2,), False, UPLOADS),
+            ("Round 2: the same again", (2,), False, UPLOADS),
+            ("Round 3: waypoint 0 sent before each upload", (2,), True, UPLOADS),
+            ("Round 4: three missions in one upload", (2, 2, 2), False, 3),
+            ("Round 5: nine missions in one upload", (1,) * 9, False, 1),
         ):
             print(title)
-            bad = run_round(fc, wp0) or bad
+            bad = run_round(fc, missions, wp0, uploads) or bad
     finally:
         fc.reboot()
         same = fc.approaches() == stored

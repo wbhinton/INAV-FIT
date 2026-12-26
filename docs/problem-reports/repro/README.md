@@ -4,7 +4,8 @@ What an INAV developer needs to see a defect and check its fix without our test 
 
 | File | What it is |
 | --- | --- |
-| `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in 30 s |
+| `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in under a minute |
+| `pr004-output-rc2.txt`, `pr004-output-patched.txt` | What it printed on our FC before and after the fix, 26 Dec 2026 |
 | `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
 
 ## Run the script
