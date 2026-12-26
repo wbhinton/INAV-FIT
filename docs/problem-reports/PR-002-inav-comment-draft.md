@@ -1,10 +1,19 @@
 # Draft for INAV (not posted)
 
-A comment on [#12271](https://github.com/iNavFlight/inav/pull/12271), not a new report: that pull request, merged on 23 Dec 2026, fixes the defect of PR-002. Its author wrote that a HITL test in X-Plane was still to come. Best posted after flying a build that has the fix, with those results added.
+A comment on [#12271](https://github.com/iNavFlight/inav/pull/12271), not a new report: that pull request, merged on 23 Dec 2026, fixes the defect of PR-002. Its author wrote that a HITL test in X-Plane was still to come. Flown with the fix on 26 Dec 2026; results added. The owner decides whether to post it (D-055).
 
 ---
 
-HITL data from X-Plane 12 for this one, in case it helps. All of it is from 10.0.0-rc2 (`f1cd5c6f`), so **before** this fix; I have not flown the fix yet.
+HITL data from X-Plane 12 for this one, in case it helps: 10.0.0-rc2 (`f1cd5c6f`), before this fix, against nightly v10.0.0-20261223.554 (`9af67f8`), which has it. Same FC and settings.
+
+| Peak bank | rc2 | Nightly |
+| --- | --- | --- |
+| WP mode entered from a loiter | 55.5 to 55.8 deg | 35.0 to 35.1 deg (6 flights) |
+| 60 m GPS position jump during a waypoint turn | 54.8 to 55.2 deg | 36.4 to 36.7 deg (3 flights) |
+
+Two limits: on the nightly the loiter was left with WP1 66 deg off, on rc2 about 85 deg, so the first row does not compare the same turn. And the nightly differs from rc2 in more than this fix.
+
+Details of the two cases on rc2:
 
 Settings: `nav_fw_bank_angle = 35`, `max_angle_inclination_rll = 550`, `nav_fw_wp_tracking_accuracy = 1`, about 32 m/s.
 
@@ -16,4 +25,4 @@ Settings: `nav_fw_bank_angle = 35`, `max_angle_inclination_rll = 550`, `nav_fw_w
 - `resetFixedWingPositionController()` then runs and sets `prevLegBearing` to -1.
 - `updateFwTurnArc()` takes that as a new leg and `fwArcPlanCornerTurn()` plans a corner with 65 deg to go. The turn-in point is 91 m behind the aircraft (R = 142 m), which puts it 27 m outside the circle.
 
-With 91 m behind, your new check should catch this case as well, and the turn should fly the bounded capture.
+With 91 m behind, your new check should catch this case as well, and the nightly flights agree (no blackbox log of those).

@@ -7,9 +7,16 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - Owner's decision: nothing is posted to INAV without a fix we have tested and evidence others can repeat (D-055). Patched builds are allowed for proving such a fix only (D-056). The issue drafts for PR-005 and PR-007 are on hold.
 - Proposed first fix: PR-004 (mission uploads wipe the autoland approaches). It shows on the bench without flying.
 
+- **INAV's fix for PR-002 works: `bank-fix` 6 of 6** (`bank-fix-20261226-072022`, nightly `9af67f8`, FC on `2026-12-26-skystarsf722hdpro.txt`). TC-005 and TC-203 pass 3 of 3 each. Peak bank 35 deg at the mission start and 36.4 to 36.7 deg after the GPS jump, against 55 deg on rc2. The mission started 66 deg off WP1 instead of rc2's 82 to 84; limits in PR-002.
+- Landings on the nightly: 5.2 to 7.2 m off the centreline at touchdown (limit 5.0), stop 7.6 to 11.1 m (limit 7.6). Recorded, not counted; much like rc2.
+
+Bench: the FC still has the nightly.
+
 ### Next
 
-The `bank-fix` test on the INAV nightly, steps 1 to 5 under 25 Dec. The "decide or post" list there is replaced by D-055 as far as posting goes.
+1. Owner: flash rc2 again (`runs/firmware/inav_10.0.0-rc2_SKYSTARSF722HDPRO.hex`, full chip erase), then `apply-config` as in step 2 under 25 Dec.
+2. PR-004: reproduce on the bench without the harness workaround, then a patch (D-055).
+3. Owner: review the comment draft for #12271.
 
 ## 2026-12-25: The unflown suites made ready and flown
 

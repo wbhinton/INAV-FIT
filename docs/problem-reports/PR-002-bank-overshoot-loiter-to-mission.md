@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open; cause found in the INAV source and confirmed by a replay on the logs and in flight. Fixed upstream in [#12271](https://github.com/iNavFlight/inav/pull/12271) (merged 23 Dec 2026, after rc2); the fix is not flown here yet |
+| Status | Open; cause found in the INAV source and confirmed by a replay on the logs and in flight. Fixed upstream in [#12271](https://github.com/iNavFlight/inav/pull/12271) (merged 23 Dec 2026, after rc2). Flown here on 26 Dec 2026 on a nightly that has the fix: gone in 6 of 6 flights. Still present in rc2, our normal firmware |
 | Found | 18 Dec 2026, first TC-001 flights |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `4dfd4a0` and `ce87966`, each with uncommitted changes |
-| Affects | TC-005 (mission started in a turn); TC-001 until D-040; probably TC-203 (a position jump during a turn) |
+| Affects | TC-005 (mission started in a turn); TC-001 until D-040; TC-203 (a position jump during a turn) |
 
 ## What happens
 
@@ -81,9 +81,26 @@ So a GPS jump of this size in the middle of a mission turn is enough; no loiter 
 
 TC-001 starts the mission once the loiter heads within 10 deg of WP1 (D-040). TC-005 keeps the turning start and the 45 deg limit, and fails. The fault tests still start in the turn, but judge bank from the fault start, 40 s after T0, so they are not affected.
 
+## On a build with the fix
+
+26 Dec 2026, nightly `9af67f8`, suite `bank-fix-20261226-072022`, calm air. The FC settings equal the rc2 test setup (`configs/applied/2026-12-26-skystarsf722hdpro.txt` differs from `2026-12-25-skystarsf722hdpro-6.txt` in the version line only). Peak bank within 8 s:
+
+| | rc2 | Nightly |
+| --- | --- | --- |
+| Mission started from the loiter | 55.5 to 55.8 deg | 35.0 to 35.1 deg, six flights |
+| 60 m jump at the end of the GPS drift (TC-203) | 54.8 to 55.2 deg | 36.4 to 36.7 deg, three flights |
+
+TC-005 and TC-203 pass 3 of 3 each (limit 45 deg). After the jump the bank still drops from 35 to about 17 deg for a second, so INAV still loses the turn for a moment; it now picks it up again without overshooting.
+
+Limits:
+
+- The nightly left the loiter at another place: WP1 was 66 deg off the heading, on rc2 82 to 84 deg. The start is therefore not the same turn. rc2 did reach 55 deg from a 65 deg turn in the logged TC-203 flight.
+- The nightly has about 300 other commits, so this shows the build is good, not that #12271 alone did it.
+- No blackbox log of these flights.
+
 ## Next steps
 
 INAV fixed this in #12271, merged into `maintenance-10.x` on 23 Dec 2026: with the turn-in point more than 10 m behind the aircraft it no longer flies the circle but a capture limited to `nav_fw_bank_angle`. It also caps the bank on arcs at 44.4 deg for our settings. In the logged TC-203 flight the turn-in point was 91 m behind, so the fix should cover that case too.
 
-- Fly TC-005 and TC-203 on a build with the fix. The nightly `v10.0.0-20261223.554` (`9af67f8`), flown on 24 Dec for PR-005, has it. Both should then pass; that is a prediction.
-- Comment on #12271 with our data (STK-011): draft in [PR-002-inav-comment-draft.md](PR-002-inav-comment-draft.md), for the owner to post.
+- Done: TC-005 and TC-203 flown on the nightly `v10.0.0-20261223.554` (`9af67f8`), as predicted.
+- Comment on #12271 with our data (STK-011): draft in [PR-002-inav-comment-draft.md](PR-002-inav-comment-draft.md), for the owner to review (D-055).
