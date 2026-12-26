@@ -113,6 +113,7 @@ Patched build (`b6581658`, D-056: evidence for the fix, not test results), same 
 - **This corrects "rc2 drops FINAL in every landing logged" above:** it does not always. At 211 to 212 m, outside the lead limit, the same landing kept it three times and lost it once. That is the timing-dependent defect of #12176.
 - `takeoff-20261226-125011` (northwest at 60 deg, unpatched, 5.8 m off, no log) also came down late and steep, 265 m past the aim point. So FINAL was probably dropped there too, without a miss.
 - None of the 13 patched landings came down late.
+- **TC-101 loses FINAL every time on rc2:** 5 of 5 failsafe landings at 60 deg (`takeoff-20261226-171711`, `-172405`, `-173100`, `-173755`, `-174449`), set at 324 to 325 m, far outside the lead limit, and dropped after 18 to 21 ms. That is #12176's defect, not the second one. All five came down late, 265 to 268 m past the aim point and 8.0 to 9.7 m off the centreline. Logs: `runs/blackbox/2026-12-26-tc101-60-*.bbl`.
 - Logs: `runs/blackbox/2026-12-26-heights-rc2-*.bbl` (not in git).
 
 ## What happens
@@ -238,6 +239,6 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 ## Next
 
 - Owner reviews the patch and the pull request draft: [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md) (D-055). No pull request to the official INAV repository (owner, 26 Dec 2026).
-- Decide whether `autoland-ge99` goes back to 60. It was set to 30 to remove an S-turn on final (E4 in `docs/autoland.md`).
+- Done: `autoland-ge99` is back at 60 (D-057). To reproduce the flights at 30, add the variant `track-angle-30`.
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - If wanted before posting: an unpatched right-hand landing that misses, then the same with the fix.

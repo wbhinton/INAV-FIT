@@ -1,4 +1,0 @@
-# Variant: INAV's default intercept angle onto a leg, 60 deg instead of autoland-ge99's 30 (PR-005).
-# Apply after autoland-ge99. Shows whether an autoland that skips its final-approach point gets back
-# to the runway line with INAV's own setting.
-set nav_fw_wp_tracking_max_angle = 60

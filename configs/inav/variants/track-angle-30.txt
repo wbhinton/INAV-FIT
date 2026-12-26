@@ -1,0 +1,4 @@
+# Variant: 30 deg intercept onto a leg, INAV's minimum, instead of its default 60 (PR-005, D-057).
+# Apply after autoland-ge99. This was autoland-ge99's own value from 17 to 26 Dec 2026; with it an autoland
+# that loses its final-approach point ends more than 110 m beside the runway. Only for reproducing that.
+set nav_fw_wp_tracking_max_angle = 30

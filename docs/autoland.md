@@ -51,7 +51,7 @@ set nav_fw_land_glide_alt = 800            # motor off at 8 m (default 2 m; E3)
 set nav_fw_land_glide_pitch = 0            # (default; tune)
 set nav_fw_land_final_approach_pitch2throttle_mod = 200   # 20 us throttle cut per deg nose-down on final (default 100; E2)
 set nav_fw_wp_tracking_accuracy = 1        # 1 m deadband (INAV suggests 2; E5). without tracking accuracy the plane heads straight for the aim point instead of along the runway line
-set nav_fw_wp_tracking_max_angle = 30      # intercept the line at 30 deg at most (default 60; E4)
+set nav_fw_wp_tracking_max_angle = 60      # INAV's default; 30 from 17 to 26 Dec 2026 (E4, E6, D-057)
 ```
 
 **Landing altitude.** Without a rangefinder INAV measures the landing altitude from its altitude estimate above home, not above the ground (`getLandAltitude()`), so the variant uses sea-level reference 0 and lands at home altitude. Truth from the takeoff runs shows X-Plane's airport area flat at 818.9 m MSL from 100 m before the 05 threshold to 400 m past it and 300 m either side; the aim point at 600 m and the far end are not measured yet. The first landing run logs them.
@@ -207,7 +207,7 @@ Two landings at 30 deg (`runs/takeoff-20261217-151614`, `-151927`), against the 
 | Stop off centreline | 10.2-13.0 m (FAIL) | 10.6 m (FAIL) | 9.8 m (FAIL) |
 
 - **The S-turn is gone.** The aircraft converges from the right without crossing the line and holds it: track error down from 7 to 2 deg. Kept at 30.
-- **Later (26 Dec 2026):** 30 makes INAV miss the runway by 110 m or more after some loiter exits, where 60 landed normally in 3 of 3; from another direction 60 missed too, by 16 and 17 m (PR-005). To be decided again; see E6.
+- **Later (26 Dec 2026):** 30 makes INAV miss the runway by 110 m or more after some loiter exits, where 60 landed normally in 3 of 3; from another direction 60 missed too, by 16 and 17 m (PR-005). Back to 60 since then (E6, D-057).
 - **A steady 3 m right of the centreline on final.** The GPS INAV receives matches truth across the runway to 0.4 m, so this is INAV's tracking, not its estimate: `nav_fw_wp_tracking_accuracy = 2` leaves the track uncorrected within 2 m of the line, and `fwapproach` takes whole degrees, so INAV's line runs at 40 deg against the runway's 39.6.
 - **Drift to the right in the glide.** Heading 40.8-41 deg at the glide start, 42.6-43 deg near touchdown, with the course over ground following: the motor-off aircraft yaws right faster than INAV's heading hold corrects. Over the 140-250 m glide that adds 2-3 m.
 - **Run 1 was 13 m high on final** (44.7 m AGL 350 m before the aim point, against 31.4 m in run 2) and touched down 256 m past the aim point, inside the 300 m limit. Not yet explained; watch it.
@@ -241,7 +241,8 @@ Thirteen landings on rc2, configuration otherwise the normal test setup, in the 
 - **The S-turn is back at 60, but it is over by the aim point,** and the touchdowns are about the same.
 - An ordinary mission also swings 13 m at 30 (`takeoff-20261226-161119`), so 30 does not remove the S-turn everywhere.
 - Runs at 60: `takeoff-20261226-155223`, `-155741`, `-160205`, `-161848`, `-162403`, `-162817`; at 30: `-160608`, `-161119`, `-161443`, `-163419`, `-163919`, `-164418`, `-164917`. Two of the 60 deg runs were in wind (5 m/s from 310), the rest calm.
-- **Proposed: 60**, because 30 can end more than 110 m beside the runway (PR-005). Not changed yet: owner's decision.
+- **TC-101 at 60 lands wider.** Five failsafe landings on the new setting: 8.0-9.7 m off the centreline at touchdown and 9.1-12.4 m at the stop. The ten TC-101 landings of 21 and 23 Dec at 30: 6.3-7.0 m and 9.7-10.4 m. The runway is 15 m wide, so at 60 these touch down just beside it. INAV dropped the final-approach point in all five (PR-005), and they pass the aim point 3.4-6.4 m right of the line.
+- **Back to 60** (owner, D-057), because 30 can end more than 110 m beside the runway (PR-005).
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 
