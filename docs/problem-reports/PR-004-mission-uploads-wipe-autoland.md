@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and a patch passes its unit tests (26 Dec 2026); the patch has not run on an FC yet. Not reported upstream (D-055) |
+| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on the FC and in one flight (26 Dec 2026). Not reported upstream yet: waits for the owner's review (D-055) |
 | Found | 18 Dec 2026, `takeoff-20261218-171025` |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` with uncommitted changes |
@@ -52,8 +52,17 @@ Tools that send waypoints and nothing else, as our harness did. INAV Configurato
 - The three new tests pass with the fix and fail with the old logic put back.
 - INAV's other unit tests still pass: 531 tests in 44 of its 49 test programs. The other five, all DroneCAN, do not compile with the MinGW compiler used here, in files the patch does not touch.
 
+### On the FC
+
+Patched build (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
+
+- **Reproduction script:** in all three rounds, 30 uploads, only record 8 is cleared. The FC had INAV's default settings at the time; the script writes its own records.
+- **Regression flight** `takeoff-20261226-093507` (calm air, `configs/applied/2026-12-26-skystarsf722hdpro-3.txt`): the box mission passes, and the autoland flew its approach. Touchdown 6.4 m off the centreline (limit 5.0) and stop 7.7 m (limit 7.6), like the nightly flights of the same day (5.2 to 7.2 m and 7.6 to 11.1 m).
+
+Limits: one board, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both. Not tried on the FC: an upload of several missions at once (unit test only).
+
 ## Next steps
 
-1. Build the patched firmware, flash it, and run the reproduction script on it: only record 8 may go (D-056).
-2. Fly a mission with a landing on the patched build as a regression check.
+1. Owner: review the patch and this report.
+2. Draft the pull request.
 3. Report upstream with the patch, once the owner has reviewed it (D-055). No existing report was found on 26 Dec 2026.

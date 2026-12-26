@@ -11,14 +11,18 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - Landings on the nightly: 5.2 to 7.2 m off the centreline at touchdown (limit 5.0), stop 7.6 to 11.1 m (limit 7.6). Recorded, not counted; much like rc2.
 
 - rc2 and the normal test setup are back on the FC: `2026-12-26-skystarsf722hdpro-2.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`.
-- **PR-004 reproduced on the bench in 30 s, without a simulator**, and it is worse than thought: the first upload already clears a second mission's approach record. Configurator hides the defect by sending all approaches again. A patch with unit tests is ready and has not run on an FC yet.
+- **PR-004 reproduced on the bench in 30 s, without a simulator**, and it is worse than thought: the first upload already clears a second mission's approach record. Configurator hides the defect by sending all approaches again. Our patch cures it on the FC (30 of 30 uploads clear only the right record), and a mission with autoland flies as before.
+- **The FC can be flashed from the command line.** `dfu-util` 0.11 (`pio pkg install -g -t platformio/tool-dfuutil`) works with the WinUSB driver already on this PC. Done twice, each read back and equal to the image:
+  - INAV's CLI command `dfu` starts the bootloader. The hex must be converted to a binary image from 0x08000000, gaps filled with 0xFF.
+  - `dfu-util -a 0 -d 0483:df11 -s 0x08000000:mass-erase:force -D image.bin`, about 1.5 min; read back with `-U`; then `-s 0x08000000:leave`.
+  - The FC answers MSP about 7 s after leaving the bootloader. `apply-config` started sooner stopped without applying anything visible; wait for the FC first.
 
-Bench: FC on rc2 with the plain test setup.
+Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-4.txt`, identical to `2026-12-25-skystarsf722hdpro-6.txt`).
 
 ### Next
 
-1. PR-004: build the patched firmware, flash it (owner), run the reproduction script and one mission with a landing.
-2. Flash rc2 again afterwards (owner) and restore the test setup.
+1. PR-004: owner reviews the patch, then a pull request draft (D-055).
+2. Perhaps a `flash-fc` command for the steps above.
 3. Owner: review the comment draft for #12271.
 
 ## 2026-12-25: The unflown suites made ready and flown
