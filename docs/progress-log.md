@@ -37,7 +37,7 @@ Bench: FC on rc2 with the plain test setup (`2026-12-26-skystarsf722hdpro-28.txt
 
 ### Next
 
-1. PR-004: owner reviews the patch and the pull request draft (D-055).
+1. PR-004: owner reviews the patch with `docs/problem-reports/PR-004-walkthrough.md` (D-055) and decides about the gap found while writing it: a last waypoint sent twice still clears the next mission's record.
 2. PR-005: owner reviews the patch and the pull request draft; landings nearer the centreline need another cure than the angle (E7, E8 in `docs/autoland.md`).
 3. Perhaps a `flash-fc` command for the steps above.
 4. Owner: review the comment draft for #12271.
