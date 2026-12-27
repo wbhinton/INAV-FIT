@@ -23,15 +23,32 @@ The G1 tests not yet reflown since the pitot type (D-053) and the landing angle 
   | Hold, GPS back | 37.6 to 41.2 deg | 42.2 to 46.6 deg |
   | Start of the landing, to 30 s after the fault | 40.5 to 42.7 deg | 43.2 to 47.5 deg |
 
-- The hold is flown steeper than on 18 Dec in all five. Both the pitot type and the landing angle have changed since; which of them does it, if either, was not tested.
+- The bank peaks in the hold are higher than on 18 Dec in all five. The landing angle does most of it, see below.
 - TC-101, TC-205 and TC-206 end their bank check where the hold begins (D-042, D-046). TC-201 does not, although D-042 says its window ends before the hold: it runs to 30 s after the fault, through the hold and into the landing. The owner chose the same rule for it (D-058). Regraded in memory, the ten flights and the three TC-204 flights of 25 Dec all pass; the stored grades and the suite's table above are unchanged.
 - Landings, not counted: 6.1 to 7.7 m off the centreline at touchdown, all 13.
 - **Review booklet for the owner** (PDF, `runs/review/`, not in git): PR-001 to PR-007 with briefs, patches, drafts and open decisions. Found while making it, not yet corrected: the PR-005 draft gives 5 m/s of wind for all sixteen patched landings, but four were flown in calm air (none of the seven that needed the fix); the PR-002 comment draft gives two ranges for rc2's bank (55.5 to 55.8 and 55.5 to 55.7 deg).
 
+### Why the bank peaks are higher: the landing angle (D-057)
+
+Suite `gps-loss-hold`, four `gps-loss` flights on each of two setups that differ from the normal one in one setting (`gps-loss-hold-20261227-164239` on `2026-12-27-skystarsf722hdpro.txt`, `-170241` on `-2.txt`). All eight pass. With the ten flights above, highest bank by phase:
+
+| Pitot type | Angle | Flights | Hold reached, after T0 | Hold, GPS out | Hold, GPS back | Start of the landing |
+| --- | --- | --- | --- | --- | --- | --- |
+| `VIRTUAL` | 30 | 5 (18 Dec) | 65.3 to 65.7 s | 38.0 to 39.3 deg | 37.6 to 41.2 deg | 40.5 to 42.7 deg |
+| `MSP` | 30 | 4 | 65.3 to 65.9 s | 37.9 to 38.9 deg | 40.6 to 42.1 deg | 41.3 to 42.7 deg |
+| `VIRTUAL` | 60 | 4 | 64.1 to 64.3 s | 39.9 to 40.5 deg | 41.1 to 43.9 deg | 42.5 to 44.0 deg |
+| `MSP` (normal setup) | 60 | 5 | 63.5 to 64.3 s | 40.4 to 41.2 deg | 42.2 to 46.6 deg | 43.2 to 47.5 deg |
+
+- **While GPS is out the two angles do not overlap, whatever the pitot type:** at most 39.3 deg of bank at 30, at least 39.9 at 60. At 60 the aircraft also reaches the hold 1 to 2 s earlier and on another heading. Probably it cuts back to its line more directly; not checked in a log.
+- The pitot type makes no difference there. After GPS is back `MSP` may add about a degree, but the ranges overlap.
+- **Only the peaks are higher, not the hold as a whole:** the mean bank is about 35 deg on all four setups.
+- The 47.5 deg flight stands alone: the other eight at 60 stay at 44.1 or below. What made that one worse is not known.
+- A known cost of D-057, small beside the misses of 110 m and more at 30 (PR-005). No reason seen to go back.
+- The normal setup is back on the FC: `2026-12-27-skystarsf722hdpro-3.txt`, identical to `2026-12-26-skystarsf722hdpro-28.txt`.
+
 ### Next
 
-1. Why the hold is flown steeper: suite `gps-loss-hold`, once with `pitot-virtual` and once with `track-angle-30` added to the normal setup, about 20 min each. Every change of setup is an FC write, for the owner to confirm.
-2. The owner's answers from the review booklet.
+1. The owner's answers from the review booklet.
 
 ## 2026-12-26: When a finding goes to INAV
 
