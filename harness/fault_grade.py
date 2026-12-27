@@ -10,7 +10,8 @@ row) and checks each fault in the schedule against its test case:
 | ``pitot-fail`` (TC-302) | detected | pitot UNHEALTHY within ``pitot_detect_s`` of the start |
 | | airspeed | true airspeed from ``stall_margin`` x stall to ``vne_ms``, start to test end |
 | | recovered | FC reports the pitot OK within ``recover_s`` of the end |
-| ``gps-loss``, ``gps-timeout`` (TC-201) | bank | under ``bank_deg`` to ``after_s`` past the end |
+| ``gps-loss``, ``gps-timeout`` (TC-201) | bank | under ``bank_deg`` to the hold above home or the |
+| | | landing, at most ``after_s`` past the end; in the hold it is recorded (D-058) |
 | | altitude | within ``gps_alt_m`` of the altitude at the start, while the fault is on |
 | | RTH | FC in NAV RTH within ``rth_s`` of the end (PR-003, D-039) |
 | | home | by ``home_s`` after the end, truth within ``home_radius_m`` of the safehome, |
@@ -73,11 +74,12 @@ from bridge.fc_status import BATTERY_STATES
 from harness.landing_grade import GE99, Check, _wrap180
 from harness.mission_grade import Wp, along_cross
 from harness.provenance import APPLIED_DIR, setting
-from harness.runway import LAND_IN_PROGRESS, distance_m
+from harness.runway import HOVER_ABOVE_HOME, LAND_IN_PROGRESS, LAND_SETTLE, distance_m
 
 __all__ = ["Envelope", "Grade", "Jam", "Row", "grade", "grade_run", "load_jams", "load_run", "main"]
 
 HW_OK, HW_UNHEALTHY = 1, 3
+HOLD_STATES = (LAND_SETTLE, HOVER_ABOVE_HOME, LAND_IN_PROGRESS)  # TC-201's bank check ends here
 BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WARNING", "CRITICAL"))
 RTH_ENROUTE = 2  # navSystemStatus_State_e
 PITOT_MIN_RATIO = 0.3  # isPitotReadingPlausible, pitotmeter.c: rejects less than this
@@ -228,8 +230,15 @@ def grade(
                 off_leg == 0)  # fmt: skip
             _airspeed_band(add, tag, _window(rows, start, end_t), env)
         elif f.kind in ("gps-loss", "gps-timeout", "gps-sats"):
-            bank = max_bank(start, stop)
-            add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
+            span = _window(flight, start, stop + env.after_s)
+            hold = next((r.t_s for r in span if r.nav_state in HOLD_STATES), math.inf)
+            bank = max((abs(r.roll_deg) for r in span if r.t_s < hold), default=math.inf)
+            add(f"{tag}: max bank, fault to the hold (deg)", bank, f"<= {env.bank_deg:.0f}",
+                bank <= env.bank_deg)  # fmt: skip
+            if math.isfinite(hold):
+                facts[f"{tag}: max bank from the hold on (deg)"] = max(
+                    abs(r.roll_deg) for r in span if r.t_s >= hold
+                )
             ref = next((r.elevation_m for r in rows if r.t_s >= start), 0.0)
             during = _window(rows, start, stop)
             drift = max((abs(r.elevation_m - ref) for r in during), default=0.0)

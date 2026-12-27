@@ -325,8 +325,17 @@ def test_fault_grade_gps_loss_expects_the_return_home(kind: str) -> None:
 
     assert failed([*good, landing(101, 30.0)]) == []
     early = [r for r in good if r.t_s < 80]
-    assert failed([*early, landing(80, 50.0)])[0] == "max bank (deg)"
-    assert "max bank (deg)" not in failed([*early, landing(86, 50.0)])  # 31 s after the fault
+    bank = "max bank, fault to the hold (deg)"
+    homeward = replace(landing(80, 50.0), nav_state=2)
+    assert failed([*early, homeward])[0] == bank
+    assert bank not in failed([*early, replace(homeward, t_s=86)])  # 31 s after the fault
+    # From the hold above home, or the landing, on the bank is recorded, not judged (D-058).
+    for state in (11, 13, 9):
+        steep = [*early, replace(landing(80, 50.0), nav_state=state)]
+        assert bank not in failed(steep)
+        assert fault_grade(steep, f)[1][f"{tag}: max bank from the hold on (deg)"] == 50.0
+    # A steep turn on the way home still counts when the hold follows.
+    assert bank in failed([r if r.t_s != 70 else replace(r, roll_deg=50.0) for r in good])
     # The height loss still counts on its own.
     sunk = [replace(r, elevation_m=r.elevation_m - 85.0) if r.t_s == 54 else r for r in good]
     assert failed(sunk) == ["altitude change with the fault on (m)"]
