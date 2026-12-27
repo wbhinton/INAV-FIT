@@ -1,0 +1,62 @@
+# G1 regression (about 80 min): the G1 tests not yet reflown since the baseline moved to
+# pitot_hardware = MSP (D-053) and the 60 deg landing intercept (D-057), plus TC-202, last
+# flown before gps-fix-estimation (D-041). TC-101 and TC-302 have been reflown since D-053
+# (docs/progress-log.md, 25 and 26 Dec 2026).
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/g1-regression.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "g1-regression"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-000: 60 s of level flight in NAV CRUISE, handed over at 200 m AGL (D-043).
+[[run]]
+test = "TC-000"
+repeat = 5
+args = ["--start-mode", "cruise", "--handover-agl", "200", "--test-seconds", "60"]
+graders = ["rig"]
+
+[[run]]
+test = "TC-002"
+repeat = 5
+args = ["--test-seconds", "30"]
+
+# TC-201: no GPS fix (gps-loss) or a silent GPS module (gps-timeout) for 30 s on the
+# first long leg.
+[[run]]
+test = "TC-201"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+30"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+[[run]]
+test = "TC-201"
+repeat = 2
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-timeout@40+30"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-001: NAV WP on once the loiter heads for WP1 (D-040).
+[[run]]
+test = "TC-001"
+repeat = 5
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+# TC-202: GPS position 50 m to the left of the WP2-WP3 leg for 5 s.
+[[run]]
+test = "TC-202"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-jump@40+5:32,-38"]
+graders = ["fault"]
+report = ["mission", "landing"]

@@ -2,6 +2,37 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-27: G1 tests flown again on the current baseline
+
+The G1 tests not yet reflown since the pitot type (D-053) and the landing angle (D-057) changed, plus TC-202. New suite `g1-regression`, run `g1-regression-20261227-143453`, calm air, rc2, FC on `2026-12-26-skystarsf722hdpro-28.txt` (checked first). 23 flights, no rig errors, none INVALID.
+
+| Test | PASS |
+| --- | --- |
+| TC-000 rig self-check | 5 of 5 |
+| TC-002 takeoff | 5 of 5 |
+| TC-201 GPS loss | **4 of 5** |
+| TC-001 mission | 5 of 5 |
+| TC-202 GPS jump | 3 of 3 |
+
+- **TC-201's failure** (`takeoff-20261227-145814`): 47.5 deg of bank, limit 45, in the 30 s hold above home and the start of the landing, 25 s after GPS came back. Not on the way home. Highest bank by phase, five flights of 18 Dec against five of today:
+
+  | | 18 Dec | 27 Dec |
+  | --- | --- | --- |
+  | GPS loss to the hold | 35.6 deg | 35.5 to 35.7 deg |
+  | Hold, GPS still out | 38.0 to 39.3 deg | 40.4 to 41.2 deg |
+  | Hold, GPS back | 37.6 to 41.2 deg | 42.2 to 46.6 deg |
+  | Start of the landing, to 30 s after the fault | 40.5 to 42.7 deg | 43.2 to 47.5 deg |
+
+- The hold is flown steeper than on 18 Dec in all five. Both the pitot type and the landing angle have changed since; which of them does it, if either, was not tested.
+- TC-101, TC-205 and TC-206 end their bank check where the hold begins (D-042, D-046). TC-201 does not, although D-042 says its window ends before the hold: it runs to 30 s after the fault, through the hold and into the landing. The owner chose the same rule for it (D-058). Regraded in memory, the ten flights and the three TC-204 flights of 25 Dec all pass; the stored grades and the suite's table above are unchanged.
+- Landings, not counted: 6.1 to 7.7 m off the centreline at touchdown, all 13.
+- **Review booklet for the owner** (PDF, `runs/review/`, not in git): PR-001 to PR-007 with briefs, patches, drafts and open decisions. Found while making it, not yet corrected: the PR-005 draft gives 5 m/s of wind for all sixteen patched landings, but four were flown in calm air (none of the seven that needed the fix); the PR-002 comment draft gives two ranges for rc2's bank (55.5 to 55.8 and 55.5 to 55.7 deg).
+
+### Next
+
+1. Why the hold is flown steeper: suite `gps-loss-hold`, once with `pitot-virtual` and once with `track-angle-30` added to the normal setup, about 20 min each. Every change of setup is an FC write, for the owner to confirm.
+2. The owner's answers from the review booklet.
+
 ## 2026-12-26: When a finding goes to INAV
 
 - Owner's decision: nothing is posted to INAV without a fix we have tested and evidence others can repeat (D-055). Patched builds are allowed for proving such a fix only (D-056). The issue drafts for PR-005 and PR-007 are on hold.

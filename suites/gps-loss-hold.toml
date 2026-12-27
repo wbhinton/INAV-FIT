@@ -1,0 +1,23 @@
+# Why is the hold above home flown steeper than on 18 Dec 2026? (about 20 min per setup)
+# Four TC-201 flights, fix lost for 30 s. Compare "max bank from the hold on" in
+# fault-grade.json between FC setups that differ in one setting:
+#   baseline + autoland-ge99 + gps-fix-estimation                   (27 Dec: suite g1-regression)
+#   the same + pitot-virtual      (the pitot type before D-053)
+#   the same + track-angle-30     (the landing intercept before D-057)
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/gps-loss-hold.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "gps-loss-hold"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-201"
+repeat = 4
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+30"]
+graders = ["fault"]
+report = ["mission", "landing"]
