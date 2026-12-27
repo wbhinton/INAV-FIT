@@ -269,7 +269,23 @@ What the logs show, at the moment the motor stops for the glide (offsets from th
 - INAV's position estimate is not the cause: within 0.4 m of truth across the runway over the last 100 m before the aim point, in the seven landings where the log covers it.
 - The PR-005 fix is not the cause either: in these three flights the point was given up at 188-189 m, at the normal lead distance, 29-30 deg off the leg, where the fix does nothing.
 - Runs: `takeoff-20261226-181236`, `-181856`, `-182518`. Logs: `runs/blackbox/2026-12-26-tc101-pr005-patched-*.bbl` (not in git).
-- To try: 45 deg, as a compromise between a finished S-turn and PR-005's misses; or a longer final, which needs the terrain checked first.
+- To try: 45 deg (done, E8), or a longer final, which needs the terrain checked first.
+
+### E8, line intercept at 45 deg: no compromise (26 Dec 2026)
+
+Four landings with `nav_fw_wp_tracking_max_angle = 45`, everything else as in E7 (`track-angle-30` with 45 in it). Trials on test builds, not test results.
+
+| Run | Build | Flight | Final-approach point | Motor off: offset, moving right at | Touchdown off centreline |
+| --- | --- | --- | --- | --- | --- |
+| `takeoff-20261226-184421` | patched `b6581658` | TC-101 | kept 7.7 s | 7.1 m, 2.2 deg | 12.1 m |
+| `takeoff-20261226-185041` | patched `b6581658` | TC-101 | kept 7.7 s | 6.8 m, 2.6 deg | 12.7 m |
+| `takeoff-20261226-185857` | unpatched `3b49f08` | from 270 deg | kept 7.6 s | -0.6 m, 2.6 deg | 6.3 m |
+| `takeoff-20261226-190442` | unpatched `3b49f08` | northwest | **dropped after 0.013 s** | far off the line | **46.4 m** |
+
+- **TC-101 lands no nearer the centreline** than at 60 on the same build (11.4-13.9 m). The aircraft crosses the line more slowly, but is already 7 m right of it when the motor stops.
+- **A lost final-approach point costs 46 m,** between 16-17 m at 60 and 112-133 m at 30.
+- So `autoland-ge99` stays at 60. The angle alone does not bring these landings onto the runway.
+- Configurations `2026-12-26-skystarsf722hdpro-26.txt` and `-27.txt`; logs `runs/blackbox/2026-12-26-angle45-*.bbl` (not in git).
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 

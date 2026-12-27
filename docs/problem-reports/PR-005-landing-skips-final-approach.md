@@ -114,6 +114,7 @@ Patched build (`b6581658`, D-056: evidence for the fix, not test results), same 
 - `takeoff-20261226-125011` (northwest at 60 deg, unpatched, 5.8 m off, no log) also came down late and steep, 265 m past the aim point. So FINAL was probably dropped there too, without a miss.
 - None of the 13 patched landings came down late.
 - Three TC-101 flights on the patched build (`takeoff-20261226-181236`, `-181856`, `-182518`) kept FINAL for 8.3 s from 319 to 320 m, outside the lead limit, so they do not exercise the fix. They landed 11.4 to 13.9 m off the centreline because of the S-turn at 60 deg, not the fix (E7 in `docs/autoland.md`).
+- At 45 deg the northwest mission on unpatched `3b49f08` lost FINAL after 0.013 s, set at 143 m (limit 188), and touched down 46.4 m off (`takeoff-20261226-190442`): the smaller the angle, the larger the miss.
 - **TC-101 loses FINAL every time on rc2:** 5 of 5 failsafe landings at 60 deg (`takeoff-20261226-171711`, `-172405`, `-173100`, `-173755`, `-174449`), set at 324 to 325 m, far outside the lead limit, and dropped after 18 to 21 ms. That is #12176's defect, not the second one. All five came down late, 265 to 268 m past the aim point and 8.0 to 9.7 m off the centreline. Logs: `runs/blackbox/2026-12-26-tc101-60-*.bbl`.
 - Logs: `runs/blackbox/2026-12-26-heights-rc2-*.bbl` (not in git).
 
