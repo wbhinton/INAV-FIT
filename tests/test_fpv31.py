@@ -92,6 +92,13 @@ def test_airfoil_file_has_x_planes_layout():
     assert all(abs(b[1] - a[1]) < 0.1 for a, b in pairwise(rows))  # no jumps
 
 
+def test_spin_corrections_leave_normal_flight_alone():
+    for alpha in (-8.0, -4.0, 0.0, 2.0, 5.0, 8.0):
+        assert fpv31.xplane_section(alpha) == pytest.approx(
+            fpv31.section(alpha, fpv31.XPLANE_LIFT, fpv31.XPLANE_DRAG)
+        )
+
+
 def test_beveled_level_drag_matches_the_performance_study(monkeypatch):
     monkeypatch.setattr(fpv31, "BEVELED", True)
     # CAD/aero/perf: 43 W at 16 m/s and 72 W at 20 m/s, at 50 % propulsive efficiency.

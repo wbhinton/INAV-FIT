@@ -53,7 +53,7 @@ Roll and pitch rates, against what the feed-forward in the owner's aircraft (INA
 
 Pitch starts from the trimmed elevon position, so up and down differ; their average is near the tune. One flight, pulses of 0.4 to 0.6 s.
 
-**Open problem: flat spin.** After a stall the model can lock into a flat spin (about 570 deg/s of yaw, 7 m/s down) and stay in it to the ground. The real aircraft has never done this. Found on the first hand flights, 28 Dec 2026. The locked spin comes back with the airfoil's stall smoothed, with much weaker lift beyond the stall, without the body and without the winglets, so none of these is the cause. Suspected next: X-Plane's calculation step, at 2 flight models per frame.
+**Flat spin, corrected.** On the first hand flights (28 Dec 2026) a stall locked the model into a flat spin of about 570 deg/s, down to the ground. The real aircraft has never done this. The body, the winglets and X-Plane's number of flight models per frame were not the cause. X-Plane drags the wing that moves backwards further round, so the airfoil file now carries corrections above 8 deg of alpha (`SPIN_CHORD_FORCE`, `SPIN_LIFT`, `SPIN_MOMENT`). They are tuned, not physics. In forced spins (4 s of full up elevator and full throttle with roll) the final version stopped by itself in 4 of 4 with hands off and power off. With half throttle and a crude wing leveller a nearly identical version stopped rotating but took 5 to 10 s to leave the stall.
 
 INAV settings: `configs/inav/variants/airframe-fpv31.txt`, the owner's tune with a cruise throttle for this model. Flown by hand on 28 Dec 2026: ANGLE, ACRO and MANUAL, ending in stalls.
 

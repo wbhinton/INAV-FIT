@@ -103,6 +103,16 @@ PLATE_FROM_DEG = 20.0  # ESTIMATE: a stalled flat plate from here on, blended fr
 XPLANE_LIFT, XPLANE_DRAG, XPLANE_POWER = 2.0, 1.3, 0.76
 FACTORS_TO_DEG = 45.0  # ESTIMATE
 
+# Stall corrections, for the airfoil file only: not physics but tuned by flying forced spins in
+# X-Plane 11.55. Without them a stall locked into a flat spin of 570 deg/s to the ground, which the
+# owner's aircraft has never done: X-Plane drags the wing that moves backwards further round.
+# Force along the chord, backward positive, over alpha; and the least lift over alpha.
+SPIN_CHORD_FORCE = [(0.0, 0.0), (10.0, 0.0), (20.0, 0.4), (28.0, 0.4), (38.0, 0.0),
+                    (55.0, -1.0), (115.0, -1.0), (140.0, 0.0), (180.0, 0.0)]  # fmt: skip
+SPIN_LIFT = [(8.0, 1.3), (30.0, 1.3), (45.0, 0.9)]
+# Moment added, nose-up positive: else it hung flat at 90 deg under power, like a parachute.
+SPIN_MOMENT = [(0.0, 0.0), (35.0, 0.0), (60.0, -0.5), (120.0, -0.5), (160.0, 0.0), (180.0, 0.0)]
+
 # The real aircraft is hand-launched and lands on its belly. The rig takes off from a runway, so
 # the model stands on three small wheels, not drawn in the 3D object.
 NOSE_WHEEL_S, MAIN_WHEEL_S, MAIN_WHEEL_X = 40.0, 230.0, 90.0
@@ -222,6 +232,19 @@ def section(alpha: float, lift: float = 1.0, drag: float = 1.0) -> tuple[float, 
     return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
 
 
+def xplane_section(alpha: float) -> tuple[float, float, float]:
+    """The section as X-Plane needs it: scaled to fly like the targets, corrected in the stall."""
+    a = abs(alpha)
+    cl, cd, cm = section(a, XPLANE_LIFT, XPLANE_DRAG)
+    along = kit.interp(SPIN_CHORD_FORCE, a)
+    cl -= along * math.sin(math.radians(a))
+    cm += kit.interp(SPIN_MOMENT, a)
+    cd = max(cd + along * math.cos(math.radians(a)), PLATE_CD0)
+    if SPIN_LIFT[0][0] < a < SPIN_LIFT[-1][0]:
+        cl = max(cl, kit.interp(SPIN_LIFT, a))
+    return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
+
+
 def alphas() -> list[float]:
     """X-Plane's table: every degree, every tenth between -20 and 20."""
     fine = [k / 10 for k in range(-200, 201)]
@@ -241,7 +264,7 @@ def afl_text() -> str:
     knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9,
              section_rows()[0][2], 0.0,
              0.03, 2.4, 0.0, 0.0, 0.0, 0.0, -6.0, 6.0, 0.08, 0.0, 0.0, -0.08]  # fmt: skip
-    rows = [(a, *section(a, XPLANE_LIFT, XPLANE_DRAG)) for a in alphas()]
+    rows = [(a, *xplane_section(a)) for a in alphas()]
     lines = ["I", "1110 Version", "1234 device type code", f"{t:.6f}", "0.850000"]
     lines += [f"{x:.5f} {y:.5f}" for x, y in points]
     lines += ["1", " ".join(f"{k:.5f}" for k in knobs), "alpha cl cd cm:"]
