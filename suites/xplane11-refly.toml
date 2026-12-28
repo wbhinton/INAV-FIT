@@ -1,0 +1,33 @@
+# X-Plane 11 (D-059, about 45 min): TC-101 and TC-206 with its warm-up again, after dropouts cut
+# off four flights of xplane11-flights on 28 Dec 2026. Same FC setup and rules as that suite.
+# Run: pixi run suite suites/xplane11-refly.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "xplane11-refly"
+run_timeout_s = 900
+max_rig_errors = 2
+# In X-Plane 11 the Surfwing swerves a little over the 30 deg limit before liftoff.
+args = ["--max-swerve", "45"]
+
+[[run]]
+test = "TC-101"
+repeat = 3
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land", "--wind", "0"]
+graders = ["link-loss"]
+report = ["landing"]
+
+[[run]]
+test = "TC-003"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--wind", "5,40", "--wind-to-ground"]
+report = ["landing"]
+
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "5,40",
+        "--wind-to-ground", "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]

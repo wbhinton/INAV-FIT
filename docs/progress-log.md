@@ -64,11 +64,19 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
   - TC-101: 1 PASS, 1 INVALID, 1 rig error. TC-206 with its warm-up: 3 of 4 flights INVALID. In the complete TC-206 flight INAV got home and landed but never disarmed, 290 s after the stop (PR-007, as on rc2 in X-Plane 12). The other two were cut off as the aircraft stopped, so they say nothing about the disarm.
   - All four landings that came to a stop with a grade ended 8.5 to 12.7 m off the centreline as graded, with X-Plane 12's runway in the grader (1.1 to 1.5 m of it is that).
 - **Open: X-Plane 11 dropouts.** Four flights aborted on "no X-Plane truth" for over 0.5 s, and the rig error was X-Plane not answering. X-Plane's clock lost about 0.4 to 1.6 s against the PC's each time, so it seems to have frozen briefly and then gone on. First at 11:07, after ten good flights and about 50 min. Cause unknown: no file written, no Windows event at those times; one idle minute afterwards had no gap over 17 ms. The timeout stays at 0.5 s.
-- The FC is back on the normal setup (`-10.txt`, same as `-6.txt` apart from `gyro_zero`).
+- **Fourth try, X-Plane 11 restarted** (`xplane11-refly-20261228-121550`, FC on `-11.txt`), with X-Plane's frame gaps logged (`frames11.log` in the suite's folder):
+  - TC-101: 3 of 3, bank 42.4 to 44.8 deg (limit 45), disarmed 2.8 to 3.4 s after the stop. With the flight before, 4 of 4 complete flights.
+  - TC-206: 1 FAIL, 2 INVALID. Again the complete flight never disarmed, 289 s after the stop. That makes 2 of 2 complete flights in X-Plane 11 with PR-007. Its warm-up (TC-003, same wind, with GPS) was disarmed at once.
+  - The dropouts are real freezes of X-Plane: 0.5 to 0.9 s without a frame, while its clock moves on 0.06 to 0.12 s. One comes near each start of a run and does no harm. The harmful ones came 3 to 5 s after touchdown, in 5 of 8 landings with wind over both suites and in none of the 7 calm ones. The one in a climb on the first day is the exception. Cause unknown; the program in front made no difference.
+- The FC is back on the normal setup (`-12.txt`, same as `-6.txt` apart from `gyro_zero`).
+
+### FPV31 flying wing for X-Plane (D-060)
+
+Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. Not loaded in X-Plane yet: it needs a blank aircraft from Plane Maker 11.
 - **Wind at the runway:** with 5 m/s set down to the ground, 0.9 m/s at the parked aircraft, against 2.1 in X-Plane 12. That changes TC-206.
 - Models added for later: the 2018 Surfwing and the Penguin to X-Plane 12, our Surfwing to X-Plane 11. Not loaded yet, except the last.
 
-Next: the owner's review of PR-004, PR-005 and PR-007. In X-Plane 11 with `xplane11-surfwing`: find the dropouts, then TC-101 and TC-206 again. In X-Plane 12: TC-001 on the build without #12076.
+Next: the owner's review of PR-004, PR-005 and PR-007. In X-Plane 11 with `xplane11-surfwing`: nothing more needed for PR-007; the newer INAV base for the overshoot is still open. In X-Plane 12: TC-001 on the build without #12076.
 
 ## 2026-12-27: G1 tests flown again on the current baseline
 
