@@ -72,7 +72,7 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
 
 ### FPV31 flying wing for X-Plane (D-060)
 
-Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. It loads in X-Plane 11, stands on its wheels, mixes its elevons correctly and flies. With three correction factors for X-Plane it matches the measured top speed and AVL's trim at 16 and 20 m/s (table in its README). Its roll rate at 20 m/s agrees with the tune of the real aircraft, which was read over USB (settings unchanged). That tune is now the variant `airframe-fpv31`. Not flown with INAV or in X-Plane 12 yet.
+Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. It loads in X-Plane 11, stands on its wheels, mixes its elevons correctly and flies. With three correction factors for X-Plane it matches the measured top speed and AVL's trim at 16 and 20 m/s (table in its README). Its roll rate at 20 m/s agrees with the tune of the real aircraft, which was read over USB (settings unchanged). That tune is now the variant `airframe-fpv31`. First hand flights with INAV in X-Plane 11: it flies in ANGLE, ACRO and MANUAL, but after a stall it locks into a flat spin the real aircraft does not have. Cause open (its README). Not flown in X-Plane 12 yet.
 - **Wind at the runway:** with 5 m/s set down to the ground, 0.9 m/s at the parked aircraft, against 2.1 in X-Plane 12. That changes TC-206.
 - Models added for later: the 2018 Surfwing and the Penguin to X-Plane 12, our Surfwing to X-Plane 11. Not loaded yet, except the last.
 

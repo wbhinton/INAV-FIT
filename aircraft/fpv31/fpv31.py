@@ -92,13 +92,16 @@ SECTION = [
     (8.0, 0.711, 0.1141, -0.0818),
 ]
 SECTION_RE = 0.31  # million
+PLATE_CD0 = 0.03  # ESTIMATE
 PLATE_FROM_DEG = 20.0  # ESTIMATE: a stalled flat plate from here on, blended from 8 deg
 
 # X-Plane 11.55 makes less lift and drag from this section on a wing swept 40 deg than the owner's
 # AVL model and performance study give, and its propeller is more efficient than estimated here.
-# These factors on the airfoil's attached range and on the motor's power bring it back to them.
-# Found by flying it (28 Dec 2026).
+# These factors on the airfoil and on the motor's power bring it back to them. Found by flying it
+# (28 Dec 2026). The airfoil factors fade out from 8 deg to FACTORS_TO_DEG: ending them at the stall
+# made the lift drop by almost half there, where the CFD and XFOIL data stay nearly level.
 XPLANE_LIFT, XPLANE_DRAG, XPLANE_POWER = 2.0, 1.3, 0.76
+FACTORS_TO_DEG = 45.0  # ESTIMATE
 
 # The real aircraft is hand-launched and lands on its belly. The rig takes off from a runway, so
 # the model stands on three small wheels, not drawn in the 3D object.
@@ -190,9 +193,9 @@ def top_speed_ms(extra_cd: float = EXTRA_CD) -> float:
 
 # --- Airfoil --------------------------------------------------------------------------------
 def plate(alpha: float) -> tuple[float, float, float]:
-    """Stalled flat plate, 0 to 180 deg: ESTIMATE."""
+    """Stalled flat plate, 0 to 180 deg: ESTIMATE. All its force is square to the plate."""
     a = math.radians(alpha)
-    cl, cd = 1.1 * math.sin(2 * a), 0.03 + 1.9 * math.sin(a) ** 2
+    cl, cd = math.sin(2 * a), PLATE_CD0 + 2.0 * math.sin(a) ** 2
     normal = cl * math.cos(a) + cd * math.sin(a)
     centre = kit.interp([(PLATE_FROM_DEG, 0.40), (90.0, 0.50), (180.0, 0.75)], alpha)
     return cl, cd, -normal * (centre - 0.25)
@@ -201,16 +204,21 @@ def plate(alpha: float) -> tuple[float, float, float]:
 def section(alpha: float, lift: float = 1.0, drag: float = 1.0) -> tuple[float, float, float]:
     """cl, cd and cm of the symmetrical section, -180 to 180 deg.
 
-    ``lift`` and ``drag`` scale the attached range, up to the start of the blend."""
+    ``lift`` and ``drag`` scale the attached range and fade to 1 at ``FACTORS_TO_DEG``."""
     a = abs(alpha)
     rows = section_rows()
     last = rows[-1][0]
-    computed = [
-        scale * kit.interp([(row[0], row[k]) for row in rows], a)
-        for k, scale in ((1, lift), (2, drag), (3, lift))
-    ]
+    computed = [kit.interp([(row[0], row[k]) for row in rows], a) for k in (1, 2, 3)]
     share = min(max((a - last) / (PLATE_FROM_DEG - last), 0.0), 1.0)
-    cl, cd, cm = (c + (p - c) * share for c, p in zip(computed, plate(a), strict=True))
+    fade = min(max((FACTORS_TO_DEG - a) / (FACTORS_TO_DEG - last), 0.0), 1.0)
+    cl, cd, cm = (
+        (c + (p - c) * share) * (1 + (scale - 1) * fade)
+        for c, p, scale in zip(computed, plate(a), (lift, drag, lift), strict=True)
+    )
+    if last < a < 90:
+        # No suction at the leading edge once stalled: without this limit the section pulled itself
+        # forward along its chord.
+        cd = max(cd, cl * math.tan(math.radians(a)) + PLATE_CD0 * (a - last) / (90 - last))
     return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
 
 
