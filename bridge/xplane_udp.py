@@ -1,6 +1,6 @@
-"""X-Plane 12 UDP packet codec: RPOS position stream and RREF dataref stream.
+"""X-Plane 11 and 12 UDP packet codec: RPOS position stream and RREF dataref stream.
 
-Formats from "Exchanging Data with X-Plane" (X-Plane 12 ``Instructions``):
+Formats from "Exchanging Data with X-Plane" (``Instructions``, the same in both versions):
 
 RPOS request (to port 49000): ``b"RPOS\\0"`` + ASCII rate + ``b"\\0"``.
 RPOS reply: ``"RPOS"`` + 1 internal byte + 64 packed little-endian bytes::

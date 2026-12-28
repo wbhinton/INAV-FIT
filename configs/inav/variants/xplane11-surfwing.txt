@@ -1,0 +1,8 @@
+# Variant: throttles for the Surfwing in X-Plane 11 (D-059). At the same throttle it flies much
+# faster there than in X-Plane 12, so turns and landings would not compare. E0 sweeps in level
+# flight, X-Plane 12 on 17 Dec 2026 and X-Plane 11 on 28 Dec 2026 (interpolated):
+#   32.0 m/s  1600 in X-Plane 12, about 1320 in X-Plane 11
+#   16.1 m/s  1200 in X-Plane 12, about 1130 in X-Plane 11
+# Apply last. Not for X-Plane 12: there the aircraft would be too slow.
+set nav_fw_cruise_thr = 1320
+set nav_fw_min_thr = 1130

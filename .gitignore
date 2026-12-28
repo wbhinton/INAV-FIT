@@ -27,3 +27,5 @@ inav-hitl-fault-injection.zip
 *.FCBak
 # Third-party X-Plane aircraft: no permission to redistribute (D-045)
 /models/
+/aircraft/*.zip
+/aircraft/*.rar

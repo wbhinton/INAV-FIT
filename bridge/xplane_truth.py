@@ -1,4 +1,4 @@
-"""Read aircraft truth from X-Plane 12 over UDP, timestamped on the host clock.
+"""Read aircraft truth from X-Plane 11 or 12 over UDP, timestamped on the host clock.
 
 One UDP socket subscribes to RPOS (position, attitude, velocity, rates, as
 doubles for lat/lon/elevation) and a few RREF datarefs (airspeed, g-loads,
@@ -8,6 +8,9 @@ the same clock the MSP link uses (SYS-BRG-002, SYS-BRG-004).
 
 The socket is anything with ``sendto``, ``recvfrom`` and ``settimeout``,
 so the reader is tested offline against a fake X-Plane.
+
+X-Plane 11 has the air pressure under another name, in inHg (D-059). Both are asked
+for; a dataref the running version does not have reads 0.
 
 Live check: ``pixi run truth-log --seconds 10``
 """
@@ -39,7 +42,15 @@ from bridge.xplane_udp import (
     packet_kind,
 )
 
-__all__ = ["DATAREFS", "DatagramSocket", "TruthReader", "TruthSample", "main"]
+__all__ = [
+    "DATAREFS",
+    "DatagramSocket",
+    "TruthReader",
+    "TruthSample",
+    "main",
+    "read_datarefs",
+    "xplane_version",
+]
 
 #: (field name, dataref). Field order is the RREF index.
 DATAREFS: tuple[tuple[str, str], ...] = (
@@ -54,6 +65,10 @@ DATAREFS: tuple[tuple[str, str], ...] = (
     ("sim_time_s", "sim/time/total_running_time_sec"),
     ("paused", "sim/time/paused"),
 )
+BARO_INDEX = [name for name, _ in DATAREFS].index("baro_pa")
+XP11_BARO_INHG = "sim/weather/barometer_current_inhg"
+PA_PER_INHG = 3386.389
+VERSION_DATAREF = "sim/version/xplane_internal_version"  # 115501 is 11.55r2
 
 
 class DatagramSocket(Protocol):
@@ -104,7 +119,7 @@ class TruthReader:
         self._xplane = xplane
         self._rate_hz = rate_hz
         # More datarefs to stream, read with ``extra_value`` (jammed surfaces, TC-501).
-        self._datarefs = (*(d for _, d in DATAREFS), *extra)
+        self._datarefs = (*(d for _, d in DATAREFS), *extra, XP11_BARO_INHG)
         self._rref = [float("nan")] * len(self._datarefs)
         self.packets = 0
         self.bad_packets = 0
@@ -174,7 +189,10 @@ class TruthReader:
                         self._rref[index] = value
                 return None
             if kind == "RPOS":
-                return TruthSample(now, decode_rpos(packet), *self._rref[: len(DATAREFS)])
+                values = self._rref[: len(DATAREFS)]
+                if not values[BARO_INDEX] > 0.0:  # X-Plane 11, or nothing yet
+                    values[BARO_INDEX] = self._rref[-1] * PA_PER_INHG
+                return TruthSample(now, decode_rpos(packet), *values)
         except ValueError:
             pass
         self.bad_packets += 1
@@ -198,6 +216,34 @@ class TruthReader:
             self.close()
 
 
+def read_datarefs(
+    sock: DatagramSocket, xplane: tuple[str, int], names: Sequence[str], timeout_s: float = 2.0
+) -> list[float]:
+    """Read each dataref once. ``OSError`` if X-Plane does not send them all in time.
+    A name X-Plane does not know reads 0."""
+    got: dict[int, float] = {}
+    deadline = time.perf_counter() + timeout_s
+    try:
+        for index, name in enumerate(names):
+            sock.sendto(encode_rref_request(20, index, name), xplane)
+        while len(got) < len(names):
+            if (remaining := deadline - time.perf_counter()) <= 0:
+                raise OSError("X-Plane sent no values")
+            sock.settimeout(remaining)
+            packet, _ = sock.recvfrom(2048)
+            if packet_kind(packet) == "RREF":
+                got.update((i, v) for i, v in decode_rref(packet) if 0 <= i < len(names))
+    finally:
+        for index, name in enumerate(names):
+            sock.sendto(encode_rref_request(0, index, name), xplane)
+    return [got[i] for i in range(len(names))]
+
+
+def xplane_version(sock: DatagramSocket, xplane: tuple[str, int]) -> int:
+    """X-Plane's build number, e.g. 115501 for 11.55r2."""
+    return round(read_datarefs(sock, xplane, [VERSION_DATAREF])[0])
+
+
 def sample_row(sample: TruthSample) -> dict[str, float | int]:
     """Flatten a sample into one CSV row."""
     row: dict[str, float | int] = {"host_ns": sample.host_ns}
@@ -209,7 +255,7 @@ def sample_row(sample: TruthSample) -> dict[str, float | int]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Log X-Plane 12 truth over UDP.")
+    parser = argparse.ArgumentParser(description="Log X-Plane truth over UDP.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=XPLANE_PORT)
     parser.add_argument("--rate", type=int, default=100, help="packets per second requested")

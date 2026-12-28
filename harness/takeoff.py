@@ -49,7 +49,7 @@ from bridge.run import BridgeConfig, run_bridge, save_run
 from bridge.sensors import SensorConfig, SensorEncoder
 from bridge.serial_link import Transport, identify_fc, open_serial_link
 from bridge.surfaces import ActuatorFaults, load_surface_map, parse_actuator_fault
-from bridge.xplane_truth import TruthReader, TruthSample
+from bridge.xplane_truth import TruthReader, TruthSample, xplane_version
 from bridge.xplane_udp import XPLANE_PORT
 from harness.link_loss import LinkLoss, LinkLossConfig
 from harness.mission import (
@@ -79,12 +79,13 @@ from harness.slowflight import GlideSweep, SlowFlight
 from harness.surface_probe import DEFAULT_MAP
 from harness.xplane_reset import (
     GE99_05,
+    GE99_05_XP11,
     parse_start,
     place_aircraft,
     reset_flight,
     start_error,
 )
-from harness.xplane_weather import WebApi, WindResult, set_wind
+from harness.xplane_weather import Udp11, WebApi, WindResult, set_wind
 
 AFTER_FAULT_S = 5.0  # a return home is watched this long after GPS and the like come back
 MAX_SAFE_WP_M = 100.0  # INAV nav_wp_max_safe_distance default: farther blocks arming
@@ -306,6 +307,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-seconds", type=float, default=defaults.test_s)
     parser.add_argument("--rotate", type=float, default=defaults.rotate_tas_ms, help="TAS m/s")
     parser.add_argument("--throttle", type=float, default=defaults.takeoff_throttle_us, help="us")
+    parser.add_argument(
+        "--max-tas", type=float, default=defaults.airspeed_band_ms[1],
+        help="top of the airspeed band for T0, m/s: the Surfwing is faster in X-Plane 11",
+    )  # fmt: skip
+    parser.add_argument(
+        "--max-swerve", type=float, default=defaults.max_heading_error_deg,
+        help="deg off the runway heading that ends a takeoff roll; the Surfwing swerves left"
+        " under power, 29 deg at liftoff in X-Plane 12 and a little more in X-Plane 11",
+    )  # fmt: skip
     parser.add_argument("--climb-pitch", type=float, default=defaults.climb_pitch_deg)
     parser.add_argument("--handover-agl", type=float, default=defaults.handover_agl_m)
     parser.add_argument("--elrs-rate", default="150", help="ESP32-S3 ELRS packet rate")
@@ -434,8 +444,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+XPLANE_12 = 120000  # first build number of X-Plane 12
+
+
 def _prepare_xplane(
-    args: argparse.Namespace, xplane_addr: tuple[str, int]
+    args: argparse.Namespace, xplane_addr: tuple[str, int], version: int
 ) -> tuple[TruthSample, WindResult | None] | None:
     """Step 1: reset the flight, set the wind, and say where the aircraft stands then.
     None, with the reason printed, if X-Plane did not do it."""
@@ -454,8 +467,11 @@ def _prepare_xplane(
     if args.wind is None:
         return standing, None
     ground_m = standing.rpos.elevation_m - standing.rpos.agl_m
-    wind_set = set_wind(WebApi(args.xplane_host), args.wind[0], args.wind[1], ground_m,
-                        to_ground=args.wind_to_ground)  # fmt: skip
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("0.0.0.0", 0))
+        api = WebApi(args.xplane_host) if version >= XPLANE_12 else Udp11(sock, xplane_addr)
+        wind_set = set_wind(api, args.wind[0], args.wind[1], ground_m,
+                            to_ground=args.wind_to_ground)  # fmt: skip
     if not wind_set.ok:
         print(f"X-Plane wind not set: {wind_set.reason}", file=sys.stderr)
         return None
@@ -492,6 +508,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         test_s=args.test_seconds,
         rotate_tas_ms=args.rotate,
         takeoff_throttle_us=args.throttle,
+        max_heading_error_deg=args.max_swerve,
+        airspeed_band_ms=(defaults.airspeed_band_ms[0], args.max_tas),
         climb_pitch_deg=args.climb_pitch,
         handover_agl_m=args.handover_agl,
         end_action=args.end,
@@ -543,13 +561,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     injector = FaultInjector(schedule=tuple(faults)) if faults else None
     xplane_addr = (args.xplane_host, XPLANE_PORT)
 
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("0.0.0.0", 0))
+            version = xplane_version(sock, xplane_addr)
+    except OSError as exc:
+        print(f"No answer from X-Plane: {exc}. Is a flight loaded?", file=sys.stderr)
+        return 1
+    print(f"X-Plane build {version}")
+    if version < XPLANE_12 and args.start is GE99_05:  # the default
+        args.start = GE99_05_XP11
+
     # Step 1, before either serial port is open: the reset takes 10-25 s, and
     # nothing may sit unread meanwhile (the ESP32-S3 stopped answering after it).
     wind_set: WindResult | None = None
 
     def attempt() -> TruthSample | None:
         nonlocal wind_set
-        placed = _prepare_xplane(args, xplane_addr)
+        placed = _prepare_xplane(args, xplane_addr, version)
         if placed is None:
             return None
         sample, wind_set = placed
@@ -761,6 +790,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if mission is not None
             else None
         ),
+        "xplane_version": version,
         "wind_set": asdict(wind_set) if wind_set else None,
         "faults": [asdict(f) for f in faults],
         "actuator_faults": [asdict(f) for f in args.actuator_fault],

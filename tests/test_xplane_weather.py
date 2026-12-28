@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import struct
 from itertools import pairwise
 
 import pytest
 
+from bridge.xplane_udp import RREF_PATH_LEN
 from harness import xplane_weather as wx
 from harness.runway import RunwayConfig
-from harness.xplane_weather import Value, set_wind
+from harness.xplane_weather import Udp11, Value, set_wind
 
 PRESET: dict[str, Value] = {
     wx.ALTITUDE: [938.3, 1243.1, 1752.8, 4789.7],
@@ -96,7 +98,63 @@ def test_failures_say_why() -> None:
     deaf.read_only = True
     assert (run(deaf).ok, run(deaf).reason) == (False, "X-Plane did not keep the wind layers")
     down = run(FakeXPlane(down_until=1e9))
-    assert not down.ok and "Web API: timed out" in down.reason
+    assert not down.ok and "X-Plane weather: timed out" in down.reason
+
+
+class FakeXPlane11:
+    """Answers RREF and obeys DREF as X-Plane 11 does: knots, one dataref per layer."""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+        self.refs = {"sim/weather/use_real_weather_bool": 1.0}
+        self.queue: list[bytes] = []
+        for i in range(3):
+            self.refs[f"sim/weather/wind_altitude_msl_m[{i}]"] = 15240.0
+            self.refs[f"sim/weather/wind_speed_kt[{i}]"] = 1.944
+            self.refs[f"sim/weather/shear_speed_kt[{i}]"] = 3.0
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+    def sendto(self, data: bytes, address: tuple[str, int], /) -> int:
+        if data[:4] == b"DREF":
+            (value,) = struct.unpack_from("<f", data, 5)
+            self.refs[data[9:].split(b"\0")[0].decode()] = value
+        else:
+            freq, index = struct.unpack_from("<ii", data, 5)
+            name = data[13 : 13 + RREF_PATH_LEN].split(b"\0")[0].decode()
+            if freq:
+                if name == wx.AT_AIRCRAFT_11:  # m/s
+                    value = self.refs[f"{name}[0]"] / wx.KT_PER_MS
+                else:
+                    value = self.refs.get(name, 0.0)
+                self.queue.append(b"RREF," + struct.pack("<if", index, value))
+        return len(data)
+
+    def recvfrom(self, bufsize: int, /) -> tuple[bytes, tuple[str, int]]:
+        if not self.queue:
+            raise TimeoutError
+        return self.queue.pop(0), ("127.0.0.1", 49000)
+
+    def settimeout(self, value: float | None, /) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def test_xplane_11_gets_the_same_layers_in_knots() -> None:
+    xp = FakeXPlane11()
+    api = Udp11(xp, ("127.0.0.1", 49000))
+    result = set_wind(api, 5.0, 40.0, 830.0, clock=lambda: xp.t, sleep=xp.sleep, to_ground=True)
+    assert result.ok and result.writes == 1
+    assert xp.refs["sim/weather/wind_speed_kt[2]"] == pytest.approx(9.719, abs=0.001)
+    assert xp.refs["sim/weather/wind_altitude_msl_m[0]"] == 910.0
+    assert xp.refs["sim/weather/wind_direction_degt[1]"] == 40.0
+    assert xp.refs["sim/weather/shear_speed_kt[0]"] == 0.0
+    assert xp.refs["sim/weather/use_real_weather_bool"] == 0.0
+    calm = set_wind(api, 0.0, 0.0, 830.0, clock=lambda: xp.t, sleep=xp.sleep)
+    assert calm.ok and xp.refs["sim/weather/wind_speed_kt[0]"] == 0.0
 
 
 @pytest.mark.parametrize("handover_m", [200.0])

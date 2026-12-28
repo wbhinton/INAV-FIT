@@ -25,8 +25,9 @@ from bridge.xplane_truth import TruthSample
 from bridge.xplane_udp import encode_cmnd
 from harness.runway import distance_m
 
-__all__ = ["GE99_05", "RESET_COMMAND", "ResetResult", "Start", "TruthSource", "at_rest_on_ground",
-           "parse_start", "place_aircraft", "reset_flight", "start_error"]  # fmt: skip
+__all__ = ["GE99_05", "GE99_05_XP11", "RESET_COMMAND", "ResetResult", "Start", "TruthSource",
+           "at_rest_on_ground", "parse_start", "place_aircraft", "reset_flight",
+           "start_error"]  # fmt: skip
 
 RESET_COMMAND = "sim/operation/reset_flight"
 
@@ -42,7 +43,8 @@ class Start:
     max_heading_deg: float = 5.0
 
 
-GE99_05 = Start(34.909018, -83.464647, 39.6)  # X-Plane's start on GE99 runway 05
+GE99_05 = Start(34.909018, -83.464647, 39.6)  # X-Plane 12's start on GE99 runway 05
+GE99_05_XP11 = Start(34.908945, -83.464700, 39.6)  # X-Plane 11's, 9 m further back (D-059)
 
 
 def parse_start(text: str) -> Start | None:

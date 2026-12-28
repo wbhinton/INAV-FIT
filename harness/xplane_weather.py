@@ -19,9 +19,10 @@ and must then stay put for ``hold_s``; if X-Plane undoes them they are written
 again. The run sequence still measures the wind at T0 and ends the run INVALID if
 it is wrong (D-044).
 
-Uses X-Plane's Web API (port 8086, X-Plane's own PC only). ``WebApi`` is the thin
-HTTP part; ``set_wind`` takes anything with ``get`` and ``put``, so it is tested
-offline.
+X-Plane 12 is written through its Web API (port 8086, X-Plane's own PC only) by
+``WebApi``, the thin HTTP part. X-Plane 11 has no such API and other weather
+datarefs: ``Udp11`` offers the same names over UDP (D-059). ``set_wind`` takes
+anything with ``get`` and ``put``, so it is tested offline.
 """
 
 from __future__ import annotations
@@ -34,7 +35,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-__all__ = ["CALM_BELOW_M", "FULL_ABOVE_M", "WebApi", "WindResult", "set_wind"]
+from bridge.xplane_truth import DatagramSocket, read_datarefs
+from bridge.xplane_udp import encode_dref
+
+__all__ = ["CALM_BELOW_M", "FULL_ABOVE_M", "Udp11", "WebApi", "WindResult", "set_wind"]
 
 CALM_BELOW_M = 80.0
 FULL_ABOVE_M = 140.0  # below the 200 m handover, so the loiter to T0 measures all of it
@@ -97,6 +101,45 @@ class WebApi:
 
     def put(self, name: str, value: Value) -> None:
         self._request(self._url(name), {"data": value})
+
+
+KT_PER_MS = 3600.0 / 1852.0
+#: X-Plane 12 name -> X-Plane 11 name and its units per SI unit. Three layers each.
+LAYERS_11 = {
+    ALTITUDE: ("sim/weather/wind_altitude_msl_m", 1.0),
+    SPEED: ("sim/weather/wind_speed_kt", KT_PER_MS),
+    DIRECTION: ("sim/weather/wind_direction_degt", 1.0),
+    SHEAR: ("sim/weather/shear_speed_kt", KT_PER_MS),
+    TURBULENCE: ("sim/weather/turbulence", 1.0),
+}
+AT_AIRCRAFT_11 = "sim/weather/wind_speed_kt"  # without an index: m/s, despite its name
+#: Written for ``AT_ONCE``: real weather and overall turbulence would undo the layers.
+OFF_11 = ("sim/weather/use_real_weather_bool", "sim/weather/wind_turbulence_percent")
+
+
+class Udp11:
+    """X-Plane 11's weather under X-Plane 12's names and units, over UDP."""
+
+    def __init__(self, sock: DatagramSocket, xplane: tuple[str, int]) -> None:
+        self._sock = sock
+        self._xplane = xplane
+
+    def get(self, name: str) -> Value:
+        if name == AT_AIRCRAFT:
+            return read_datarefs(self._sock, self._xplane, [AT_AIRCRAFT_11])[0]
+        path, scale = LAYERS_11[name]
+        names = [f"{path}[{i}]" for i in range(3)]
+        return [v / scale for v in read_datarefs(self._sock, self._xplane, names)]
+
+    def put(self, name: str, value: Value) -> None:
+        if name == AT_ONCE:
+            pairs = [(path, 0.0) for path in OFF_11]
+        else:
+            path, scale = LAYERS_11[name]
+            layers = value if isinstance(value, list) else [value]
+            pairs = [(f"{path}[{i}]", v * scale) for i, v in enumerate(layers)]
+        for path, v in pairs:
+            self._sock.sendto(encode_dref(path, v), self._xplane)
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +216,6 @@ def set_wind(
                 elif clock() - since >= hold_s:
                     return result(True)
         except (OSError, ValueError) as exc:  # the API can stall while a flight loads
-            since, why = None, f"X-Plane Web API: {exc}"
+            since, why = None, f"X-Plane weather: {exc}"
         sleep(0.2)
     return result(False, why)

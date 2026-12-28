@@ -1,0 +1,27 @@
+# First flights in X-Plane 11 (D-059, about 25 min): does the rig work there? X-Plane 11 is a
+# second reference; its results do not count for G1.
+# FC: rc2, baseline + autoland-ge99 + gps-fix-estimation + xplane11-surfwing and the ESP32-S3
+# receiver.
+# X-Plane 11: Surfwing on GE99 runway 05, no menu open; leave its window alone during the runs.
+# Run: pixi run suite suites/xplane11-rig.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "xplane11-rig"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050). In X-Plane 11 the Surfwing swerves a little over the 30 deg limit before liftoff.
+args = ["--wind", "0", "--max-swerve", "45"]
+
+[[run]]
+test = "TC-000"
+repeat = 3
+args = ["--start-mode", "cruise", "--handover-agl", "200", "--test-seconds", "60"]
+graders = ["rig"]
+
+
+[[run]]
+test = "TC-002"
+repeat = 3
+args = ["--test-seconds", "30"]
+
+

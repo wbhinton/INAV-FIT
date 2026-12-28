@@ -8,7 +8,13 @@ import struct
 
 import pytest
 
-from bridge.xplane_truth import DATAREFS, TruthReader, sample_row
+from bridge.xplane_truth import (
+    DATAREFS,
+    TruthReader,
+    read_datarefs,
+    sample_row,
+    xplane_version,
+)
 from bridge.xplane_udp import (
     Rpos,
     decode_rpos,
@@ -147,7 +153,7 @@ def test_reader_subscribes_and_unsubscribes() -> None:
     with TruthReader(fake, ("127.0.0.1", 49000), rate_hz=100) as reader:
         reader.subscribe()
     requests = [data for data, _ in fake.sent]
-    n = len(DATAREFS) + 1
+    n = len(DATAREFS) + 2  # RPOS and X-Plane 11's pressure
     assert requests[0] == b"RPOS\x00100\x00"
     assert requests[n] == b"RPOS\x000\x00"
     for index, (_, dataref) in enumerate(DATAREFS):
@@ -178,6 +184,33 @@ def test_reader_merges_latest_rref_into_rpos_sample() -> None:
     assert reader.bad_packets == 1
     assert reader.packets == 3
     assert sample.host_ns > 0
+
+
+def test_air_pressure_of_both_versions() -> None:
+    baro = [name for name, _ in DATAREFS].index("baro_pa")
+    xp12 = b"RREF," + i32(baro) + f32(91_000.0) + i32(len(DATAREFS)) + f32(20.0)
+    xp11 = b"RREF," + i32(baro) + f32(0.0) + i32(len(DATAREFS)) + f32(23.97458)
+    reader = TruthReader(FakeXPlane([xp12, RPOS_PACKET, xp11, RPOS_PACKET]))
+    first, second = reader.read(0.1), reader.read(0.1)
+    assert first is not None and first.baro_pa == 91_000.0
+    assert second is not None and second.baro_pa == pytest.approx(81_187.3, abs=0.5)
+
+
+def test_extra_datarefs_come_after_our_own() -> None:
+    packet = b"RREF," + i32(len(DATAREFS)) + f32(7.0) + i32(len(DATAREFS) + 1) + f32(20.0)
+    reader = TruthReader(FakeXPlane([packet, RPOS_PACKET]), extra=["my/dataref"])
+    sample = reader.read(0.1)
+    assert reader.extra_value("my/dataref") == 7.0
+    assert sample is not None and sample.baro_pa == pytest.approx(20 * 3386.389)
+
+
+def test_reading_datarefs_once() -> None:
+    fake = FakeXPlane([RPOS_PACKET, b"RREF," + i32(1) + f32(2.0), b"RREF," + i32(0) + f32(1.0)])
+    assert read_datarefs(fake, ("127.0.0.1", 49000), ["a/b", "c/d"]) == [1.0, 2.0]
+    assert fake.sent[-1][0] == encode_rref_request(0, 1, "c/d")  # and stops them again
+    assert xplane_version(FakeXPlane([b"RREF," + i32(0) + f32(115501.0)]), ("x", 1)) == 115501
+    with pytest.raises(OSError):
+        read_datarefs(FakeXPlane([]), ("127.0.0.1", 49000), ["a/b"], timeout_s=0.01)
 
 
 def test_reader_times_out_without_rpos() -> None:
