@@ -27,6 +27,7 @@ NOTCH_X, ELEVON_X = 99.58, 120.59
 WING_LE: Outline = [(0, 0), (39.72, 0), (HALF_SPAN, 314.64)]
 WING_TE: Outline = [(0, 315.17), (NOTCH_X, 315.17), (ELEVON_X, 426.73), (HALF_SPAN, 565.19)]
 ELEVON_CHORD = 50.55
+MEAN_CHORD = 303.559  # mean aerodynamic chord, AVL's reference
 SHEET, STACK = 2.5, 7.5  # half thickness: center sheet, and with the KFM layers
 BEVELED = False  # the owner's flights so far had the square, as-cut leading edge
 BEVEL = 50.0
@@ -92,6 +93,12 @@ SECTION = [
 ]
 SECTION_RE = 0.31  # million
 PLATE_FROM_DEG = 20.0  # ESTIMATE: a stalled flat plate from here on, blended from 8 deg
+
+# X-Plane 11.55 makes less lift and drag from this section on a wing swept 40 deg than the owner's
+# AVL model and performance study give, and its propeller is more efficient than estimated here.
+# These factors on the airfoil's attached range and on the motor's power bring it back to them.
+# Found by flying it (28 Dec 2026).
+XPLANE_LIFT, XPLANE_DRAG, XPLANE_POWER = 2.0, 1.3, 0.76
 
 # The real aircraft is hand-launched and lands on its belly. The rig takes off from a runway, so
 # the model stands on three small wheels, not drawn in the 3D object.
@@ -191,12 +198,17 @@ def plate(alpha: float) -> tuple[float, float, float]:
     return cl, cd, -normal * (centre - 0.25)
 
 
-def section(alpha: float) -> tuple[float, float, float]:
-    """cl, cd and cm of the symmetrical section, -180 to 180 deg."""
+def section(alpha: float, lift: float = 1.0, drag: float = 1.0) -> tuple[float, float, float]:
+    """cl, cd and cm of the symmetrical section, -180 to 180 deg.
+
+    ``lift`` and ``drag`` scale the attached range, up to the start of the blend."""
     a = abs(alpha)
     rows = section_rows()
     last = rows[-1][0]
-    computed = [kit.interp([(row[0], row[k]) for row in rows], a) for k in (1, 2, 3)]
+    computed = [
+        scale * kit.interp([(row[0], row[k]) for row in rows], a)
+        for k, scale in ((1, lift), (2, drag), (3, lift))
+    ]
     share = min(max((a - last) / (PLATE_FROM_DEG - last), 0.0), 1.0)
     cl, cd, cm = (c + (p - c) * share for c, p in zip(computed, plate(a), strict=True))
     return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
@@ -221,7 +233,7 @@ def afl_text() -> str:
     knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9,
              section_rows()[0][2], 0.0,
              0.03, 2.4, 0.0, 0.0, 0.0, 0.0, -6.0, 6.0, 0.08, 0.0, 0.0, -0.08]  # fmt: skip
-    rows = [(a, *section(a)) for a in alphas()]
+    rows = [(a, *section(a, XPLANE_LIFT, XPLANE_DRAG)) for a in alphas()]
     lines = ["I", "1110 Version", "1234 device type code", f"{t:.6f}", "0.850000"]
     lines += [f"{x:.5f} {y:.5f}" for x, y in points]
     lines += ["1", " ".join(f"{k:.5f}" for k in knobs), "alpha cl cd cm:"]
@@ -327,12 +339,18 @@ def obj_text() -> str:
     return kit.obj_text(build(), "fpv31.png", (0.0, 0.0, CG_S))
 
 
+def panel_png() -> bytes:
+    """A fully transparent instrument panel: without one X-Plane draws its default dashboard."""
+    return kit.png_bytes(1024, 1024, [bytes(4 * 1024)] * 1024, alpha=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent)
     out: Path = parser.parse_args().out
     (out / "fpv31.obj").write_text(obj_text(), encoding="ascii", newline="\n")
     (out / "fpv31.png").write_bytes(kit.paint_png(PALETTE))
+    (out / "Panel_General.png").write_bytes(panel_png())
     (out / "FPV31 KFm-4.afl").write_text(afl_text(), encoding="ascii", newline="\n")
     p = power()
     print(f"wing {wing_area_mm2() / 1e4:.2f} dm2")

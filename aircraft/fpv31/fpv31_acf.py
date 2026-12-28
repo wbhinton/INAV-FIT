@@ -26,6 +26,7 @@ ELEMENTS = 10
 WING, BLADE, BODY = 8, 0, 56  # first panel of wing 1, propeller 1, fuselage
 MISC_WING = 24  # first of the free panels, used for the winglets
 MAX_WEIGHT_RATIO = 1.05
+EYE = (0.0, 0.3, 0.0)  # ft right, up, aft of the CG: the Surfwing's view
 BAY = (80.0, 30.0, -8.0, 195.0)  # width, height, front, rear: mm
 STRUT_SQUAT = 0.020  # ESTIMATE: ft at rest
 
@@ -70,7 +71,8 @@ def panel(
             "Croot": root,
             "Ctip": tip,
             "semilen_SEG": length,
-            "semilen_JND": length,
+            "semilen_JND": 0.0,  # X-Plane joins the panels itself; a length here shortens the wing
+            "foil_interp_power": 1.0,
             "sweep_design": sweep,
             "dihed_design": dihedral,
             "is_right_mult": 1.0 if right else -1.0,
@@ -126,7 +128,7 @@ def add_surfaces(props: Properties) -> None:
 
 def add_power(props: Properties) -> None:
     p = wing.power()
-    hp = p.shaft_w / 745.7
+    hp = p.shaft_w * wing.XPLANE_POWER / 745.7
     radius = wing.PROP_RADIUS
     pitch = [
         math.degrees(math.atan(wing.PROP_PITCH / (2 * math.pi * radius * (k + 0.5) / ELEMENTS)))
@@ -164,6 +166,8 @@ def add_power(props: Properties) -> None:
             "num_engn": 1,
             "num_prop": 1,
             "num_xmsn": 1,
+            "max_xmsn_P": 1.0,
+            "max_xmsn_T": 1.0,
             "power_max_limit": hp,
             "RSC_redline_ENGN": p.rpm,
             "RSC_maxgreen_ENGN": p.rpm,
@@ -252,14 +256,13 @@ def add_whole_aircraft(props: Properties) -> None:
         "m_empty": weight,
         "m_max": weight * MAX_WEIGHT_RATIO,
         "m_fuel_max_tot": 0.0,
-        "pe_xyz/0": 0.0,
-        "pe_xyz/1": 30.0 / FT,
-        "pe_xyz/2": aft(-15.0),
+        **{f"pe_xyz/{k}": v for k, v in enumerate(EYE)},
         "cgY": 0.0,
         "cgZ": 0.0,
         "cgZ_fwd": -10 / FT,
         "cgZ_aft": 10 / FT,
         "manual_rad_gyr": 1,
+        "average_mac_acf": wing.MEAN_CHORD / FT,  # not a number in a blank aircraft
         "Jxx_unitmass": wing.gyration_mm(wing.I_PITCH) / FT,  # about the right wing: pitch
         "Jyy_unitmass": wing.gyration_mm(wing.I_YAW) / FT,
         "Jzz_unitmass": wing.gyration_mm(wing.I_ROLL) / FT,
@@ -315,6 +318,8 @@ def main() -> None:
     if FORMAT not in (line.strip() for line in head):
         parser.error(f"{args.blank} is not a '{FORMAT}' file: save the blank in Plane Maker 11")
     fill(props)
+    if bad := [key for key, value in props.items() if "nan" in value.split("(")[0].lower()]:
+        parser.error(f"not a number: {bad}")
     body = [f"P {key} {props[key]}" for key in sorted(props)]
     args.out.write_text("\n".join([*head, *body, *tail, ""]), encoding="utf-8", newline="\n")
     print(f"{args.out}: {len(props)} properties")

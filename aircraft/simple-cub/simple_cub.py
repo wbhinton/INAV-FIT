@@ -500,13 +500,15 @@ def obj_text(
     return "\n".join([*lines, "", *commands, ""])
 
 
-def png_bytes(width: int, height: int, rows: Sequence[bytes]) -> bytes:
+def png_bytes(width: int, height: int, rows: Sequence[bytes], alpha: bool = False) -> bytes:
+    """8-bit RGB, or RGBA with ``alpha``."""
+
     def chunk(kind: bytes, data: bytes) -> bytes:
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
 
     raw = b"".join(b"\0" + row for row in rows)
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, 8, 6 if alpha else 2, 0, 0, 0)
     return (
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", header)

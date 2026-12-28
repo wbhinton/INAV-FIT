@@ -61,7 +61,7 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | `scenarios/` | Test scenario files: start state, mission, fault schedule, envelopes, requirement IDs |
 | `suites/` | Unattended suites (TOML): which tests, how many runs, their arguments and graders (`pixi run suite`, D-024) |
 | `missions/` | INAV waypoint missions (mwp/Configurator XML) flown from GE99 Heaven's Landing: the owner's, plus new ones written for specific tests. Altitudes in metres; `parameter3` bit 0 set = MSL, clear = relative to home |
-| `aircraft/` | X-Plane aircraft of our own: `simple-cub/` (generator scripts for the 3D object and the `.acf`; flown by hand only, D-045), `fpv31/` (the owner's flying wing, one `.acf` for X-Plane 11 and 12, not flown yet, D-060) |
+| `aircraft/` | X-Plane aircraft of our own: `simple-cub/` (generator scripts for the 3D object and the `.acf`; flown by hand only, D-045), `fpv31/` (the owner's flying wing, one `.acf` for X-Plane 11 and 12, flown in 11 by script only, D-060) |
 | `bridge/` | X-Plane <-> FC bridge (Python first, Rust if needed) |
 | `harness/` | Orchestrator, grader, report and trace-matrix generator |
 | `esp32-rx/` | ESP32-S3 CRSF receiver emulator firmware |

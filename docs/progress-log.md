@@ -72,7 +72,7 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
 
 ### FPV31 flying wing for X-Plane (D-060)
 
-Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. Not loaded in X-Plane yet: it needs a blank aircraft from Plane Maker 11.
+Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. It loads in X-Plane 11, stands on its wheels, mixes its elevons correctly and flies. With three correction factors for X-Plane it matches the measured top speed and AVL's trim at 16 and 20 m/s (table in its README). Not flown with INAV or in X-Plane 12 yet.
 - **Wind at the runway:** with 5 m/s set down to the ground, 0.9 m/s at the parked aircraft, against 2.1 in X-Plane 12. That changes TC-206.
 - Models added for later: the 2018 Surfwing and the Penguin to X-Plane 12, our Surfwing to X-Plane 11. Not loaded yet, except the last.
 
