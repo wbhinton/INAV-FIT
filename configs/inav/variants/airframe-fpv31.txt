@@ -1,0 +1,34 @@
+# Variant: the owner's FPV31 flying wing (aircraft/fpv31/, D-060) instead of the Surfwing.
+# 750 g, 784 mm span, 2306 2450 kV on 3S with a 7x6. Put it first among the variants.
+# Do not combine with autoland-ge99: its approach is tuned for the Surfwing's speed.
+# (real) = read from the owner's aircraft on 28 Dec 2026: INAV 10.0.0 f1cd5c6f, control_profile 1.
+# The mixer is not here: the aircraft's servo mixer is the same as the baseline's.
+# Left out: calibration, servo end points, OSD, VTX, launch and the owner's RTH altitudes.
+
+set name = HITL_FPV31
+
+# --- Control tune (real); the P, I and D gains are the baseline's already ---
+set fw_ff_roll = 73
+set fw_ff_pitch = 138
+set roll_rate = 19
+set pitch_rate = 10
+set yaw_rate = 4
+set gyro_main_lpf_hz = 125
+set dterm_lpf_hz = 100
+
+# --- Navigation (real) ---
+set nav_fw_bank_angle = 45
+set nav_fw_climb_angle = 40
+set nav_fw_dive_angle = 40
+set nav_fw_loiter_radius = 4000
+set nav_fw_control_smoothness = 2
+set nav_fw_pitch2thr = 13
+set nav_fw_wp_tracking_accuracy = 2
+set nav_wp_radius = 800
+set nav_fw_max_thr = 2000
+
+# --- Throttle for the X-Plane model, not from the aircraft ---
+# The aircraft has INAV's default cruise throttle, 1400. In X-Plane the model stalls at 40 %
+# throttle in level flight; 45 % holds 14.3 m/s, 50 % 16.0 m/s and 60 % 18.3 m/s.
+set nav_fw_cruise_thr = 1500
+set nav_fw_min_thr = 1200

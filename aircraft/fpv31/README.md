@@ -43,4 +43,16 @@ X-Plane 11.55, 28 Dec 2026, at GE99 in calm air, flown by a simple attitude hold
 
 X-Plane gave the untouched section only 58 % of the lift per degree of the AVL model, and a top speed of 33.4 m/s. The factors `XPLANE_LIFT`, `XPLANE_DRAG` and `XPLANE_POWER` correct that. The targets for alpha and trim are for 719 g, the model weighs 749 g.
 
+Roll and pitch rates, against what the feed-forward in the owner's aircraft (INAV, 28 Dec 2026) implies for the same command. These were not used to build the model:
+
+| Command | X-Plane at 20 m/s | X-Plane at 16 m/s | Owner's tune |
+| --- | --- | --- | --- |
+| Roll 40 % | 87 deg/s | 66 deg/s | 85 deg/s |
+| Pitch up 30 % | 18 to 23 deg/s | 14 to 18 deg/s | 34 deg/s |
+| Pitch down 30 % | 37 to 53 deg/s | 39 to 54 deg/s | 34 deg/s |
+
+Pitch starts from the trimmed elevon position, so up and down differ; their average is near the tune. One flight, pulses of 0.4 to 0.6 s.
+
+INAV settings: `configs/inav/variants/airframe-fpv31.txt`, the owner's tune with a cruise throttle for this model. Not flown yet.
+
 Not checked: the Dutch roll (AVL: 1.3 Hz, neutral at 16 m/s, growing at 12 m/s), glide, X-Plane 12.
