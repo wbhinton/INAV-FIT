@@ -55,7 +55,7 @@ Same mission and settings, one flight each (`suite-tc001-split-20261218-194605`)
 | `takeoff-20261218-195106` (TC-001, aligned start) | 10 deg | 35.7 deg |
 | `takeoff-20261218-195610` (TC-005, turning start) | 84 deg | 55.5 deg |
 
-In X-Plane 11 (28 Dec 2026, rc2, suite `xplane11-sensors-20261228-143110`) TC-005 fails the same way: 55.6 to 55.7 deg in three flights. So the defect does not depend on X-Plane 12's flight model.
+In X-Plane 11 (28 Dec 2026, rc2, suite `xplane11-sensors-20261228-143110`) TC-005 fails the same way: 55.6 to 55.7 deg in three flights. So does a 60 m jump during the turn onto the last leg (TC-203 with the drift 6.5 s later, suite `xplane11-drift-20261228-160735`): 55.5 to 55.8 deg in three flights. So the defect does not depend on X-Plane 12's flight model.
 
 ## Who is affected
 

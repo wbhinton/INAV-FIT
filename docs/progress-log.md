@@ -79,10 +79,11 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
   | TC-201, TC-202, TC-204 | 3 of 3 each | pass | TC-202 at most 37.1 to 37.5 m off the leg, 41.8 to 42.3 in X-Plane 12 |
   | TC-302, TC-303 | 3 of 3 each | pass | pitot failure reported after 0.66 to 0.68 s, 0.68 to 0.88 in X-Plane 12 |
 
-  - **TC-203 does not test the same thing there.** The fault is timed from T0, and in X-Plane 11 the mission runs several seconds later. The drift ends 0.9 s before INAV switches to WP5, in X-Plane 12 3.5 to 3.7 s after it, well into that turn. So the jump that sets off PR-002 comes at another point. The passes say nothing against PR-002; the drift has to end about 4 s later for a fair comparison. Not flown.
+  - **TC-203 does not test the same thing there.** The fault is timed from T0, and in X-Plane 11 the mission runs several seconds later. The drift ends 0.9 s before INAV switches to WP5, in X-Plane 12 3.5 to 3.7 s after it, well into that turn. So the jump that sets off PR-002 comes at another point. The passes say nothing against PR-002.
+  - **With the drift 6.5 s later it fails there too** (`xplane11-drift-20261228-160735`, 0 of 3): 55.5 to 55.8 deg, 2.0 to 2.2 s after the jump (X-Plane 12: 54.8 to 55.0 deg after 2.7 to 2.8 s). The jump came 2.6 to 2.8 s after the switch to WP5, not 3.5 to 3.7, and the bank had already eased to 13 deg. So the moment is close, not equal.
   - X-Plane 11 ran at 10 flight models per frame here, at 2 in the flights before. One TC-001 at 10 (`xp11-control-20261228-142527`) matches the three at 2: 3.80 m off the legs against 3.79 to 4.04.
   - Freezes of about 0.5 to 0.7 s came once per flight, between flights.
-- The FC is back on the normal setup (`-15.txt`, no difference from the reference).
+- The FC is back on the normal setup (`-17.txt`, no difference from the reference).
 
 ### FPV31 flying wing for X-Plane (D-060)
 
