@@ -1,0 +1,6 @@
+# Airspeed PID attenuation as INAV has it by default after rc2 (apa_pow 0 -> 115), to find out
+# whether it causes the wider overshoot after mission turns on newer builds (suite mission-accuracy).
+# For rc2 only: newer builds have this value by default. Not part of the test setup.
+
+control_profile 1
+set apa_pow = 115

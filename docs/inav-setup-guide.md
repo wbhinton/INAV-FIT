@@ -98,6 +98,7 @@ A variant file changes one behaviour on top of the baseline, so a test can compa
 | `variants/blackbox-log.txt` | `blackbox_rate_denom = 16`, `debug_mode = FW_TURN` | Single logged flights (TC-203, TC-206): a whole flight fits in the flash. Copy and erase logs with `pixi run blackbox` |
 | `variants/rth-trackback-fs.txt` | `nav_rth_trackback_mode = FS` | RC loss: retrace the flown path before heading home |
 | `variants/track-angle-30.txt` | `nav_fw_wp_tracking_max_angle = 30` | Reproducing PR-005's large misses; apply after `autoland-ge99` (D-057) |
+| `variants/apa-115.txt` | `apa_pow = 115`, INAV's default after rc2 | Testing on rc2 whether it causes the wider overshoot after turns; not part of the test setup |
 | `variants/land-right-pattern.txt` | `fwapproach` 0 and 8 with a right-hand pattern | PR-005 regression flights; apply after `autoland-ge99` |
 | `variants/rth-land-on-failsafe.txt` | `nav_rth_allow_landing = FS_ONLY` | Failsafe RTH ending in an autoland |
 

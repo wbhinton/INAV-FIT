@@ -42,13 +42,14 @@ Suite `mission-accuracy` (TC-001 three times) on the unpatched base `3b49f08` at
 | `3b49f08` unpatched | 60 | 3 | 13.1 to 14.9 m | 13.0 to 15.8 m (1 of 3 fails) |
 | `3b49f08` + PR-007 patch | 60 | 3 | 11.0 to 13.3 m | 13.9 to 15.9 m (1 of 3 fails) |
 | `3b49f08` unpatched | 30 | 3 | 3.4 to 4.7 m | 5.7 to 6.9 m |
+| `3b49f08` without #12076 (`0473c305`) | 60 | 3 | 12.2 to 14.4 m | 12.4 to 14.0 m |
+| `3b49f08` without #12271 (`fbf2c4c6`) | 60 | 3 | 12.7 to 13.7 m | 12.9 to 13.9 m |
 
 - **The PR-007 patch is cleared:** the unpatched base does the same.
 - **It is an overshoot after the turn, not poor tracking.** On WP4-WP5 the aircraft runs about 57 m wide, cuts back and crosses the line. The judged part of the leg starts at 30 %, in the middle of that. By half way every build is within about 3 m. At 30 deg it runs only about 30 m wide and cuts back more gently.
-- **Main suspect, not proven:** #12076 (`53f9e0bf9`, after rc2). It removed the step that set the closing speed on the line from the geometry while a turn is flown. #12271 changed the turns too.
-- The FC is back on rc2 and the normal setup (`-6.txt`). The setting `nav_fw_wp_tracking_max_angle` stays at 60 (D-057); on rc2 TC-001 is within its limit.
-
-Both test builds are ready in `runs/firmware/`: `no12076-0473c3053.hex` and `no12271-fbf2c4c6d.hex` (local branches `test-without-12076`, `test-without-12271`). Not flashed.
+- **Neither #12076 nor #12271 causes it alone** (`mission-accuracy-20261228-164245` and `-170133`, on `-18.txt` and `-19.txt`): both builds overshoot like the full base. #12076 had been the main suspect.
+- **New main suspect, not proven: the default of `apa_pow`.** INAV raised it from 0 to 115 after rc2 (`1a0d63814`, `c4ee3705a`). The baseline does not set it, and `diff all` lists only settings that differ from the build's own default, so the snapshots of rc2 and `3b49f08` look the same. By INAV's formula, 115 cuts P, D and FF to about 42 % at 32 m/s with `fw_reference_airspeed` at its default of 15 m/s. Every flight of ours on a build after `c4ee3705a` with a valid airspeed flew that way. Next: rc2 with `apa_pow = 115` (variant `apa-115`), which needs no flash.
+- The FC is back on rc2 and the normal setup (`-20.txt`, same as `-6.txt`). The setting `nav_fw_wp_tracking_max_angle` stays at 60 (D-057); on rc2 TC-001 is within its limit.
 
 ### X-Plane 11 as a second reference (D-059)
 
