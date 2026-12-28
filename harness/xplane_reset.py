@@ -10,6 +10,10 @@ after the command. The reset resubscribes once a second until samples arrive
 again. Measured on the bench (17 Dec 2026): from a glide at 30 m AGL the
 aircraft came back exactly on its start spot, at rest.
 
+X-Plane 11's command may choose the other end of the runway (28 Dec 2026, after a
+flight that ended near it), so there the start is named instead: GE99 runway 05
+(``PREL``, D-059).
+
 The socket is anything with ``sendto``, ``recvfrom`` and ``settimeout``
 (``bridge.xplane_truth.DatagramSocket``), so the logic is tested offline.
 """
@@ -22,14 +26,15 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from bridge.xplane_truth import TruthSample
-from bridge.xplane_udp import encode_cmnd
+from bridge.xplane_udp import encode_cmnd, encode_prel
 from harness.runway import distance_m
 
-__all__ = ["GE99_05", "GE99_05_XP11", "RESET_COMMAND", "ResetResult", "Start", "TruthSource",
-           "at_rest_on_ground", "parse_start", "place_aircraft", "reset_flight",
+__all__ = ["GE99_05", "GE99_05_XP11", "RESET_COMMAND", "XP11_RESET", "ResetResult", "Start",
+           "TruthSource", "at_rest_on_ground", "parse_start", "place_aircraft", "reset_flight",
            "start_error"]  # fmt: skip
 
 RESET_COMMAND = "sim/operation/reset_flight"
+XP11_RESET = encode_prel("GE99")  # its only runway, from the 05 end
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,15 +127,17 @@ def reset_flight(
     start: tuple[float, float] | None = None,
     max_start_distance_m: float = 30.0,
     clock: Callable[[], float] = time.monotonic,
+    request: bytes = encode_cmnd(RESET_COMMAND),
 ) -> ResetResult:
     """Reset the flight, resubscribe, and wait until the aircraft is at rest.
 
-    ``send`` writes one datagram to X-Plane. With ``start`` (lat, lon) the
-    aircraft must also come to rest within ``max_start_distance_m`` of it.
+    ``send`` writes one datagram to X-Plane, ``request`` is the reset itself.
+    With ``start`` (lat, lon) the aircraft must also come to rest within ``max_start_distance_m``
+    of it.
     The aircraft must hold that state for ``settle_s``.
     """
     t0 = clock()
-    send(encode_cmnd(RESET_COMMAND))
+    send(request)
     next_subscribe = t0 + 1.0
     since: float | None = None
     last: TruthSample | None = None

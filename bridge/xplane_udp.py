@@ -19,7 +19,10 @@ terminated and padded with spaces to 500 bytes (509 bytes in all).
 
 CMND (run a command): ``b"CMND\\0"`` + command path. Command names are in
 ``Resources/plugins/Commands.txt``; ``sim/operation/reset_flight`` puts the
-aircraft back where the flight last started.
+aircraft back where the flight last started (X-Plane 11 may pick the other runway end).
+
+PREL (start on a runway): ``b"PREL\\0"`` + i32 start type (11 = takeoff) + i32 aircraft
++ char[8] airport + i32 runway index + i32 direction + five f64 not used here.
 
 Pure code: no sockets, so it is unit-tested offline. Supports SYS-BRG-004.
 """
@@ -37,6 +40,7 @@ __all__ = [
     "decode_rref",
     "encode_cmnd",
     "encode_dref",
+    "encode_prel",
     "encode_rpos_request",
     "encode_rref_request",
     "packet_kind",
@@ -50,6 +54,8 @@ _RPOS = struct.Struct("<dddffffffffff")
 _RREF_REQ = struct.Struct(f"<4sxii{RREF_PATH_LEN}s")
 _RREF_ITEM = struct.Struct("<if")
 _DREF_HEAD = struct.Struct("<4sxf")
+_PREL = struct.Struct("<4sxii8sii5d")
+_START_TAKEOFF = 11
 _HEADER_LEN = 5
 
 
@@ -131,3 +137,12 @@ def encode_cmnd(command: str) -> bytes:
     if not path or b"\x00" in path:
         raise ValueError(f"not a command path: {command!r}")
     return b"CMND\x00" + path + b"\x00"
+
+
+def encode_prel(airport: str, runway: int = 0, end: int = 0) -> bytes:
+    """Put the user's aircraft on a runway for takeoff: the airport's ``runway``-th
+    in apt.dat, from its first (0) or second (1) end."""
+    name = airport.encode("ascii")
+    if not 0 < len(name) < 8:
+        raise ValueError(f"not an airport id: {airport!r}")
+    return _PREL.pack(b"PREL", _START_TAKEOFF, 0, name, runway, end, 0.0, 0.0, 0.0, 0.0, 0.0)

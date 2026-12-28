@@ -52,11 +52,12 @@ Both test builds are ready in `runs/firmware/`: `no12076-0473c3053.hex` and `no1
 
 ### X-Plane 11 as a second reference (D-059)
 
-X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. No test case has passed there yet.
+X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its results do not count for a test case.
 
 - **The harness works with it:** air pressure, wind, reset and start spot follow X-Plane's build number. Reset 3 s, wind set in 6 s, 77 frames/s. The flight can be loaded by script (UDP `ACPR`, tried once, not in the harness).
 - **Suite `xplane11-rig`: 6 of 6 INVALID**, stopped in the takeoff roll at 30 deg off the runway heading. The Surfwing swerves left under power in X-Plane 12 too (29 deg at liftoff in `takeoff-20261228-080631`). Less throttle (1700, 1550) and a full yaw stick did not help: INAV passes on 15 % rudder. New option `--max-swerve`, 45 in this suite; the default stays 30.
-- **It is much faster there:** 43.7 m/s at 1600 us against 32.0 in X-Plane 12 (E0 sweeps `takeoff-20261228-102808` and `takeoff-20261217-111507`). The harness's 40 m/s limit for T0 stopped the first full takeoff; option `--max-tas`. For the same speeds the new variant `xplane11-surfwing` lowers the cruise and minimum throttle (1320 and 1130). Not applied yet.
+- **It is much faster there:** 43.7 m/s at 1600 us against 32.0 in X-Plane 12 (E0 sweeps `takeoff-20261228-102808` and `takeoff-20261217-111507`). The harness's 40 m/s limit for T0 stopped the first full takeoff; option `--max-tas`. For the same speeds the new variant `xplane11-surfwing` lowers the cruise and minimum throttle (1320 and 1130). Applied for the second try below.
+- **Second try with `xplane11-surfwing`** (`xplane11-rig-20261228-103049`, `2026-12-28-skystarsf722hdpro-7.txt`): TC-000 PASS once, then two rig errors. X-Plane 11's `reset_flight` had put the aircraft on the other runway end, 1511 m away; the harness refused to fly. The harness now names the start itself (UDP `PREL`: GE99, runway 05), tried live from that end. The FC is back on the normal setup (`-8.txt`). Suite `xplane11-flights` is ready for the flights after that.
 - **Wind at the runway:** with 5 m/s set down to the ground, 0.9 m/s at the parked aircraft, against 2.1 in X-Plane 12. That changes TC-206.
 - Models added for later: the 2018 Surfwing and the Penguin to X-Plane 12, our Surfwing to X-Plane 11. Not loaded yet, except the last.
 

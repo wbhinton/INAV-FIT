@@ -20,6 +20,7 @@ from bridge.xplane_udp import (
     decode_rpos,
     decode_rref,
     encode_cmnd,
+    encode_prel,
     encode_rpos_request,
     encode_rref_request,
     packet_kind,
@@ -68,6 +69,14 @@ EXPECTED_RPOS = Rpos(
     q_rad_s=-0.25,
     r_rad_s=0.5,
 )
+
+
+def test_prel_packet() -> None:
+    packet = encode_prel("GE99", 0, 1)
+    head = b"PREL" + bytes(1) + i32(11) + i32(0) + b"GE99" + bytes(4) + i32(0) + i32(1)
+    assert packet == head + bytes(5 * 8)
+    with pytest.raises(ValueError):
+        encode_prel("TOOLONGID")
 
 
 def test_rpos_request() -> None:

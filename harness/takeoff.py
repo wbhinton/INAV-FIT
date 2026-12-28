@@ -50,7 +50,7 @@ from bridge.sensors import SensorConfig, SensorEncoder
 from bridge.serial_link import Transport, identify_fc, open_serial_link
 from bridge.surfaces import ActuatorFaults, load_surface_map, parse_actuator_fault
 from bridge.xplane_truth import TruthReader, TruthSample, xplane_version
-from bridge.xplane_udp import XPLANE_PORT
+from bridge.xplane_udp import XPLANE_PORT, encode_cmnd
 from harness.link_loss import LinkLoss, LinkLossConfig
 from harness.mission import (
     Mission,
@@ -80,6 +80,8 @@ from harness.surface_probe import DEFAULT_MAP
 from harness.xplane_reset import (
     GE99_05,
     GE99_05_XP11,
+    RESET_COMMAND,
+    XP11_RESET,
     parse_start,
     place_aircraft,
     reset_flight,
@@ -456,7 +458,11 @@ def _prepare_xplane(
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reset_sock:
             reset_sock.bind(("0.0.0.0", 0))
             with TruthReader(reset_sock, xplane_addr) as reset_reader:
-                reset = reset_flight(reset_reader, lambda p: reset_sock.sendto(p, xplane_addr))
+                reset = reset_flight(
+                    reset_reader,
+                    lambda p: reset_sock.sendto(p, xplane_addr),
+                    request=encode_cmnd(RESET_COMMAND) if version >= XPLANE_12 else XP11_RESET,
+                )
         if not reset.ok:
             print(f"X-Plane reset failed: {reset.reason}", file=sys.stderr)
             return None
