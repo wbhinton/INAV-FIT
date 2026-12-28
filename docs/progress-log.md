@@ -70,6 +70,20 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
   - The dropouts are real freezes of X-Plane: 0.5 to 0.9 s without a frame, while its clock moves on 0.06 to 0.12 s. One comes near each start of a run and does no harm. The harmful ones came 3 to 5 s after touchdown, in 5 of 8 landings with wind over both suites and in none of the 7 calm ones. The one in a climb on the first day is the exception. Cause unknown; the program in front made no difference.
 - The FC is back on the normal setup (`-12.txt`, same as `-6.txt` apart from `gyro_zero`).
 
+- **Sensor faults** (`xplane11-sensors-20261228-143110`, calm, three flights each, FC on rc2 with `xplane11-surfwing`, `-14.txt`). No flight was cut off by a freeze.
+
+  | Test | X-Plane 11 | X-Plane 12, rc2 | Note |
+  | --- | --- | --- | --- |
+  | TC-005 | 0 of 3, bank 55.6 to 55.7 deg | fails, 55.5 deg | PR-002 seen in both |
+  | TC-203 | 3 of 3, bank 43.5 to 45.0 deg | 0 of 3, 54.8 to 55.0 deg | not the same test, see below |
+  | TC-201, TC-202, TC-204 | 3 of 3 each | pass | TC-202 at most 37.1 to 37.5 m off the leg, 41.8 to 42.3 in X-Plane 12 |
+  | TC-302, TC-303 | 3 of 3 each | pass | pitot failure reported after 0.66 to 0.68 s, 0.68 to 0.88 in X-Plane 12 |
+
+  - **TC-203 does not test the same thing there.** The fault is timed from T0, and in X-Plane 11 the mission runs several seconds later. The drift ends 0.9 s before INAV switches to WP5, in X-Plane 12 3.5 to 3.7 s after it, well into that turn. So the jump that sets off PR-002 comes at another point. The passes say nothing against PR-002; the drift has to end about 4 s later for a fair comparison. Not flown.
+  - X-Plane 11 ran at 10 flight models per frame here, at 2 in the flights before. One TC-001 at 10 (`xp11-control-20261228-142527`) matches the three at 2: 3.80 m off the legs against 3.79 to 4.04.
+  - Freezes of about 0.5 to 0.7 s came once per flight, between flights.
+- The FC is back on the normal setup (`-15.txt`, no difference from the reference).
+
 ### FPV31 flying wing for X-Plane (D-060)
 
 Generator in `aircraft/fpv31/`, from the owner's CAD, CFD and stability data. Set to 3S and to the owner's measured 26.8 m/s at full throttle. It loads in X-Plane 11, stands on its wheels, mixes its elevons correctly and flies. With three correction factors for X-Plane it matches the measured top speed and AVL's trim at 16 and 20 m/s (table in its README). Its roll rate at 20 m/s agrees with the tune of the real aircraft, which was read over USB (settings unchanged). That tune is now the variant `airframe-fpv31`. First hand flights with INAV in X-Plane 11: it flies in ANGLE, ACRO and MANUAL, but a stall locked it into a flat spin the real aircraft does not have. Corrected in the airfoil file and tested in forced spins by script (its README); not flown by hand since. Not flown in X-Plane 12 yet.
