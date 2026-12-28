@@ -245,7 +245,7 @@ def add_whole_aircraft(props: Properties) -> None:
     values: dict[str, str | int | float] = {
         "name": "FPV31",
         "ICAO": "FP31",
-        "descrip": "719 g depron flying wing, after FPVTrond's FPV31",
+        "descrip": "749 g depron flying wing, after FPVTrond's FPV31",
         "author": "INAV-FIT",
         "studio": "INAV-FIT",
         "is_experimental": 1,

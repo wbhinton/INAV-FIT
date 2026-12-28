@@ -28,6 +28,7 @@ WING_LE: Outline = [(0, 0), (39.72, 0), (HALF_SPAN, 314.64)]
 WING_TE: Outline = [(0, 315.17), (NOTCH_X, 315.17), (ELEVON_X, 426.73), (HALF_SPAN, 565.19)]
 ELEVON_CHORD = 50.55
 SHEET, STACK = 2.5, 7.5  # half thickness: center sheet, and with the KFM layers
+BEVELED = False  # the owner's flights so far had the square, as-cut leading edge
 BEVEL = 50.0
 STEP = 0.5  # KFM step, of the chord
 # Winglet: leading edge by height, the same above and below; a 50 mm V-notch in the rear edge.
@@ -39,9 +40,10 @@ WINGLET_H = 29.3
 WINGLET_TE: Outline = [(0, 523.72), (WINGLET_H, 573.72)]
 
 # --- Mass -----------------------------------------------------------------------------------
-ALL_UP_G = 719.0  # 564 g weighed without the battery, 155 g ESTIMATE for a 4S 1300
+ALL_UP_G = 749.0  # 564 g weighed without the battery, 185 g ESTIMATE for the owner's 3S 2200
 CG_S = 187.0
-# kg m2 from FPV31.mass. ESTIMATE: only the total was weighed, not where the weight sits.
+# kg m2 from FPV31.mass, with its 155 g battery near the CG. ESTIMATE: only
+# the total was weighed, not where the weight sits.
 I_ROLL, I_PITCH, I_YAW = 0.0090, 0.0096, 0.0185
 
 # --- Power: owner's 2306 2450 kV motor with a 7x6 -------------------------------------------
@@ -61,15 +63,22 @@ THROW_DEG = 30.0  # owner: about the most an elevon moves
 AXIS_THROW_DEG = THROW_DEG / 2
 
 # Owner: about 60 mph by GPS, level, full throttle, on 3S. The study's drag gives 35 m/s with this
-# motor, so the difference is spread over the wing as extra section drag. It holds the error of the
-# power estimates too: 0.06 to 0.10 ohm moves it between 0.046 and 0.025.
+# motor and a beveled leading edge, 29 m/s with the square one. The rest is spread over the wing as
+# extra section drag. It holds the error of the power estimates too: 0.06 to 0.10 ohm moves it
+# between about 0.024 and 0.003.
 TOP_SPEED_MS = 26.8
-EXTRA_CD = 0.034
+EXTRA_CD = 0.012
 
 FITTINGS_DRAG_CM2 = 24.0  # ESTIMATE from CAD/aero/perf: bay, cameras, motor, linkages
 # Trimmed level flight, beveled leading edge, CAD/aero/perf: speed m/s, CD.
 LEVEL_CD: Outline = [(10, 0.0767), (12, 0.0512), (14, 0.0417), (16, 0.0362), (20, 0.0309),
                      (25, 0.0287)]  # fmt: skip
+
+# What a square leading edge adds to the section's cd: offset, and per unit of cl (CAD/aero/perf,
+# from XFOIL). Its lift breaks near cl 0.6 at 5.5 deg.
+SQUARE_CD = (0.020, 0.030)
+SQUARE_BREAK = (5.5, 0.60)
+SQUARE_CL_AT_8 = 0.65  # ESTIMATE
 
 # --- Section: 2D RANS of the beveled, stepped section, CAD/aero/cfd (SST, Re 310k) ----------
 # alpha deg, cl, cd, cm about the quarter chord with nose-up positive. The moment there is SU2's
@@ -89,6 +98,23 @@ PLATE_FROM_DEG = 20.0  # ESTIMATE: a stalled flat plate from here on, blended fr
 NOSE_WHEEL_S, MAIN_WHEEL_S, MAIN_WHEEL_X = 40.0, 230.0, 90.0
 GROUND_DROP = 125.0  # mid-plane to the ground: 36 mm under the propeller
 WHEEL_RADIUS = 20.0
+
+
+def nose_cd(cl: float) -> float:
+    """Drag the leading edge adds to the beveled section."""
+    return 0.0 if BEVELED else SQUARE_CD[0] + SQUARE_CD[1] * abs(cl)
+
+
+def section_rows() -> list[tuple[float, float, float, float]]:
+    """alpha, cl, cd and cm of the section as built, 0 to 8 deg."""
+    rows = SECTION
+    if not BEVELED:
+        at, cl = SQUARE_BREAK
+        cd, cm = (kit.interp([(r[0], r[k]) for r in SECTION], at) for k in (2, 3))
+        last = SECTION[-1]
+        rows = [*[r for r in SECTION if r[0] < at], (at, cl, cd, cm)]
+        rows.append((last[0], SQUARE_CL_AT_8, *last[2:]))
+    return [(a, cl, cd + nose_cd(cl) + EXTRA_CD, cm) for a, cl, cd, cm in rows]
 
 
 def chord(x: float) -> float:
@@ -143,8 +169,9 @@ def power(speed_ms: float = 0.0) -> kit.Power:
 
 
 def level_drag_n(speed_ms: float, extra_cd: float = EXTRA_CD) -> float:
-    cd = kit.interp(LEVEL_CD, speed_ms) + extra_cd
-    return 0.5 * RHO * speed_ms**2 * wing_area_mm2() / 1e6 * cd
+    force = 0.5 * RHO * speed_ms**2 * wing_area_mm2() / 1e6  # per unit of coefficient
+    cl = ALL_UP_G / 1000 * 9.81 / force
+    return force * (kit.interp(LEVEL_CD, speed_ms) + nose_cd(cl) + extra_cd)
 
 
 def top_speed_ms(extra_cd: float = EXTRA_CD) -> float:
@@ -167,9 +194,9 @@ def plate(alpha: float) -> tuple[float, float, float]:
 def section(alpha: float) -> tuple[float, float, float]:
     """cl, cd and cm of the symmetrical section, -180 to 180 deg."""
     a = abs(alpha)
-    last = SECTION[-1][0]
-    computed = [kit.interp([(row[0], row[k]) for row in SECTION], a) for k in (1, 2, 3)]
-    computed[1] += EXTRA_CD
+    rows = section_rows()
+    last = rows[-1][0]
+    computed = [kit.interp([(row[0], row[k]) for row in rows], a) for k in (1, 2, 3)]
     share = min(max((a - last) / (PLATE_FROM_DEG - last), 0.0), 1.0)
     cl, cd, cm = (c + (p - c) * share for c, p in zip(computed, plate(a), strict=True))
     return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
@@ -187,10 +214,12 @@ def afl_text() -> str:
     sheet = SHEET / STACK / 2
     top = [(-0.25, 0.0), (-0.25, sheet), (-0.09, 0.5), (0.25, 0.5), (0.26, sheet), (0.75, sheet)]
     top.append((0.75, 0.0))
+    if not BEVELED:
+        top[1:3] = [(-0.25, 0.5), (-0.09, 0.5)]
     points = [*top, *[(x, -y) for x, y in reversed(top)]]
     slope = SECTION[2][1] / SECTION[2][0]
     knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9,
-             SECTION[0][2] + EXTRA_CD, 0.0,
+             section_rows()[0][2], 0.0,
              0.03, 2.4, 0.0, 0.0, 0.0, 0.0, -6.0, 6.0, 0.08, 0.0, 0.0, -0.08]  # fmt: skip
     rows = [(a, *section(a)) for a in alphas()]
     lines = ["I", "1110 Version", "1234 device type code", f"{t:.6f}", "0.850000"]
@@ -209,7 +238,8 @@ def wing_ring(x: float, rear: float) -> list[kit.Point]:
     """Section from the leading edge to ``rear``: over the top going aft, back underneath."""
     le = kit.interp(WING_LE, abs(x))
     step = le + STEP * chord(abs(x))
-    top = [(le, SHEET), (le + BEVEL, STACK), (step, STACK), (step, SHEET), (rear, SHEET)]
+    nose = SHEET if BEVELED else STACK
+    top = [(le, nose), (le + BEVEL, STACK), (step, STACK), (step, SHEET), (rear, SHEET)]
     return [(x, h, s) for s, h in [*top, *[(s, -h) for s, h in reversed(top)]]]
 
 
@@ -308,6 +338,8 @@ def main() -> None:
     print(f"wing {wing_area_mm2() / 1e4:.2f} dm2")
     print(f"full throttle: {p.rpm:.0f} rpm, {p.shaft_w:.0f} W shaft, {p.thrust_n:.1f} N static")
     print(f"level top speed: {top_speed_ms():.1f} m/s, {top_speed_ms(0.0):.1f} without EXTRA_CD")
+    for v in (12.0, 16.0, 20.0):
+        print(f"{v:.0f} m/s: {level_drag_n(v) * v / 0.5:.0f} W at 50 % propulsive efficiency")
 
 
 if __name__ == "__main__":

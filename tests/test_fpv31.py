@@ -64,10 +64,19 @@ def test_each_elevon_follows_roll_and_pitch():
             assert sum(f"wing3{side}_{control}def" in ln for ln in turns) == 1
 
 
-def test_section_returns_the_cfd_values_and_is_symmetrical():
+def test_beveled_section_returns_the_cfd_values_and_is_symmetrical(monkeypatch):
+    monkeypatch.setattr(fpv31, "BEVELED", True)
     for alpha, cl, cd, cm in fpv31.SECTION:
         assert fpv31.section(alpha) == pytest.approx((cl, cd + fpv31.EXTRA_CD, cm))
         assert fpv31.section(-alpha) == pytest.approx((-cl, cd + fpv31.EXTRA_CD, -cm))
+
+
+def test_square_leading_edge_matches_the_xfoil_table():
+    # CAD/aero/xflr5, blunt nose at Re 350k: cd 0.0435 at cl 0.2, 0.0573 at 0.4, without EXTRA_CD.
+    for cl, cd in ((0.2, 0.0435), (0.4, 0.0573)):
+        alpha = cl / 0.1123
+        assert fpv31.section(alpha)[1] - fpv31.EXTRA_CD == pytest.approx(cd, rel=0.15)
+    assert fpv31.section(5.5)[0] == pytest.approx(0.60)
 
 
 def test_airfoil_file_has_x_planes_layout():
@@ -83,7 +92,8 @@ def test_airfoil_file_has_x_planes_layout():
     assert all(abs(b[1] - a[1]) < 0.1 for a, b in pairwise(rows))  # no jumps
 
 
-def test_level_drag_matches_the_performance_study():
+def test_beveled_level_drag_matches_the_performance_study(monkeypatch):
+    monkeypatch.setattr(fpv31, "BEVELED", True)
     # CAD/aero/perf: 43 W at 16 m/s and 72 W at 20 m/s, at 50 % propulsive efficiency.
     assert fpv31.level_drag_n(16, 0.0) * 16 / 0.5 == pytest.approx(43, abs=1)
     assert fpv31.level_drag_n(20, 0.0) * 20 / 0.5 == pytest.approx(72, abs=1.5)
@@ -112,7 +122,7 @@ def test_acf_panels_mirror_and_only_the_outer_ones_carry_elevons():
 
 def test_acf_weight_balance_and_propeller_clearance():
     p = filled()
-    assert float(p["acf/_m_empty"]) * 453.592 == pytest.approx(719)
+    assert float(p["acf/_m_empty"]) * 453.592 == pytest.approx(749)
     loads = [float(p[f"_gear/{i}/_gear_load_fraction"]) for i in range(3)]
     arms = [float(p[f"_gear/{i}/_gear_z"]) for i in range(3)]
     assert sum(loads) == pytest.approx(1)
