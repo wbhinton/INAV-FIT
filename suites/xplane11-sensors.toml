@@ -1,0 +1,72 @@
+# X-Plane 11 as a second reference (D-059, about 75 min): the turn entry and the sensor faults
+# flown only in X-Plane 12 so far, with the same faults, arguments and limits as in g1-regression,
+# sensor-faults-2, bank-fix, pitot-fail and pitot-drain. Results do not count for the test cases.
+# FC: rc2, baseline + autoland-ge99 + gps-fix-estimation + xplane11-surfwing and the ESP32-S3
+# receiver. X-Plane 11: Surfwing on GE99 runway 05, 2 flight models per frame, no menu open.
+# Run: pixi run suite suites/xplane11-sensors.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "xplane11-sensors"
+run_timeout_s = 900
+max_rig_errors = 4
+# In X-Plane 11 the Surfwing swerves a little over the 30 deg limit before liftoff.
+args = ["--wind", "0", "--max-swerve", "45"]
+
+# TC-005: the mission started from the loiter, 85 deg off WP1. X-Plane 12, rc2: 55.5 deg of bank.
+[[run]]
+test = "TC-005"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "turning", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+# TC-203: 2 m/s of GPS drift for 30 s. X-Plane 12, rc2: about 55 deg of bank at its end.
+[[run]]
+test = "TC-203"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-drift@40+30:2,309.6"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-201: no GPS fix for 30 s.
+[[run]]
+test = "TC-201"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+30"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-202: GPS position 50 m off for 5 s.
+[[run]]
+test = "TC-202"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-jump@40+5:32,-38"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-204: 4 satellites with the fix kept, for 30 s.
+[[run]]
+test = "TC-204"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-sats@40+30:4"]
+graders = ["fault"]
+report = ["mission", "landing"]
+
+# TC-302: pitot reported failed for 30 s.
+[[run]]
+test = "TC-302"
+repeat = 3
+args = ["--handover-agl", "60", "--test-seconds", "75", "--fault", "pitot-fail@15+30"]
+graders = ["fault"]
+
+# TC-303: pitot reading drains to zero.
+[[run]]
+test = "TC-303"
+repeat = 3
+args = ["--handover-agl", "120", "--test-seconds", "110", "--fault", "pitot-drain@40+40:10"]
+graders = ["fault"]
