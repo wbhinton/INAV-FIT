@@ -29,10 +29,26 @@ Four flashes, each read back and compared: the PR-004 build, the unpatched base,
   | rc2 (27 Dec) | 60 | 5 | 5.4 to 8.3 m | 5.2 to 8.8 m |
   | rc2 (28 Dec, `tc001-rc2-20261228-080121`) | 60 | 3 | 8.0 to 8.5 m | 7.3 to 9.3 m |
 
-  X-Plane repeated about 20 frames in 1000 in all of today's flights, ten times the usual, but rc2 flew them as well as before, so that is not it. Most likely it is the newer INAV code together with 60 deg (`nav_fw_wp_tracking_max_angle`, which acts on mission legs too). The PR-007 patch acts only on an estimated fix, so it should not matter here. Not proven: the unpatched base has not flown this mission at 60.
+  X-Plane repeated about 20 frames in 1000 in all of today's flights, ten times the usual, but rc2 flew them as well as before, so that is not it. Settled later the same day, see below.
 - The FC is back on rc2 and the normal setup, `2026-12-28-skystarsf722hdpro-3.txt`: the same as `2026-12-27-skystarsf722hdpro-3.txt` except for three `gyro_zero` calibration lines.
 
-Next: the owner's review of PR-004, PR-005 and now PR-007. To settle the cross-track, TC-001 on the unpatched base at 60 and at 30 deg (two flashes with the way back).
+### The cross-track: newer INAV code, not the PR-007 patch
+
+Suite `mission-accuracy` (TC-001 three times) on the unpatched base `3b49f08` at 60 and at 30 deg, `mission-accuracy-20261228-085313` and `-090954`, on `2026-12-28-skystarsf722hdpro-4.txt` and `-5.txt`. Two flashes, both read back.
+
+| Firmware | Angle | Flights | WP2-WP3 | WP4-WP5 |
+| --- | --- | --- | --- | --- |
+| rc2 | 60 | 8 | 5.4 to 8.5 m | 5.2 to 9.3 m |
+| `3b49f08` unpatched | 60 | 3 | 13.1 to 14.9 m | 13.0 to 15.8 m (1 of 3 fails) |
+| `3b49f08` + PR-007 patch | 60 | 3 | 11.0 to 13.3 m | 13.9 to 15.9 m (1 of 3 fails) |
+| `3b49f08` unpatched | 30 | 3 | 3.4 to 4.7 m | 5.7 to 6.9 m |
+
+- **The PR-007 patch is cleared:** the unpatched base does the same.
+- **It is an overshoot after the turn, not poor tracking.** On WP4-WP5 the aircraft runs about 57 m wide, cuts back and crosses the line. The judged part of the leg starts at 30 %, in the middle of that. By half way every build is within about 3 m. At 30 deg it runs only about 30 m wide and cuts back more gently.
+- **Main suspect, not proven:** #12076 (`53f9e0bf9`, after rc2). It removed the step that set the closing speed on the line from the geometry while a turn is flown. #12271 changed the turns too.
+- The FC is back on rc2 and the normal setup (`-6.txt`). The setting `nav_fw_wp_tracking_max_angle` stays at 60 (D-057); on rc2 TC-001 is within its limit.
+
+Next: the owner's review of PR-004, PR-005 and PR-007. TC-001 on a build without #12076 to prove or clear it. X-Plane 11 as a second simulator (owner's idea, 28 Dec): needs another way to set the wind and another name for the air pressure.
 
 ## 2026-12-27: G1 tests flown again on the current baseline
 

@@ -1,0 +1,21 @@
+# TC-001 three times (about 16 min): how closely INAV holds a mission leg on one firmware and
+# configuration, to compare with another. Results on a build other than the G1 one do not count
+# for the test case (D-056).
+# FC: baseline + autoland-ge99 + gps-fix-estimation, with track-angle-30 for the 30 deg flights,
+# and the ESP32-S3 receiver. X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/mission-accuracy.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "mission-accuracy"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-001"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]

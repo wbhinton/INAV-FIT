@@ -72,7 +72,7 @@ Suite `gps-loss-headwind` (a warm-up with GPS, then TC-206 three times) on the p
 
 - **The second patched landing shows the margin.** The aircraft crept to its stop, and the 6 s count began while it still rolled at about 1 m/s. An aircraft that rolls on at a steady walking pace would be disarmed while moving.
 - **With GPS nothing changed at the landing:** TC-101 three times and TC-001 three times (suite `landing-fix`), all six disarmed 2.8 to 2.9 s after the stop.
-- TC-001 failed one of its three on cross-track, a check that has nothing to do with the landing: see the progress log of 28 Dec.
+- TC-001 failed one of its three on cross-track, but the unpatched base does the same (1 of 3 fails, 13.0 to 15.8 m against 13.9 to 15.9 m), so it is not the patch: see the progress log of 28 Dec.
 - "Before" is rc2, not the unpatched base `3b49f08`: that build was flashed but not flown. The detector is the same in both apart from how a pitot is judged valid.
 - One airframe, one runway, one wind. Results on a patched build do not count for TC-206 (D-056).
 
