@@ -1,0 +1,305 @@
+"""FPV31 flying wing for X-Plane: 3D object, paint, airfoil and flight-model numbers.
+
+    pixi run python aircraft/fpv31/fpv31.py
+
+The aircraft is the owner's build of FPVTrond's FPV31. Dimensions, mass and section data come from
+the owner's FPV31 repository (commit 39984e2): CAD/aero/avl, CAD/aero/cfd and CAD/aero/perf.
+Anything measured nowhere is marked ESTIMATE.
+
+Coordinates, in mm: s runs aft from the nose, h up from the mid-plane of the center sheet, x to the
+right wing tip.
+"""
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "simple-cub"))
+import simple_cub as kit
+
+Outline = kit.Outline
+RHO = 1.225
+
+# --- Planform -------------------------------------------------------------------------------
+HALF_SPAN = 392.0
+NOTCH_X, ELEVON_X = 99.58, 120.59
+WING_LE: Outline = [(0, 0), (39.72, 0), (HALF_SPAN, 314.64)]
+WING_TE: Outline = [(0, 315.17), (NOTCH_X, 315.17), (ELEVON_X, 426.73), (HALF_SPAN, 565.19)]
+ELEVON_CHORD = 50.55
+SHEET, STACK = 2.5, 7.5  # half thickness: center sheet, and with the KFM layers
+BEVEL = 50.0
+STEP = 0.5  # KFM step, of the chord
+# Winglet: leading edge by height, the same above and below; a 50 mm V-notch in the rear edge.
+WINGLET_LE: Outline = [
+    (0, 314.64), (0.5, 315.35), (4, 321.09), (8, 330.05), (12, 342.17), (16, 358.49),
+    (20, 380.93), (23, 403.93), (26, 436.83), (28, 470.94), (29.3, 508.04),
+]  # fmt: skip
+WINGLET_H = 29.3
+WINGLET_TE: Outline = [(0, 523.72), (WINGLET_H, 573.72)]
+
+# --- Mass -----------------------------------------------------------------------------------
+ALL_UP_G = 719.0  # 564 g weighed without the battery, 155 g ESTIMATE for a 4S 1300
+CG_S = 187.0
+# kg m2 from FPV31.mass. ESTIMATE: only the total was weighed, not where the weight sits.
+I_ROLL, I_PITCH, I_YAW = 0.0090, 0.0096, 0.0185
+
+# --- Power: owner's 2306 2450 kV motor with a 7x6 -------------------------------------------
+MOTOR_KV = 2450.0
+BATTERY_V = 14.8
+PROP_RADIUS = 7 * 25.4 / 2
+PROP_PITCH = 6 * 25.4
+PROP_S = 345.0
+LOADED_RPM_RATIO = 0.55  # ESTIMATE: about 550 W at the battery at full throttle
+PROP_CT, PROP_CP = 0.10, 0.05  # ESTIMATE: static coefficients
+ZERO_THRUST_J = 1.15 * PROP_PITCH / (2 * PROP_RADIUS)  # ESTIMATE: advance ratio with no thrust
+
+THROW_DEG = 30.0  # owner: about the most an elevon moves
+# INAV's flying-wing mixer gives roll and pitch half of the servo travel each, so either axis
+# alone moves the elevons 15 deg and both together 30.
+AXIS_THROW_DEG = THROW_DEG / 2
+
+FITTINGS_DRAG_CM2 = 24.0  # ESTIMATE from CAD/aero/perf: bay, cameras, motor, linkages
+# Trimmed level flight, beveled leading edge, CAD/aero/perf: speed m/s, CD.
+LEVEL_CD: Outline = [(10, 0.0767), (12, 0.0512), (14, 0.0417), (16, 0.0362), (20, 0.0309),
+                     (25, 0.0287)]  # fmt: skip
+
+# --- Section: 2D RANS of the beveled, stepped section, CAD/aero/cfd (SST, Re 310k) ----------
+# alpha deg, cl, cd, cm about the quarter chord with nose-up positive. The moment there is SU2's
+# CMz, which is positive nose-down (lift behind the reference point), so its sign is turned here.
+SECTION = [
+    (0.0, 0.000, 0.0188, 0.0000),
+    (2.0, 0.225, 0.0228, -0.0022),
+    (4.0, 0.448, 0.0358, -0.0040),
+    (6.0, 0.656, 0.0727, -0.0318),
+    (8.0, 0.711, 0.1141, -0.0818),
+]
+SECTION_RE = 0.31  # million
+PLATE_FROM_DEG = 20.0  # ESTIMATE: a stalled flat plate from here on, blended from 8 deg
+
+# The real aircraft is hand-launched and lands on its belly. The rig takes off from a runway, so
+# the model stands on three small wheels, not drawn in the 3D object.
+NOSE_WHEEL_S, MAIN_WHEEL_S, MAIN_WHEEL_X = 40.0, 230.0, 90.0
+GROUND_DROP = 125.0  # mid-plane to the ground: 36 mm under the propeller
+WHEEL_RADIUS = 20.0
+
+
+def chord(x: float) -> float:
+    return kit.interp(WING_TE, x) - kit.interp(WING_LE, x)
+
+
+def wing_area_mm2() -> float:
+    n = 20000
+    return 2 * sum(chord((k + 0.5) * HALF_SPAN / n) for k in range(n)) * HALF_SPAN / n
+
+
+def surfaces() -> dict[str, kit.Trapezoid]:
+    def front(x: float) -> float:
+        return kit.interp(WING_LE, x)
+
+    def back(x: float) -> float:
+        return kit.interp(WING_TE, x)
+
+    return {
+        "center": kit.trapezoid(front, back, 0.0, WING_LE[1][0]),
+        "notch": kit.trapezoid(front, back, WING_LE[1][0], ELEVON_X),
+        "elevon panel": kit.trapezoid(front, back, ELEVON_X, HALF_SPAN),
+        "winglet half": kit.trapezoid(
+            lambda h: kit.interp(WINGLET_LE, h), lambda h: kit.interp(WINGLET_TE, h), 0.0, WINGLET_H
+        ),
+    }
+
+
+def gyration_mm(inertia: float) -> float:
+    return 1000 * math.sqrt(inertia / (ALL_UP_G / 1000))
+
+
+# --- Power and speed ------------------------------------------------------------------------
+def power() -> kit.Power:
+    """Full throttle, standing still, at sea level."""
+    rpm = MOTOR_KV * BATTERY_V * LOADED_RPM_RATIO
+    n, d = rpm / 60, 2 * PROP_RADIUS / 1000
+    return kit.Power(
+        rpm,
+        PROP_CT * RHO * n**2 * d**4,
+        PROP_CP * RHO * n**3 * d**5,
+        n * PROP_PITCH / 1000,
+    )
+
+
+def level_drag_n(speed_ms: float) -> float:
+    return 0.5 * RHO * speed_ms**2 * wing_area_mm2() / 1e6 * kit.interp(LEVEL_CD, speed_ms)
+
+
+def full_throttle_thrust_n(speed_ms: float) -> float:
+    """Straight line from the static thrust to none at ZERO_THRUST_J, at constant rpm."""
+    p = power()
+    top = ZERO_THRUST_J * p.rpm / 60 * 2 * PROP_RADIUS / 1000
+    return p.thrust_n * max(0.0, 1 - speed_ms / top)
+
+
+def top_speed_ms() -> float:
+    speed = 10.0
+    while full_throttle_thrust_n(speed) > level_drag_n(speed):
+        speed += 0.1
+    return speed
+
+
+# --- Airfoil --------------------------------------------------------------------------------
+def plate(alpha: float) -> tuple[float, float, float]:
+    """Stalled flat plate, 0 to 180 deg: ESTIMATE."""
+    a = math.radians(alpha)
+    cl, cd = 1.1 * math.sin(2 * a), 0.03 + 1.9 * math.sin(a) ** 2
+    normal = cl * math.cos(a) + cd * math.sin(a)
+    centre = kit.interp([(PLATE_FROM_DEG, 0.40), (90.0, 0.50), (180.0, 0.75)], alpha)
+    return cl, cd, -normal * (centre - 0.25)
+
+
+def section(alpha: float) -> tuple[float, float, float]:
+    """cl, cd and cm of the symmetrical section, -180 to 180 deg."""
+    a = abs(alpha)
+    last = SECTION[-1][0]
+    computed = [kit.interp([(row[0], row[k]) for row in SECTION], a) for k in (1, 2, 3)]
+    share = min(max((a - last) / (PLATE_FROM_DEG - last), 0.0), 1.0)
+    cl, cd, cm = (c + (p - c) * share for c, p in zip(computed, plate(a), strict=True))
+    return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
+
+
+def alphas() -> list[float]:
+    """X-Plane's table: every degree, every tenth between -20 and 20."""
+    fine = [k / 10 for k in range(-200, 201)]
+    return [*map(float, range(-180, -20)), *fine, *map(float, range(21, 181))]
+
+
+def afl_text() -> str:
+    t = 2 * STACK / 308.0  # at the mean chord
+    # The outline Airfoil Maker draws: chord position from the quarter chord, height over thickness.
+    sheet = SHEET / STACK / 2
+    top = [(-0.25, 0.0), (-0.25, sheet), (-0.09, 0.5), (0.25, 0.5), (0.26, sheet), (0.75, sheet)]
+    top.append((0.75, 0.0))
+    points = [*top, *[(x, -y) for x, y in reversed(top)]]
+    slope = SECTION[2][1] / SECTION[2][0]
+    knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9, SECTION[0][2], 0.0,
+             0.03, 2.4, 0.0, 0.0, 0.0, 0.0, -6.0, 6.0, 0.08, 0.0, 0.0, -0.08]  # fmt: skip
+    rows = [(a, *section(a)) for a in alphas()]
+    lines = ["I", "1110 Version", "1234 device type code", f"{t:.6f}", "0.850000"]
+    lines += [f"{x:.5f} {y:.5f}" for x, y in points]
+    lines += ["1", " ".join(f"{k:.5f}" for k in knobs), "alpha cl cd cm:"]
+    lines += [f"{a:6.1f} {cl:8.5f} {cd:8.5f} {cm:8.5f}" for a, cl, cd, cm in rows]
+    return "\n".join([*lines, ""])
+
+
+# --- Parts ----------------------------------------------------------------------------------
+FOAM, ELEVON, BLACK, METAL, PLY = range(5)
+PALETTE = [(236, 236, 232), (230, 90, 30), (30, 30, 32), (150, 152, 156), (206, 172, 120)]
+
+
+def wing_ring(x: float, rear: float) -> list[kit.Point]:
+    """Section from the leading edge to ``rear``: over the top going aft, back underneath."""
+    le = kit.interp(WING_LE, abs(x))
+    step = le + STEP * chord(abs(x))
+    top = [(le, SHEET), (le + BEVEL, STACK), (step, STACK), (step, SHEET), (rear, SHEET)]
+    return [(x, h, s) for s, h in [*top, *[(s, -h) for s, h in reversed(top)]]]
+
+
+def box(part: kit.Part, x: float, h0: float, h1: float, s0: float, s1: float) -> None:
+    part.loft([[(-x, h0, s), (x, h0, s), (x, h1, s), (-x, h1, s)] for s in (s0, s1)])
+
+
+def cylinder(part: kit.Part, radius: float, s0: float, s1: float) -> None:
+    turns = [2 * math.pi * k / 16 for k in range(16)]
+    part.loft([[(radius * math.cos(a), radius * math.sin(a), s) for a in turns] for s in (s0, s1)])
+
+
+def build() -> list[kit.Part]:
+    center = kit.Part("center", FOAM)
+    xs = [0.0, WING_LE[1][0], NOTCH_X, ELEVON_X]
+    center.loft([wing_ring(x, kit.interp(WING_TE, abs(x))) for x in [-x for x in xs[:0:-1]] + xs])
+    panel = kit.Part("wing right", FOAM)
+    ends = (ELEVON_X, HALF_SPAN)
+    panel.loft([wing_ring(x, kit.interp(WING_TE, x) - ELEVON_CHORD) for x in ends])
+
+    a, b = ((x, 0.0, kit.interp(WING_TE, x) - ELEVON_CHORD) for x in ends)
+    d = math.dist(a, b)
+    base = "sim/flightmodel/controls/wing3{0}_ail1def+sim/flightmodel/controls/wing3{0}_elv1def"
+    elevon = kit.Part(
+        "elevon right",
+        ELEVON,
+        pivot=a,
+        axis=((b[0] - a[0]) / d, 0.0, (b[2] - a[2]) / d),
+        dataref=base.format("r"),
+        turn_deg=60.0,
+    )
+    rings = []
+    for x in (ELEVON_X + 1, HALF_SPAN - 1):
+        te = kit.interp(WING_TE, x)
+        corners = [(te - ELEVON_CHORD + 1, SHEET), (te, SHEET), (te, -SHEET)]
+        corners.append((te - ELEVON_CHORD + 1, -SHEET))
+        rings.append([(x, h, s) for s, h in corners])
+    elevon.loft(rings)
+
+    winglet = kit.Part("winglet right", ELEVON)
+    for sign in (1, -1):
+        rear = [(WINGLET_TE[1][1], WINGLET_H), (WINGLET_TE[0][1], 0.0)]
+        outline = [*[(s, h) for h, s in WINGLET_LE], *rear]
+        kit.plate(winglet, [(HALF_SPAN + 2.5, sign * h, s) for s, h in outline], (5.0, 0.0, 0.0))
+
+    bay, camera, motor = kit.Part("bay", PLY), kit.Part("camera", BLACK), kit.Part("motor", METAL)
+    box(bay, 40.0, -15.0, 15.0, 5.0, 195.0)
+    box(camera, 9.5, -9.5, 9.5, -8.0, 4.9)
+    cylinder(motor, 14.0, 312.0, 337.0)
+    prop = kit.Part(
+        "propeller",
+        BLACK,
+        pivot=(0.0, 0.0, PROP_S),
+        axis=(0.0, 0.0, -1.0),
+        dataref="sim/flightmodel2/engines/prop_rotation_angle_deg[0]",
+        turn_deg=360.0,
+    )
+    for side in (-1, 1):
+        blade = []
+        for r, half, twist in ((6.0, 6.0, 45.0), (45.0, 10.0, 28.0), (PROP_RADIUS, 4.0, 15.0)):
+            c, t = math.cos(math.radians(twist)), math.sin(math.radians(twist))
+            blade.append(
+                [
+                    (side * r, side * (u * half * c - v * t), PROP_S + u * half * t + v * c)
+                    for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+                ]
+            )
+        prop.loft(blade)
+    return [
+        center,
+        panel,
+        kit.mirrored(panel, "wing left"),
+        elevon,
+        kit.mirrored(elevon, "elevon left", base.format("l")),
+        winglet,
+        kit.mirrored(winglet, "winglet left"),
+        bay,
+        camera,
+        motor,
+        prop,
+    ]
+
+
+def obj_text() -> str:
+    return kit.obj_text(build(), "fpv31.png", (0.0, 0.0, CG_S))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "")
+    parser.add_argument("--out", type=Path, default=Path(__file__).parent)
+    out: Path = parser.parse_args().out
+    (out / "fpv31.obj").write_text(obj_text(), encoding="ascii", newline="\n")
+    (out / "fpv31.png").write_bytes(kit.paint_png(PALETTE))
+    (out / "FPV31 KFm-4.afl").write_text(afl_text(), encoding="ascii", newline="\n")
+    p = power()
+    print(f"wing {wing_area_mm2() / 1e4:.2f} dm2")
+    print(f"full throttle: {p.rpm:.0f} rpm, {p.shaft_w:.0f} W shaft, {p.thrust_n:.1f} N static")
+    print(f"level top speed from these estimates: {top_speed_ms():.0f} m/s")
+    at = 26.8
+    print(f"at {at} m/s: drag {level_drag_n(at):.1f} N, thrust {full_throttle_thrust_n(at):.1f} N")
+
+
+if __name__ == "__main__":
+    main()

@@ -454,7 +454,11 @@ def to_xplane(p: Point, origin: Point = (0.0, ORIGIN_H, CG_S)) -> Point:
     return ((p[0] - origin[0]) / 1000, (p[1] - origin[1]) / 1000, (p[2] - origin[2]) / 1000)
 
 
-def obj_text(parts: Sequence[Part]) -> str:
+def obj_text(
+    parts: Sequence[Part],
+    texture: str = "simple_cub.png",
+    origin: Point = (0.0, ORIGIN_H, CG_S),
+) -> str:
     vertices: list[str] = []
     commands: list[str] = []
     for part in parts:
@@ -463,14 +467,14 @@ def obj_text(parts: Sequence[Part]) -> str:
         for tri in part.visible():
             n = normal(*tri)
             for p in (tri[0], tri[2], tri[1]):  # X-Plane faces are clockwise
-                x, y, z = to_xplane(p, part.pivot) if part.pivot else to_xplane(p)
+                x, y, z = to_xplane(p, part.pivot or origin)
                 vertices.append(
                     f"VT {x:.6f} {y:.6f} {z:.6f} {n[0]:.4f} {n[1]:.4f} {n[2]:.4f} {u:.4f} 0.5"
                 )
         draw = f"TRIS {start} {len(vertices) - start}"
         commands.append(f"# {part.name}")
         if part.pivot:
-            x, y, z = to_xplane(part.pivot)
+            x, y, z = to_xplane(part.pivot, origin)
             at = f"{x:.6f} {y:.6f} {z:.6f}"
             ax = " ".join(f"{a:.6f}" for a in part.axis)
             t = part.turn_deg
@@ -478,14 +482,17 @@ def obj_text(parts: Sequence[Part]) -> str:
             commands += [
                 "ANIM_begin",
                 f"ANIM_trans {at} {at} 0 0 none",
-                f"ANIM_rotate {ax} {low:g} {t:g} {low:g} {t:g} {part.dataref}",
+                *[
+                    f"ANIM_rotate {ax} {low:g} {t:g} {low:g} {t:g} {dataref}"
+                    for dataref in part.dataref.split("+")  # mixed controls add up
+                ],
                 draw,
                 "ANIM_end",
             ]
         else:
             commands.append(draw)
     count = len(vertices)
-    lines = ["A", "800", "OBJ", "", "TEXTURE simple_cub.png", f"POINT_COUNTS {count} 0 0 {count}"]
+    lines = ["A", "800", "OBJ", "", f"TEXTURE {texture}", f"POINT_COUNTS {count} 0 0 {count}"]
     lines += ["", *vertices, ""]
     for i in range(0, count - count % 10, 10):
         lines.append("IDX10 " + " ".join(str(k) for k in range(i, i + 10)))
@@ -508,9 +515,9 @@ def png_bytes(width: int, height: int, rows: Sequence[bytes]) -> bytes:
     )
 
 
-def paint_png() -> bytes:
+def paint_png(palette: Sequence[tuple[int, int, int]] = PALETTE) -> bytes:
     """Eight vertical swatches, one per palette colour."""
-    colors = [*PALETTE, *[(255, 255, 255)] * (8 - len(PALETTE))]
+    colors = [*palette, *[(255, 255, 255)] * (8 - len(palette))]
     row = b"".join(bytes(c) * 16 for c in colors)
     return png_bytes(128, 128, [row] * 128)
 
