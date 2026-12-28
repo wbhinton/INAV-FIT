@@ -58,10 +58,17 @@ X-Plane 11.55r2 with the same Surfwing, FC on rc2 and the normal setup. Its resu
 - **Suite `xplane11-rig`: 6 of 6 INVALID**, stopped in the takeoff roll at 30 deg off the runway heading. The Surfwing swerves left under power in X-Plane 12 too (29 deg at liftoff in `takeoff-20261228-080631`). Less throttle (1700, 1550) and a full yaw stick did not help: INAV passes on 15 % rudder. New option `--max-swerve`, 45 in this suite; the default stays 30.
 - **It is much faster there:** 43.7 m/s at 1600 us against 32.0 in X-Plane 12 (E0 sweeps `takeoff-20261228-102808` and `takeoff-20261217-111507`). The harness's 40 m/s limit for T0 stopped the first full takeoff; option `--max-tas`. For the same speeds the new variant `xplane11-surfwing` lowers the cruise and minimum throttle (1320 and 1130). Applied for the second try below.
 - **Second try with `xplane11-surfwing`** (`xplane11-rig-20261228-103049`, `2026-12-28-skystarsf722hdpro-7.txt`): TC-000 PASS once, then two rig errors. X-Plane 11's `reset_flight` had put the aircraft on the other runway end, 1511 m away; the harness refused to fly. The harness now names the start itself (UDP `PREL`: GE99, runway 05), tried live from that end. The FC is back on the normal setup (`-8.txt`). Suite `xplane11-flights` is ready for the flights after that.
+- **Third try, FC on `2026-12-28-skystarsf722hdpro-9.txt`** (rc2, `xplane11-surfwing`):
+  - `xplane11-rig-20261228-103732`: TC-000 and TC-002 3 of 3 each.
+  - `xplane11-flights-20261228-104602`, TC-001: 3 of 3. Overshoot after the turn onto WP4-WP5 1.6 to 1.8 m, against 7.4 to 9.4 m in three rc2 flights in X-Plane 12. Mean speed on the long legs is the same (30.1 and 30.5 m/s, one flight each), but the turn runs 44 to 45 m wide instead of 57 to 58, so the turns differ. The newer INAV base has not flown there.
+  - TC-101: 1 PASS, 1 INVALID, 1 rig error. TC-206 with its warm-up: 3 of 4 flights INVALID. In the complete TC-206 flight INAV got home and landed but never disarmed, 290 s after the stop (PR-007, as on rc2 in X-Plane 12). The other two were cut off as the aircraft stopped, so they say nothing about the disarm.
+  - All four landings that came to a stop with a grade ended 8.5 to 12.7 m off the centreline as graded, with X-Plane 12's runway in the grader (1.1 to 1.5 m of it is that).
+- **Open: X-Plane 11 dropouts.** Four flights aborted on "no X-Plane truth" for over 0.5 s, and the rig error was X-Plane not answering. X-Plane's clock lost about 0.4 to 1.6 s against the PC's each time, so it seems to have frozen briefly and then gone on. First at 11:07, after ten good flights and about 50 min. Cause unknown: no file written, no Windows event at those times; one idle minute afterwards had no gap over 17 ms. The timeout stays at 0.5 s.
+- The FC is back on the normal setup (`-10.txt`, same as `-6.txt` apart from `gyro_zero`).
 - **Wind at the runway:** with 5 m/s set down to the ground, 0.9 m/s at the parked aircraft, against 2.1 in X-Plane 12. That changes TC-206.
 - Models added for later: the 2018 Surfwing and the Penguin to X-Plane 12, our Surfwing to X-Plane 11. Not loaded yet, except the last.
 
-Next: the owner's review of PR-004, PR-005 and PR-007. In X-Plane 11 with `xplane11-surfwing`: TC-000, TC-002, TC-001, then TC-101 and TC-206. In X-Plane 12: TC-001 on the build without #12076.
+Next: the owner's review of PR-004, PR-005 and PR-007. In X-Plane 11 with `xplane11-surfwing`: find the dropouts, then TC-101 and TC-206 again. In X-Plane 12: TC-001 on the build without #12076.
 
 ## 2026-12-27: G1 tests flown again on the current baseline
 
