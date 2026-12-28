@@ -66,8 +66,8 @@ def test_each_elevon_follows_roll_and_pitch():
 
 def test_section_returns_the_cfd_values_and_is_symmetrical():
     for alpha, cl, cd, cm in fpv31.SECTION:
-        assert fpv31.section(alpha) == pytest.approx((cl, cd, cm))
-        assert fpv31.section(-alpha) == pytest.approx((-cl, cd, -cm))
+        assert fpv31.section(alpha) == pytest.approx((cl, cd + fpv31.EXTRA_CD, cm))
+        assert fpv31.section(-alpha) == pytest.approx((-cl, cd + fpv31.EXTRA_CD, -cm))
 
 
 def test_airfoil_file_has_x_planes_layout():
@@ -85,8 +85,12 @@ def test_airfoil_file_has_x_planes_layout():
 
 def test_level_drag_matches_the_performance_study():
     # CAD/aero/perf: 43 W at 16 m/s and 72 W at 20 m/s, at 50 % propulsive efficiency.
-    assert fpv31.level_drag_n(16) * 16 / 0.5 == pytest.approx(43, abs=1)
-    assert fpv31.level_drag_n(20) * 20 / 0.5 == pytest.approx(72, abs=1.5)
+    assert fpv31.level_drag_n(16, 0.0) * 16 / 0.5 == pytest.approx(43, abs=1)
+    assert fpv31.level_drag_n(20, 0.0) * 20 / 0.5 == pytest.approx(72, abs=1.5)
+
+
+def test_top_speed_is_the_one_the_owner_measured():
+    assert fpv31.top_speed_ms() == pytest.approx(fpv31.TOP_SPEED_MS, abs=0.4)
 
 
 def test_no_propeller_beats_momentum_theory():

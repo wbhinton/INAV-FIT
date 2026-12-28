@@ -46,18 +46,25 @@ I_ROLL, I_PITCH, I_YAW = 0.0090, 0.0096, 0.0185
 
 # --- Power: owner's 2306 2450 kV motor with a 7x6 -------------------------------------------
 MOTOR_KV = 2450.0
-BATTERY_V = 14.8
+BATTERY_V = 11.1  # 3S, as the owner flew it
 PROP_RADIUS = 7 * 25.4 / 2
 PROP_PITCH = 6 * 25.4
 PROP_S = 345.0
-LOADED_RPM_RATIO = 0.55  # ESTIMATE: about 550 W at the battery at full throttle
-PROP_CT, PROP_CP = 0.10, 0.05  # ESTIMATE: static coefficients
+RESISTANCE_OHM = 0.08  # ESTIMATE: battery, ESC and motor together
+IDLE_A = 1.0  # ESTIMATE
+PROP_CT, PROP_CP = 0.10, 0.05  # ESTIMATE: static thrust and power coefficients
 ZERO_THRUST_J = 1.15 * PROP_PITCH / (2 * PROP_RADIUS)  # ESTIMATE: advance ratio with no thrust
 
 THROW_DEG = 30.0  # owner: about the most an elevon moves
 # INAV's flying-wing mixer gives roll and pitch half of the servo travel each, so either axis
 # alone moves the elevons 15 deg and both together 30.
 AXIS_THROW_DEG = THROW_DEG / 2
+
+# Owner: about 60 mph by GPS, level, full throttle, on 3S. The study's drag gives 35 m/s with this
+# motor, so the difference is spread over the wing as extra section drag. It holds the error of the
+# power estimates too: 0.06 to 0.10 ohm moves it between 0.046 and 0.025.
+TOP_SPEED_MS = 26.8
+EXTRA_CD = 0.034
 
 FITTINGS_DRAG_CM2 = 24.0  # ESTIMATE from CAD/aero/perf: bay, cameras, motor, linkages
 # Trimmed level flight, beveled leading edge, CAD/aero/perf: speed m/s, CD.
@@ -115,32 +122,34 @@ def gyration_mm(inertia: float) -> float:
 
 
 # --- Power and speed ------------------------------------------------------------------------
-def power() -> kit.Power:
-    """Full throttle, standing still, at sea level."""
-    rpm = MOTOR_KV * BATTERY_V * LOADED_RPM_RATIO
-    n, d = rpm / 60, 2 * PROP_RADIUS / 1000
-    return kit.Power(
-        rpm,
-        PROP_CT * RHO * n**2 * d**4,
-        PROP_CP * RHO * n**3 * d**5,
-        n * PROP_PITCH / 1000,
-    )
+def power(speed_ms: float = 0.0) -> kit.Power:
+    """Full throttle at sea level: the rpm at which motor and propeller torque balance."""
+    d = 2 * PROP_RADIUS / 1000
+    newton_metre_per_a = 60 / (2 * math.pi * MOTOR_KV)
+
+    def coefficients(n: float) -> tuple[float, float]:
+        j = min(speed_ms / (n * d) / ZERO_THRUST_J, 1.0)
+        return PROP_CT * (1 - j), PROP_CP * (1 - 0.55 * j**2)  # ESTIMATE: usual shapes
+
+    low, high = 10.0, MOTOR_KV * BATTERY_V / 60
+    for _ in range(60):
+        n = (low + high) / 2
+        torque = coefficients(n)[1] * RHO * n**2 * d**5 / (2 * math.pi)
+        current = torque / newton_metre_per_a + IDLE_A
+        faster = (BATTERY_V - current * RESISTANCE_OHM) * MOTOR_KV / 60 > n
+        low, high = (n, high) if faster else (low, n)
+    ct, cp = coefficients(n)
+    return kit.Power(n * 60, ct * RHO * n**2 * d**4, cp * RHO * n**3 * d**5, n * PROP_PITCH / 1000)
 
 
-def level_drag_n(speed_ms: float) -> float:
-    return 0.5 * RHO * speed_ms**2 * wing_area_mm2() / 1e6 * kit.interp(LEVEL_CD, speed_ms)
+def level_drag_n(speed_ms: float, extra_cd: float = EXTRA_CD) -> float:
+    cd = kit.interp(LEVEL_CD, speed_ms) + extra_cd
+    return 0.5 * RHO * speed_ms**2 * wing_area_mm2() / 1e6 * cd
 
 
-def full_throttle_thrust_n(speed_ms: float) -> float:
-    """Straight line from the static thrust to none at ZERO_THRUST_J, at constant rpm."""
-    p = power()
-    top = ZERO_THRUST_J * p.rpm / 60 * 2 * PROP_RADIUS / 1000
-    return p.thrust_n * max(0.0, 1 - speed_ms / top)
-
-
-def top_speed_ms() -> float:
+def top_speed_ms(extra_cd: float = EXTRA_CD) -> float:
     speed = 10.0
-    while full_throttle_thrust_n(speed) > level_drag_n(speed):
+    while power(speed).thrust_n > level_drag_n(speed, extra_cd):
         speed += 0.1
     return speed
 
@@ -160,6 +169,7 @@ def section(alpha: float) -> tuple[float, float, float]:
     a = abs(alpha)
     last = SECTION[-1][0]
     computed = [kit.interp([(row[0], row[k]) for row in SECTION], a) for k in (1, 2, 3)]
+    computed[1] += EXTRA_CD
     share = min(max((a - last) / (PLATE_FROM_DEG - last), 0.0), 1.0)
     cl, cd, cm = (c + (p - c) * share for c, p in zip(computed, plate(a), strict=True))
     return (cl, cd, cm) if alpha >= 0 else (-cl, cd, -cm)
@@ -179,7 +189,8 @@ def afl_text() -> str:
     top.append((0.75, 0.0))
     points = [*top, *[(x, -y) for x, y in reversed(top)]]
     slope = SECTION[2][1] / SECTION[2][0]
-    knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9, SECTION[0][2], 0.0,
+    knobs = [SECTION_RE, slope, 0.0, -8.0, 8.0, 5.0, 1.4, 1.3, 0.0, 1.4, 0.9,
+             SECTION[0][2] + EXTRA_CD, 0.0,
              0.03, 2.4, 0.0, 0.0, 0.0, 0.0, -6.0, 6.0, 0.08, 0.0, 0.0, -0.08]  # fmt: skip
     rows = [(a, *section(a)) for a in alphas()]
     lines = ["I", "1110 Version", "1234 device type code", f"{t:.6f}", "0.850000"]
@@ -296,9 +307,7 @@ def main() -> None:
     p = power()
     print(f"wing {wing_area_mm2() / 1e4:.2f} dm2")
     print(f"full throttle: {p.rpm:.0f} rpm, {p.shaft_w:.0f} W shaft, {p.thrust_n:.1f} N static")
-    print(f"level top speed from these estimates: {top_speed_ms():.0f} m/s")
-    at = 26.8
-    print(f"at {at} m/s: drag {level_drag_n(at):.1f} N, thrust {full_throttle_thrust_n(at):.1f} N")
+    print(f"level top speed: {top_speed_ms():.1f} m/s, {top_speed_ms(0.0):.1f} without EXTRA_CD")
 
 
 if __name__ == "__main__":

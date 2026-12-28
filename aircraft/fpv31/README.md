@@ -18,16 +18,16 @@ To make the aircraft, save a blank one in Plane Maker **11** (X-Plane 12 opens v
 - **Shape:** the owner's CAD, through its AVL model. Standard winglets, beveled leading edge.
 - **Weight:** 564 g weighed without the battery, plus 155 g assumed for a 4S 1300. The inertias rest on estimated positions of the parts.
 - **Section:** the owner's 2D CFD of the beveled, stepped section at Re 310k, 0 to 8 deg. Beyond that, an estimated stalled flat plate.
-- **Power:** 2306 2450 kV motor, 7x6 propeller. Rpm, thrust and power are estimates.
+- **Power:** 2306 2450 kV motor, 7x6 propeller, 3S. Rpm, thrust and power come from estimated resistance and propeller coefficients.
+- **Top speed:** the owner measured about 60 mph (26.8 m/s) by GPS, level at full throttle on 3S. The performance study's drag would give 35 m/s, so the section carries extra drag (`EXTRA_CD`) that makes up the difference: about twice the study's total at that speed. A square instead of a beveled leading edge would explain some 0.02 to 0.03 of it.
 - **Elevons:** 30 deg at most, half from roll and half from pitch, as INAV's flying-wing mixer shares them.
 - **Drag of the bay, cameras and motor:** 24 cm2, estimated in the owner's performance study.
 
 ## Not like the real aircraft
 
 - It stands on three small wheels, not drawn, because the rig takes off from a runway. The real one is hand-launched and lands on its belly.
-- **Top speed does not fit yet:** these estimates give about 36 m/s at full throttle; the owner has seen about 60 mph (27 m/s).
 - The bay is a plain box in the 3D object.
 
 ## Checks to make once it flies
 
-Against the owner's calculations (`CAD/aero/perf`, `CAD/aero/avl`), not flight data: wing stall from about 9.5 m/s; 43 W at 16 m/s and 72 W at 20 m/s with 50 % propulsive efficiency; elevons 1 to 4 deg up in level flight; a 1.3 Hz Dutch roll that is neutral at 16 m/s and grows at 12 m/s.
+Against flight: 26.8 m/s level at full throttle. Against the owner's calculations (`CAD/aero/perf`, `CAD/aero/avl`): wing stall from about 9.5 m/s; elevons 1 to 4 deg up in level flight; a 1.3 Hz Dutch roll that is neutral at 16 m/s and grows at 12 m/s.
