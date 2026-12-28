@@ -5,8 +5,10 @@ What an INAV developer needs to see a defect and check its fix without our test 
 | File | What it is |
 | --- | --- |
 | `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in under a minute |
-| `pr004-output-rc2.txt`, `pr004-output-patched.txt` | What it printed on our FC before and after the fix, 26 Dec 2026 |
+| `pr004-output-rc2.txt`, `pr004-output-patched.txt` | What it printed on our FC before and after the fix, 26 Dec 2026: rounds 1 to 5, before rounds 6 and 7 and the check for repeated waypoints were added |
 | `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
+| `pr007-fix.patch` | Candidate fix for [PR-007](../PR-007-disarm-on-frozen-wind.md), same base, **not flown yet** |
+| `pr007_replay.py`, `pr007-replay-output.txt` | Its landing rule replayed over our logged flights (needs our run logs, not in git) |
 | `pr005-fix.patch` | Fix for [PR-005](../PR-005-landing-skips-final-approach.md), same base, flown 26 Dec 2026: 7 of 7 landings that needed it. There is no bench script: it takes a landing in HITL |
 
 ## Run the script

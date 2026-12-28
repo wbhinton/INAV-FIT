@@ -83,12 +83,13 @@ resetFwAutolandApproach(fwAppraochStartIdx + mmIdx);
 | The next mission's record goes too | On the last waypoint the count goes up first, and the record is cleared after | The record is chosen first, then the count goes up |
 | The ninth upload clears everything | 8 + 9 = 17 is past the end of the list, and `resetFwAutolandApproach()` takes any number outside the list as "clear all" | A mission without a record clears nothing |
 | Waypoints 0 and 255 clear a record | They set home or a target position and are not part of a mission, but the last line runs for them as well | They clear nothing |
+| A last waypoint sent twice counts the mission twice | `setWaypoint()` ignores the repeat, the count does not | A waypoint that is not newer than the last one handled clears and counts nothing |
 
 An upload of several missions still works: its waypoints are numbered straight through, so waypoint 1 comes only once, and each "last" flag moves on to the next record.
 
 Not changed: INAV refuses new waypoints while a mission is being flown, but the approach record is cleared all the same. That is from reading the source, not tested.
 
-Not cured: if the last waypoint of a mission is sent twice, the count goes up twice and the next mission's record is cleared (9 after a single mission). The old code does the same. Found on 26 Dec 2026 by running both versions of the logic on the PC, not tried on the FC.
+The last row was added on 28 Dec 2026 (owner's decision), as a second commit, `f2138323b`. INAV's unit tests pass, and the new test fails with the check taken out. The firmware builds without warnings. **Not yet run on the FC:** the results below are from the first commit, `ffb2d2c54`. The script has two new rounds for it, 6 and 7.
 
 ### On the FC
 
@@ -101,5 +102,6 @@ Limits: one board, one flight. The script's "before" run was on rc2, not on an u
 
 ## Next steps
 
-1. Owner: review the patch with [PR-004-walkthrough.md](PR-004-walkthrough.md), and decide about a last waypoint sent twice.
-2. No pull request to the official INAV repository (owner, 26 Dec 2026). The text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md) is kept as a record. No existing report was found on 26 Dec 2026.
+1. Owner: review the patch with [PR-004-walkthrough.md](PR-004-walkthrough.md).
+2. Run the script on the FC with the patch as it is now (needs the owner's OK to flash).
+3. No pull request to the official INAV repository (owner, 26 Dec 2026). The text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md) is kept as a record. No existing report was found on 26 Dec 2026.

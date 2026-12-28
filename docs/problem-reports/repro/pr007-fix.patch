@@ -1,0 +1,165 @@
+diff --git a/src/main/navigation/navigation_fixedwing.c b/src/main/navigation/navigation_fixedwing.c
+index 8b781c165..e0d5b270f 100755
+--- a/src/main/navigation/navigation_fixedwing.c
++++ b/src/main/navigation/navigation_fixedwing.c
+@@ -49,6 +49,7 @@
+ 
+ #include "navigation/navigation.h"
+ #include "navigation/navigation_fixedwing_autospeed_logic.h"
++#include "navigation/navigation_fixedwing_landing_logic.h"
+ #include "navigation/navigation_fixedwing_turn_math.h"
+ #include "navigation/navigation_private.h"
+ 
+@@ -1873,13 +1874,24 @@ bool isFixedWingLandingDetected(void)
+     static timeMs_t fwLandingTimerStartAt;
+     static int16_t fwLandSetRollDatum;
+     static int16_t fwLandSetPitchDatum;
++    static float fwLandSetAirspeedDatum;
+     const float sensitivity = navConfig()->general.land_detect_sensitivity / 5.0f;
+ 
+     const timeMs_t currentTimeMs = millis();
+ 
++    // On an estimated GPS fix velXY rests on a wind measured at height: use a working pitot instead, but only with the motor off
++    bool useAirspeed = false;
++    float airspeed = 0.0f;
++#if defined(USE_GPS_FIX_ESTIMATION) && defined(USE_PITOT)
++    if (STATE(GPS_ESTIMATED_FIX) && STATE(NAV_MOTOR_STOP_OR_IDLE) && pitotIsValidForAirspeed(false)) {
++        useAirspeed = true;
++        airspeed = getAirspeedEstimate();
++    }
++#endif
++
+     // Check horizontal and vertical velocities are low (cm/s)
+     bool velCondition = fabsf(navGetCurrentActualPositionAndVelocity()->vel.z) < (50.0f * sensitivity) &&
+-                        ( posControl.actualState.velXY < (100.0f * sensitivity));
++                        navFwLandingSpeedIsLow(useAirspeed, posControl.actualState.velXY, airspeed, pidProfile()->fixedWingReferenceAirspeed, sensitivity);
+     // Check angular rates are low (degs/s)
+     bool gyroCondition = averageAbsGyroRates() < (2.0f * sensitivity);
+     DEBUG_SET(DEBUG_LANDING, 2, velCondition);
+@@ -1891,6 +1903,7 @@ bool isFixedWingLandingDetected(void)
+         if (!fixAxisCheck) {        // capture roll and pitch angles to be used as datums to check for absolute change
+             fwLandSetRollDatum = attitude.values.roll;  //0.1 deg increments
+             fwLandSetPitchDatum = attitude.values.pitch;
++            fwLandSetAirspeedDatum = airspeed;
+             fixAxisCheck = true;
+             fwLandingTimerStartAt = currentTimeMs;
+         } else {
+@@ -1899,11 +1912,13 @@ bool isFixedWingLandingDetected(void)
+             bool isPitchAxisStatic = ABS(fwLandSetPitchDatum - attitude.values.pitch) < angleLimit;
+             DEBUG_SET(DEBUG_LANDING, 6, isRollAxisStatic);
+             DEBUG_SET(DEBUG_LANDING, 7, isPitchAxisStatic);
+-            if (isRollAxisStatic && isPitchAxisStatic) {
++            bool isSpeedSteady = navFwLandingSpeedIsSteady(useAirspeed, fwLandSetAirspeedDatum, airspeed, sensitivity);
++            if (isRollAxisStatic && isPitchAxisStatic && isSpeedSteady) {
+                 /* Probably landed, low horizontal and vertical velocities and no axis rotation in Roll and Pitch
+                  * Conditions need to be held for fixed safety time + optional extra delay.
+-                 * Fixed time increased if velocities invalid to provide extra safety margin against false triggers */
+-                const uint16_t safetyTime = posControl.flags.estAltStatus == EST_NONE || posControl.flags.estVelStatus == EST_NONE ? 5000 : 1000;
++                 * Fixed time increased if velocities invalid to provide extra safety margin against false triggers,
++                 * and with airspeed, so that a slow roll out shows as a change of speed */
++                const uint16_t safetyTime = useAirspeed || posControl.flags.estAltStatus == EST_NONE || posControl.flags.estVelStatus == EST_NONE ? 5000 : 1000;
+                 timeMs_t safetyTimeDelay = safetyTime + navConfig()->general.auto_disarm_delay;
+                 return currentTimeMs - fwLandingTimerStartAt > safetyTimeDelay;
+             } else {
+diff --git a/src/main/navigation/navigation_fixedwing_landing_logic.h b/src/main/navigation/navigation_fixedwing_landing_logic.h
+new file mode 100644
+index 000000000..d2617f87a
+--- /dev/null
++++ b/src/main/navigation/navigation_fixedwing_landing_logic.h
+@@ -0,0 +1,54 @@
++/*
++ * This file is part of INAV.
++ *
++ * INAV is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * INAV is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with INAV.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#pragma once
++
++#include <math.h>
++#include <stdbool.h>
++
++/*
++ * Speed checks of the fixed wing landing detector. All speeds in cm/s.
++ *
++ * On an estimated GPS fix the ground speed is airspeed plus the wind measured
++ * before GPS was lost. The wind at the ground is usually weaker, so that speed
++ * can pass through zero while the aircraft still rolls, and stay well above
++ * zero once it stands. With a working pitot the airspeed is used instead: too
++ * low to fly, and no longer changing. At rest it is the surface wind, which is
++ * unknown, so its value alone does not tell standing from rolling.
++ */
++static inline bool navFwLandingSpeedIsLow(
++    const bool useAirspeed,
++    const float groundSpeed,
++    const float airspeed,
++    const float referenceAirspeed,
++    const float sensitivity)
++{
++    if (useAirspeed) {
++        // At half the cruise speed a wing has a quarter of the lift
++        return airspeed < 0.5f * referenceAirspeed;
++    }
++    return groundSpeed < 100.0f * sensitivity;
++}
++
++static inline bool navFwLandingSpeedIsSteady(
++    const bool useAirspeed,
++    const float airspeedDatum,
++    const float airspeed,
++    const float sensitivity)
++{
++    return !useAirspeed || fabsf(airspeed - airspeedDatum) < 100.0f * sensitivity;
++}
+diff --git a/src/test/unit/navigation_fixedwing_landing_logic_unittest.cc b/src/test/unit/navigation_fixedwing_landing_logic_unittest.cc
+new file mode 100644
+index 000000000..166e63479
+--- /dev/null
++++ b/src/test/unit/navigation_fixedwing_landing_logic_unittest.cc
+@@ -0,0 +1,36 @@
++#include <gtest/gtest.h>
++
++extern "C" {
++#include "navigation/navigation_fixedwing_landing_logic.h"
++}
++
++static const float REFERENCE = 1500.0f;
++
++TEST(NavigationFixedWingLandingLogicTest, GroundSpeedDecidesWithGps)
++{
++    EXPECT_TRUE(navFwLandingSpeedIsLow(false, 99.0f, 2000.0f, REFERENCE, 1.0f));
++    EXPECT_FALSE(navFwLandingSpeedIsLow(false, 101.0f, 0.0f, REFERENCE, 1.0f));
++    EXPECT_TRUE(navFwLandingSpeedIsLow(false, 199.0f, 0.0f, REFERENCE, 2.0f));
++    EXPECT_TRUE(navFwLandingSpeedIsSteady(false, 0.0f, 2000.0f, 1.0f));
++}
++
++TEST(NavigationFixedWingLandingLogicTest, StandingInWeakerWindThanEstimatedIsALanding)
++{
++    // 2.1 m/s at the runway, 5 m/s estimated at height: ground speed reads 2.9 m/s at rest
++    EXPECT_TRUE(navFwLandingSpeedIsLow(true, 290.0f, 210.0f, REFERENCE, 1.0f));
++    EXPECT_TRUE(navFwLandingSpeedIsSteady(true, 210.0f, 230.0f, 1.0f));
++}
++
++TEST(NavigationFixedWingLandingLogicTest, RollingWithEstimatedGroundSpeedNearZeroIsNotALanding)
++{
++    // The estimate reads 0.3 m/s at a true 3.1 m/s; the airspeed is still falling
++    EXPECT_TRUE(navFwLandingSpeedIsLow(true, 30.0f, 530.0f, REFERENCE, 1.0f));
++    EXPECT_FALSE(navFwLandingSpeedIsSteady(true, 660.0f, 530.0f, 1.0f));
++}
++
++TEST(NavigationFixedWingLandingLogicTest, SteadyFlightIsNotALanding)
++{
++    // Headwind as strong as the airspeed: no ground speed, but flying
++    EXPECT_FALSE(navFwLandingSpeedIsLow(true, 0.0f, 1400.0f, REFERENCE, 1.0f));
++    EXPECT_FALSE(navFwLandingSpeedIsLow(true, 0.0f, 750.0f, REFERENCE, 1.0f));
++}

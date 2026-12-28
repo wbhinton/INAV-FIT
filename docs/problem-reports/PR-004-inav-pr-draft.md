@@ -27,6 +27,7 @@ INAV Configurator hides this, because it sends all 17 approaches again after eac
 - Waypoint 1 starts the count again.
 - The approach is chosen before the count goes up, so the last waypoint of a mission clears its own slot, not the next one.
 - Waypoints 0 and 255, and missions beyond the ninth, clear nothing.
+- A waypoint sent again, for example after a lost reply, is not counted twice. `setWaypoint()` ignores it too.
 
 The choice is now a small function in `navigation_waypoint_logic.h`, so that it can be unit-tested. Uploads of several missions still use one slot per mission.
 
@@ -49,10 +50,10 @@ Several missions in one upload:
 | 9 missions | 0 to 16 | 8 to 16 |
 
 - The script needs only Python, pyserial and an FC on USB, and saves nothing: (link to `pr004_approach_wipe.py`)
-- Three new unit tests. They fail with the old logic.
+- Four new unit tests. Three fail with the old logic, the fourth without the check for repeated waypoints.
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 - One HITL flight in X-Plane 12: a five-waypoint mission, then RTH and autoland on the configured approach.
 
-Not tested: a real aircraft and other boards. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
+Not tested: a real aircraft and other boards. The bench and HITL results are from before the check for repeated waypoints was added (to be run again). The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

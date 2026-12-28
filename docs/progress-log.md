@@ -2,6 +2,18 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-28: PR-004 closed its gap, first fix for PR-007
+
+Work on the PC only: nothing was written to the FC, no flights.
+
+- **PR-004: a last waypoint sent twice is no longer counted twice** (owner's decision). Second commit `f2138323b`, a fourth unit test, and rounds 6 and 7 in the reproduction script. Not yet run on the FC.
+- **PR-007: candidate fix**, commit `6d15bb127`: without GPS, with the motor off and a working pitot, the landing detector uses a low and steady airspeed instead of the estimated ground speed. Not flown.
+- **Replayed over 344 logged flights** (`repro/pr007_replay.py`): no trigger in the air or while rolling, and 6.3 to 6.8 s after the stop in the six landings that were never disarmed. A rule on attitude alone would have triggered in the air in 145 flights.
+- Both firmwares build without warnings: `runs/firmware/pr004-f2138323b.hex` and `pr007-6d15bb127.hex` (not in git). INAV's unit tests pass on both, except the DroneCAN programs that do not compile here.
+- The review booklet of 27 Dec shows PR-004 without the second commit, and PR-007 without a fix.
+
+Next: with the owner's OK, flash each build in turn, run the PR-004 script, and fly TC-206 with and without the PR-007 patch.
+
 ## 2026-12-27: G1 tests flown again on the current baseline
 
 The G1 tests not yet reflown since the pitot type (D-053) and the landing angle (D-057) changed, plus TC-202. New suite `g1-regression`, run `g1-regression-20261227-143453`, calm air, rc2, FC on `2026-12-26-skystarsf722hdpro-28.txt` (checked first). 23 flights, no rig errors, none INVALID.

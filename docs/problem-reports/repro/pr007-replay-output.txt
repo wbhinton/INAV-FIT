@@ -1,0 +1,11 @@
+344 flights
+attitude  triggers 175, in the air 145, moving over 0.5 m/s 166
+patch     triggers   6, in the air   0, moving over 0.5 m/s   0
+
+Flights home without GPS, patch rule (the log ends at INAV's own disarm):
+  takeoff-20261224-131655  ground, 6.8 s after the stop
+  takeoff-20261224-132614  ground, 6.8 s after the stop
+  takeoff-20261224-133533  ground, 6.5 s after the stop
+  takeoff-20261224-174004  ground, 6.3 s after the stop
+  takeoff-20261224-193758  ground, 6.6 s after the stop
+  takeoff-20261225-135743  ground, 6.6 s after the stop
