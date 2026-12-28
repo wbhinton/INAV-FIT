@@ -1,0 +1,18 @@
+# TC-203 in X-Plane 11 with the drift 6.5 s later than in the test case (D-059).
+# The mission runs later there. INAV switches to WP5 about 73 s after T0, in
+# X-Plane 12 about 66.5 s. The drift has to end about 3.5 s after that switch,
+# in the turn, as it does in X-Plane 12 (PR-002). Needs the variant xplane11-surfwing.
+# Does not count for TC-203.
+[suite]
+name = "xplane11-drift"
+run_timeout_s = 900
+max_rig_errors = 2
+args = ["--wind", "0", "--max-swerve", "45"]
+
+[[run]]
+test = "TC-203"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-drift@46.5+30:2,309.6"]
+graders = ["fault"]
+report = ["mission", "landing"]
