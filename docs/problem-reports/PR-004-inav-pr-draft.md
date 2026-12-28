@@ -54,6 +54,6 @@ Several missions in one upload:
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 - One HITL flight in X-Plane 12: a five-waypoint mission, then RTH and autoland on the configured approach.
 
-Not tested: a real aircraft and other boards. The bench and HITL results are from before the check for repeated waypoints was added (to be run again). The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
+Not tested: a real aircraft and other boards. The HITL flight is from before the check for repeated waypoints was added; the bench results are with it. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

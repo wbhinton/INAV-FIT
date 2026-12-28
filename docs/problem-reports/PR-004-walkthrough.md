@@ -193,7 +193,7 @@ If a tool gets no reply to a waypoint, it may send it again. For most waypoints 
 
 So with the first patch mission 2's approach was lost, although only mission 1 was uploaded. In an upload of several missions, every record after the repeat was off by one.
 
-I ran these messages through all three versions on the PC. I have not tried it on the FC, and I do not know which tools send waypoints again.
+I ran these messages through all three versions on the PC, and the current patch on the FC as well (28 Dec 2026, rounds 6 and 7 of the script: right in all six uploads). I do not know which tools send waypoints again.
 
 | Option | For | Against |
 | --- | --- | --- |

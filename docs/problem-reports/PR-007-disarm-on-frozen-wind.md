@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Cause confirmed in a blackbox log on 25 Dec 2026 for the early disarm; the missing disarm follows from the same numbers but was not logged. Candidate fix written on 28 Dec 2026, not flown. Not reported upstream |
+| Status | Cause confirmed in a blackbox log on 25 Dec 2026 for the early disarm; the missing disarm follows from the same numbers but was not logged. Candidate fix written and flown on 28 Dec 2026: 3 of 3 landings disarmed after the stop. Not reported upstream |
 | Found | 24 Dec 2026, TC-206 in 5 m/s of headwind |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, `inav_allow_gps_fix_estimation = ON` |
-| Affects | TC-206: fails on the disarm in all eight landings in this wind |
+| Affects | TC-206: fails on the disarm in all eleven landings on rc2 in this wind |
 
 ## What happens
 
-GPS is lost for good, INAV flies home on its estimated position and lands. Of eight landings, INAV disarmed in six while the aircraft was still rolling, and in two it never did, although the aircraft stood still (for 5 minutes in `takeoff-20261225-135743`). With GPS the same landing is disarmed 2 to 3 s after the stop.
+GPS is lost for good, INAV flies home on its estimated position and lands. Of eight landings, INAV disarmed in six while the aircraft was still rolling, and in two it never did, although the aircraft stood still (for 5 minutes in `takeoff-20261225-135743`). With GPS the same landing is disarmed 2 to 3 s after the stop. Three more landings on rc2 on 28 Dec: one disarmed at 3.4 m/s, two never.
 
 ## Evidence
 
@@ -37,7 +37,7 @@ Read at `f1cd5c6f`:
 
 Any fixed-wing autoland on an estimated position where the wind measured at height differs from the wind at the ground by more than 1 m/s. That is normal in real wind.
 
-## Candidate fix (28 Dec 2026, not flown yet)
+## Candidate fix (28 Dec 2026)
 
 [`repro/pr007-fix.patch`](repro/pr007-fix.patch), commit `6d15bb127` on the local branch `fix-estimated-fix-landing`, base `3b49f08`. Private, like the other fixes.
 
@@ -57,6 +57,25 @@ What the replay cannot show: the landings INAV disarmed early, because their log
 
 Tested on the PC: four new unit tests and INAV's others pass, except the DroneCAN programs that do not compile here. They cover the speed checks, not the detector around them. The firmware builds without warnings.
 
+### Flown on the bench, 28 Dec 2026
+
+Suite `gps-loss-headwind` (a warm-up with GPS, then TC-206 three times) on the patched build and then on rc2, same settings and same wind (5 m/s at height, 2.1 m/s at the runway). Patched build: SHA-256 of the hex `5ed5faa0658873185ec68072ccf10ec6dc699bde1830fdce9b2edfff6ddaae92`, `configs/applied/2026-12-28-skystarsf722hdpro-2.txt`.
+
+| Firmware | Run | TC-206 | INAV's disarm |
+| --- | --- | --- | --- |
+| Patch | `takeoff-20261228-064653` | PASS | 6.7 s after the stop |
+| Patch | `takeoff-20261228-065203` | PASS | 4.4 s after the stop |
+| Patch | `takeoff-20261228-065707` | PASS | 6.7 s after the stop |
+| rc2 | `takeoff-20261228-074532` | FAIL | never |
+| rc2 | `takeoff-20261228-075007` | FAIL | still rolling at 3.4 m/s |
+| rc2 | `takeoff-20261228-080010` | FAIL | never |
+
+- **The second patched landing shows the margin.** The aircraft crept to its stop, and the 6 s count began while it still rolled at about 1 m/s. An aircraft that rolls on at a steady walking pace would be disarmed while moving.
+- **With GPS nothing changed at the landing:** TC-101 three times and TC-001 three times (suite `landing-fix`), all six disarmed 2.8 to 2.9 s after the stop.
+- TC-001 failed one of its three on cross-track, a check that has nothing to do with the landing: see the progress log of 28 Dec.
+- "Before" is rc2, not the unpatched base `3b49f08`: that build was flashed but not flown. The detector is the same in both apart from how a pitot is judged valid.
+- One airframe, one runway, one wind. Results on a patched build do not count for TC-206 (D-056).
+
 Known limits:
 
 - **No pitot, or `VIRTUAL`:** unchanged, so the aircraft may still not be disarmed. Without airspeed there is nothing safe to go by.
@@ -65,6 +84,6 @@ Known limits:
 
 ## Next steps
 
-1. Fly it on the bench (owner's OK to flash needed, D-056): TC-206 in the headwind, several landings on the unpatched base and on the patch, then TC-101 and TC-001 as regression.
-2. Log a landing that never disarms on the unpatched base.
+1. Fly TC-206 on the patch in other winds: calm, and a stronger one near the airspeed limit (owner's OK to flash needed, D-056).
+2. Log a landing that never disarms without the patch.
 3. Owner's review. Nothing goes to INAV without it (STK-011, D-055). Draft: [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md). The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.

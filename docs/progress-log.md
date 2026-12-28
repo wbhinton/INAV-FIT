@@ -4,15 +4,35 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 ## 2026-12-28: PR-004 closed its gap, first fix for PR-007
 
-Work on the PC only: nothing was written to the FC, no flights.
+First on the PC, then on the bench (below).
 
-- **PR-004: a last waypoint sent twice is no longer counted twice** (owner's decision). Second commit `f2138323b`, a fourth unit test, and rounds 6 and 7 in the reproduction script. Not yet run on the FC.
-- **PR-007: candidate fix**, commit `6d15bb127`: without GPS, with the motor off and a working pitot, the landing detector uses a low and steady airspeed instead of the estimated ground speed. Not flown.
+- **PR-004: a last waypoint sent twice is no longer counted twice** (owner's decision). Second commit `f2138323b`, a fourth unit test, and rounds 6 and 7 in the reproduction script.
+- **PR-007: candidate fix**, commit `6d15bb127`: without GPS, with the motor off and a working pitot, the landing detector uses a low and steady airspeed instead of the estimated ground speed.
 - **Replayed over 344 logged flights** (`repro/pr007_replay.py`): no trigger in the air or while rolling, and 6.3 to 6.8 s after the stop in the six landings that were never disarmed. A rule on attitude alone would have triggered in the air in 145 flights.
 - Both firmwares build without warnings: `runs/firmware/pr004-f2138323b.hex` and `pr007-6d15bb127.hex` (not in git). INAV's unit tests pass on both, except the DroneCAN programs that do not compile here.
 - The review booklet of 27 Dec shows PR-004 without the second commit, and PR-007 without a fix.
 
-Next: with the owner's OK, flash each build in turn, run the PR-004 script, and fly TC-206 with and without the PR-007 patch.
+### On the bench
+
+Four flashes, each read back and compared: the PR-004 build, the unpatched base, the PR-007 build, rc2.
+
+- **PR-004 on the FC:** 40 of 40 uploads right in seven rounds, six of them with a last waypoint sent twice.
+- **PR-007, TC-206 in 5 m/s of headwind** (suite `gps-loss-headwind`): 3 of 3 PASS on the patch (`gps-loss-headwind-20261228-063646`), disarmed 4.4 to 6.7 s after the stop; 0 of 3 on rc2 (`-073036`), one disarmed at 3.4 m/s and two never. Table in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md).
+- **The unpatched base was flashed but not flown:** the suite opened the port while the FC was still rebooting after `apply-config`, and stopped. The comparison was flown on rc2 instead, to stay within the four flashes the owner approved.
+- **With GPS** (new suite `landing-fix`, `landing-fix-20261228-065714`, on the PR-007 build): TC-101 3 of 3, TC-001 2 of 3, all six disarmed 2.8 to 2.9 s after the stop.
+- **TC-001's failure: cross-track 15.9 m, limit 15.** The leg judged worst is WP4-WP5:
+
+  | Firmware | Landing angle | Flights | WP2-WP3 | WP4-WP5 |
+  | --- | --- | --- | --- | --- |
+  | `3b49f08` + PR-004 or PR-005 patch (26 Dec) | 30 | 2 | 3.3 to 3.4 m | 5.1 to 6.5 m |
+  | `3b49f08` + PR-007 patch (28 Dec) | 60 | 3 | 11.0 to 13.3 m | 13.9 to 15.9 m |
+  | rc2 (27 Dec) | 60 | 5 | 5.4 to 8.3 m | 5.2 to 8.8 m |
+  | rc2 (28 Dec, `tc001-rc2-20261228-080121`) | 60 | 3 | 8.0 to 8.5 m | 7.3 to 9.3 m |
+
+  X-Plane repeated about 20 frames in 1000 in all of today's flights, ten times the usual, but rc2 flew them as well as before, so that is not it. Most likely it is the newer INAV code together with 60 deg (`nav_fw_wp_tracking_max_angle`, which acts on mission legs too). The PR-007 patch acts only on an estimated fix, so it should not matter here. Not proven: the unpatched base has not flown this mission at 60.
+- The FC is back on rc2 and the normal setup, `2026-12-28-skystarsf722hdpro-3.txt`: the same as `2026-12-27-skystarsf722hdpro-3.txt` except for three `gyro_zero` calibration lines.
+
+Next: the owner's review of PR-004, PR-005 and now PR-007. To settle the cross-track, TC-001 on the unpatched base at 60 and at 30 deg (two flashes with the way back).
 
 ## 2026-12-27: G1 tests flown again on the current baseline
 

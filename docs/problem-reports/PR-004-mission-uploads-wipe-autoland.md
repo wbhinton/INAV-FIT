@@ -89,13 +89,15 @@ An upload of several missions still works: its waypoints are numbered straight t
 
 Not changed: INAV refuses new waypoints while a mission is being flown, but the approach record is cleared all the same. That is from reading the source, not tested.
 
-The last row was added on 28 Dec 2026 (owner's decision), as a second commit, `f2138323b`. INAV's unit tests pass, and the new test fails with the check taken out. The firmware builds without warnings. **Not yet run on the FC:** the results below are from the first commit, `ffb2d2c54`. The script has two new rounds for it, 6 and 7.
+The last row was added on 28 Dec 2026 (owner's decision), as a second commit, `f2138323b`. INAV's unit tests pass, and the new test fails with the check taken out. The firmware builds without warnings. The script has two new rounds for it, 6 and 7, and passes on the FC (28 Dec). The regression flight below is from the first commit, `ffb2d2c54`.
 
 ### On the FC
 
-Patched build (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
+**Both commits, 28 Dec 2026** (`f2138323b`, SHA-256 of the hex `beb50832996e2c881bb7b8e9d15ba27b5276f2ce10d940018321cb6c91cb8b9b`): the script is right in all seven rounds, 40 uploads, six of them with a last waypoint sent twice ([`repro/pr004-output-patched.txt`](repro/pr004-output-patched.txt)). Not flown.
 
-- **Reproduction script:** right in all five rounds, 34 uploads: each clears the records of the missions in it and no others, with several missions at once as well ([`repro/pr004-output-patched.txt`](repro/pr004-output-patched.txt)). The FC had INAV's default settings at the time; the script writes its own records.
+**First commit only, 26 Dec 2026** (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
+
+- **Reproduction script:** right in all five rounds, 34 uploads: each clears the records of the missions in it and no others, with several missions at once as well. The FC had INAV's default settings at the time; the script writes its own records.
 - **Regression flight** `takeoff-20261226-093507` (calm air, `configs/applied/2026-12-26-skystarsf722hdpro-3.txt`): the box mission passes, and the autoland flew its approach. Touchdown 6.4 m off the centreline (limit 5.0) and stop 7.7 m (limit 7.6), like the nightly flights of the same day (5.2 to 7.2 m and 7.6 to 11.1 m).
 
 Limits: one board, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both.
@@ -103,5 +105,4 @@ Limits: one board, one flight. The script's "before" run was on rc2, not on an u
 ## Next steps
 
 1. Owner: review the patch with [PR-004-walkthrough.md](PR-004-walkthrough.md).
-2. Run the script on the FC with the patch as it is now (needs the owner's OK to flash).
-3. No pull request to the official INAV repository (owner, 26 Dec 2026). The text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md) is kept as a record. No existing report was found on 26 Dec 2026.
+2. No pull request to the official INAV repository (owner, 26 Dec 2026). The text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md) is kept as a record. No existing report was found on 26 Dec 2026.

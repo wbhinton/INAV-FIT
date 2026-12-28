@@ -1,6 +1,6 @@
 # Draft for INAV (not posted)
 
-On hold until we have a tested fix (D-055).
+On hold: a candidate fix was flown on 28 Dec 2026 (3 of 3), but the owner has not reviewed it (D-055). The text below is from before the fix and its flights.
 
 A new bug report, laid out as INAV's template asks. Not a duplicate as far as a search on 25 Dec 2026 shows. The nearest are #11644 and its open fix #12054, about detecting flight during a GPS loss; #12054 does not change `isFixedWingLandingDetected()`.
 

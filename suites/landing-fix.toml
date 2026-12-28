@@ -1,0 +1,28 @@
+# Regression flights for a patched INAV build that changes the landing detector (PR-007),
+# about 30 min: an RC loss and an ordinary mission, both with GPS and an autoland.
+# Results on a patched build never count for a test case (D-056).
+# FC: the patched build with baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3
+# receiver. X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/landing-fix.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "landing-fix"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-101"
+repeat = 3
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]
+
+[[run]]
+test = "TC-001"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
