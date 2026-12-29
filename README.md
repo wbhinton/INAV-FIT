@@ -79,6 +79,9 @@ If you prefer not to install PlatformIO system-wide, uncomment the `platformio` 
 ## Documentation
 
 - [Requirements, fault catalog, test cases and roadmap](docs/requirements.md)
+- [Interface control document](docs/interfaces.md): what crosses each boundary, with units, timing and hazards
+- [First green run](docs/first-green-run.md): parts list and steps to rebuild the rig
+- [Validation evidence](docs/validation.md): what others have reproduced (nothing yet), and how to report a rebuild
 - [ESP32-S3 receiver test catalog](docs/esp32-rx-test-catalog.md)
 - [INAV setup guide](docs/inav-setup-guide.md)
 - [Bench wiring](hardware/wiring.md)

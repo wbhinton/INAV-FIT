@@ -41,23 +41,13 @@ DO-178C is the standard the FAA and EASA use to approve software that flies on c
 
 The last row is the strongest interview talking point: it shows you know a test rig can itself be wrong, and how to prove it is not.
 
-## Interfaces we build on (checked 14 Dec 2026)
+## Interfaces
 
-INAV already has a single-message HITL interface, `MSP_SIMULATOR`, and X-Plane 12 has two network APIs, so the harness needs no firmware fork for most faults. The findings below come from INAV `master` (version 9.1.1 in its CMake file) and the current plugin and X-Plane docs.
+What crosses each boundary, with formats, units, timing and hazards, is in the [interface control document](interfaces.md): bridge and flight controller (`MSP_SIMULATOR`), ESP32-S3 and flight controller (CRSF), bridge and harness and X-Plane (UDP and Web API). Three of its limits shape the design:
 
-| Interface | What it gives us | Limits that shape the design |
-| --- | --- | --- |
-| [INAV `MSP_SIMULATOR`](https://github.com/iNavFlight/inav/blob/master/src/main/fc/fc_msp.c) (sim protocol v2 and v3) | Host sends GPS fix, sat count, lat/lon/alt, velocities, attitude, accel, gyro, baro, mag, battery, airspeed; v3 adds rangefinder, current, 8 RC channels plus RSSI. FC replies with stabilized roll, pitch, yaw, throttle, attitude and one `debug[]` slot per frame. | FC returns mixer inputs, not per-servo outputs, so the aircraft model does the elevon mixing. In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so "bad HDOP" cannot be sent without other means. About 100 MSP messages per second total on the link. |
-| [INAV simulator flags](https://github.com/iNavFlight/inav/blob/master/src/main/fc/runtime_config.h) | Built-in switches for `HITL_GPS_TIMEOUT`, `HITL_PITOT_FAILURE`, `HITL_FAILSAFE_TRIGGERED`, `HITL_SIM_RC_INPUT`, `HITL_USE_IMU`. | `HITL_USE_IMU` decides whether INAV runs its own AHRS from accel and gyro. Without it, attitude is copied from X-Plane and an IMU bias fault would do nothing. |
-| [INAV-X-Plane-XITL plugin](https://github.com/Scavanger/INAV-X-Plane-XITL) v2.0 | Maintained successor to [RomanLut's HITL plugin](https://github.com/RomanLut/INAV-X-Plane-HITL). Sends `MSP_SIMULATOR` every X-Plane frame, adds virtual RX with RSSI-based failsafe, manual failsafe trigger, OSD, battery model. | Needs INAV 9 with "Simulation V3" support (patched builds in [INAV-XITL-Firmware](https://github.com/Scavanger/INAV-XITL-Firmware) until upstream ships it). Menu-driven, not scriptable. Recommends 50 to 100 steady FPS. |
-| [X-Plane UDP (RREF, DREF)](https://xppython3.readthedocs.io/en/latest/development/udp/index.html) | Subscribe to any dataref at a chosen rate; write datarefs (failures, overrides, weather). | Plain UDP, no ack; lost packets must be tolerated and logged. |
-| [X-Plane 12 Web API](https://developer.x-plane.com/article/x-plane-web-api/) (12.1.1+, port 8086) | REST and WebSocket: read and write datarefs, run commands, and since 12.4.0 start a flight at a set position and state. | Pushes subscriptions at only 10 Hz and accepts local connections only. Good for test setup and teardown, too slow for the sensor loop. |
-
-**What this means for us**
-
-- The 50 to 100 Hz sensor loop must live either inside an X-Plane plugin or in a bridge fed by UDP RREF. The Web API is the clean way to reset the aircraft, set weather and trigger X-Plane failures between test steps.
-- X-Plane does not run in lockstep with an external clock. "Deterministic" therefore means a fixed start state, seeded fault schedules and timestamped logs, with pass/fail judged over repeated runs rather than bit-exact replays (guess, to confirm in a spike).
-- To run headless, arming and mode changes must come from software: through `HITL_SIM_RC_INPUT`, `MSP_SET_RAW_RC`, or an ESP32 that pretends to be a CRSF receiver.
+- INAV returns mixer inputs, not servo positions, so the aircraft model does the elevon mixing.
+- X-Plane does not run in step with us. "Deterministic" here means a fixed start state, seeded fault schedules and timestamped logs, judged over repeated runs.
+- X-Plane's Web API is too slow for the sensor loop (10 Hz subscriptions), so it is used for test setup only.
 
 ## Architecture
 
@@ -138,6 +128,7 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-RPT-002 | Compare two suite runs and list tests whose verdict changed. | STK-004 | T |
 | SYS-SAF-001 | Run with motor outputs disabled or no ESC connected, and check this in a pre-flight step. | STK-010 | I |
 | SYS-DOC-001 | Ship a setup guide, a bill of materials and a "first green run" tutorial that a new user can follow end to end. | STK-007 | D |
+| SYS-DOC-002 | Describe every interface of the rig (format, units, timing, hazards) in one document, and check its names and numbers against the code in the unit tests (`tests/test_interfaces_doc.py`). | STK-007, STK-011 | T |
 
 SYS-ENV-001: the harness shall run entirely on one Windows 11 PC alongside X-Plane 12, with no WSL or Linux host. Traces to STK-007; verified by demonstration.
 
@@ -246,7 +237,7 @@ The MVP is a thin end-to-end slice: our own bridge, scripted arming, three fault
 | 0. Learn and baseline | Fly XITL missions, read INAV failsafe and nav code, measure loop timing, record nominal runs, pick bridge language | G0: nominal baseline recorded |
 | 1. MVP | Own bridge (MSP sim protocol v3), scenario runner, ESP32-S3 RC and arming, GPS loss, pitot failure, RC link loss, grading, trace matrix | G1: TC-000, TC-001, TC-002, TC-101, TC-201, TC-302 pass 5 of 5 unattended |
 | 2. Full MVP fault set | Intermittent RC link, GPS jump, pitot freeze, gyro drift (INAV's own AHRS), single elevon jam, repeat runs, HTML report, run diff | G2: all 10 test cases green |
-| 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run |
+| 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run ([what counts](validation.md)) |
 
 G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of five with nobody touching the PC. Portfolio extras worth planning for from the start: a short demo video per phase, a README with the architecture picture and one sample report, and a CHANGELOG that doubles as the configuration index.
 

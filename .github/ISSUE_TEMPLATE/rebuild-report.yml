@@ -1,0 +1,47 @@
+name: Rebuild report
+description: You built the rig yourself. Tell us how it went, also if it did not work.
+title: "Rebuild: "
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thank you. This is the evidence docs/validation.md asks for. This issue is public:
+        remove your craft name and home position from anything you attach.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result of suites/first-green.toml
+      options:
+        - All three PASS
+        - It flew, but not all PASS
+        - I did not get as far as flying
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      value: |
+        - Flight controller and INAV version:
+        - ESP32 board:
+        - X-Plane version:
+        - INAV-FIT commit (git rev-parse HEAD):
+        - Changes you made to the code or configuration:
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: summary.md
+      description: Paste runs/suite-first-green-(timestamp)/summary.md, if there is one.
+  - type: textarea
+    id: docs
+    attributes:
+      label: Where the documents were wrong or not enough
+      description: Include any help you needed that was not in the repository.
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: Rough time from start to first flight

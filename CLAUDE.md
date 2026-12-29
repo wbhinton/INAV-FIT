@@ -50,6 +50,9 @@ It is also a public portfolio project. Code, docs and commit history must be cle
 | Path | Contents |
 | --- | --- |
 | `docs/requirements.md` | Stakeholder (STK) and system (SYS) requirements, fault catalog, test cases, roadmap, risks |
+| `docs/interfaces.md` | Interface control document (SYS-DOC-002): bridge and FC, ESP32-S3 and FC, bridge/harness and X-Plane. Change it with the code; `tests/test_interfaces_doc.py` checks it |
+| `docs/first-green-run.md` | Bill of materials and steps for someone rebuilding the rig (SYS-DOC-001) |
+| `docs/validation.md` | What counts as validation evidence, its status and the record. Only outside evidence goes in the record |
 | `docs/inav-setup-guide.md` | How to configure INAV identically on every rig |
 | `docs/decisions.md` | Decision log; add an entry for every new design decision |
 | `docs/plans/` | Verification Plan and Configuration Management Plan (to write) |
@@ -90,7 +93,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run grade-rig runs/<run>` | Grade a rig self-check run (TC-000, `--start-mode cruise --handover-agl 200 --test-seconds 60`, D-043) |
 | `pixi run grade-modes runs/<run>` | Grade an arming or flight-mode run (TC-107 `--ground-checks`, TC-108 `--program modes`, D-031) |
 | `pixi run surface-probe` | Measure the X-Plane aircraft's control surfaces for actuator faults (aircraft on the runway; X-Plane only); writes `configs/xplane/surfwing-surfaces.toml` (D-030) |
-| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `g1`, `g1-refly`, `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors`, `gps-loss-calm`, `gps-loss-calm-refly`, `gps-loss-wind`, `gps-loss-headwind`, `arming-modes`, `actuator`, `imu`, `sensor-faults-2`, `degraded-link`, `imu-check`, `battery`, `pitot-fail`, `pitot-drain`, `bank-fix` (needs an INAV build with #12271), `pitot-faults` (on hold). Every suite must set its wind (D-050) |
+| `pixi run suite suites/first-hour.toml --port COM11 --rx-port COM10` | Run a suite unattended (SYS-SCN-008, D-024); writes `runs/suite-<name>-<timestamp>/summary.md` and `results.csv`. `--check-config` compares `diff all` with the newest `configs/applied` snapshot first (reboots the FC, D-028). Suites: `first-green` (what a rebuilder flies), `g1`, `g1-refly`, `first-hour`, `rc-outage-sweep`, `rc-link-settings`, `mission-sensors`, `gps-loss-calm`, `gps-loss-calm-refly`, `gps-loss-wind`, `gps-loss-headwind`, `arming-modes`, `actuator`, `imu`, `sensor-faults-2`, `degraded-link`, `imu-check`, `battery`, `pitot-fail`, `pitot-drain`, `bank-fix` (needs an INAV build with #12271), `pitot-faults` (on hold). Every suite must set its wind (D-050) |
 
 Firmware: `pixi run fw-test` (host unit tests, part of `check`), `pixi run fw-build`, `pixi run fw-flash --upload-port COMx`. PlatformIO is installed system-wide (`pixi global install platformio`); its line in `pixi.toml` is commented out.
 

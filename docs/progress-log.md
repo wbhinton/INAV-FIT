@@ -2,6 +2,19 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-29: Interface document and validation evidence
+
+- `docs/interfaces.md` replaces the interface section of the requirements, which dated from before the bridge existed. Written from the code; a unit test compares its sizes, flags, commands, datarefs and rates with it (SYS-DOC-002).
+- `docs/validation.md` says what counts as validation (D-057). **There is none yet.** New for a rebuild: `docs/first-green-run.md` with the parts list, the `first-green` suite and an issue form. The suite has not been flown; its three tests are the ones flown in G1.
+- Found while writing: the harness counts the FC's CRSF telemetry but does not use it, though SYS-GRD-002 names it as the first source. All FC state in the logs comes over MSP.
+
+### Next
+
+1. PR-004: owner reviews the patch and the pull request draft; it is the shortest way to validation evidence.
+2. Fly `first-green` once on the bench, then find someone to rebuild the rig.
+3. Record where the Surfwing model is downloaded and its version.
+4. SYS-GRD-002: use the telemetry, or change the requirement.
+
 ## 2026-12-26: When a finding goes to INAV
 
 - Owner's decision: nothing is posted to INAV without a fix we have tested and evidence others can repeat (D-055). Patched builds are allowed for proving such a fix only (D-056). The issue drafts for PR-005 and PR-007 are on hold.
