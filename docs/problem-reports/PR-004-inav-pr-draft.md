@@ -28,6 +28,8 @@ INAV Configurator hides this, because it sends all 17 approaches again after eac
 
 The choice is now a small function in `navigation_waypoint_logic.h`, so that it can be unit-tested. Uploads of several missions still use one slot per mission.
 
+Not covered: after a finished upload the count already points at the next mission. A tool that then sends a single waypoint again, without starting at waypoint 1, can still clear that mission's slot, as it can today. It can no longer clear all of them. This is from reading the code, not tested.
+
 ## Testing
 
 SKYSTARSF722HDPRO, a two-waypoint mission uploaded ten times after a reboot, all 17 slots filled beforehand:
@@ -46,11 +48,11 @@ Several missions in one upload:
 | 3 missions | 8 to 11 | 8 to 10 |
 | 9 missions | 0 to 16 | 8 to 16 |
 
-- The script needs only Python, pyserial and an FC on USB, and saves nothing: (link to `pr004_approach_wipe.py`)
+- The script needs only Python, pyserial and an FC on USB, and saves nothing: [`pr004_approach_wipe.py`](https://github.com/wbhinton/INAV-FIT/blob/18f5f9a5d91e8fa1068f54a155819b64a2b0db99/docs/problem-reports/repro/pr004_approach_wipe.py)
 - Three new unit tests. They fail with the old logic.
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 - One HITL flight in X-Plane 12: a five-waypoint mission, then RTH and autoland on the configured approach.
 
-Not tested: a real aircraft and other boards. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`.
+Not tested: a real aircraft and other boards. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`, which the patched build is based on, and at `2f0d231` (29 Dec 2026), where the patch still applies.
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

@@ -88,6 +88,8 @@ An upload of several missions still works: its waypoints are numbered straight t
 
 Not changed: INAV refuses new waypoints while a mission is being flown, but the approach record is cleared all the same. That is from reading the source, not tested.
 
+Not covered: once a mission's last waypoint has arrived, the count points at the next mission. Sending a single waypoint again without starting at waypoint 1 (a repeated last waypoint, one edited waypoint) can therefore still clear the next mission's record, as in the old code, but never all of them. Also from reading the source, found on 29 Dec 2026.
+
 ### On the FC
 
 Patched build (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
