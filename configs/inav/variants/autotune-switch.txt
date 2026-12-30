@@ -1,0 +1,3 @@
+# Variant: AUTO TUNE (permanent mode ID 21) on CH11, in place of NAV ALTHOLD, for INAV issue
+# 12265 (TC-114, D-064). No other test that uses NAV ALTHOLD may fly on it.
+aux 7 21 6 1700 2100

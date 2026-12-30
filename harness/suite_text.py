@@ -44,6 +44,7 @@ ABOUT = {
     "TC-111": "Damaged radio frames in cruise",
     "TC-112": "Wrong stick or switch values from the radio in cruise",
     "TC-113": "Radio link cut while soaring with the motor stopped: INAV must fly home and land",
+    "TC-114": "INAV tuning itself while the sticks swing (AUTO TUNE)",
     "TC-201": "GPS lost for 30 s in a mission: INAV must return home",
     "TC-202": "GPS position jumps 50 m for 5 s in a mission",
     "TC-203": "GPS position drifts slowly away in a mission",
@@ -130,6 +131,9 @@ def flight_detail(args: Sequence[str]) -> str:
             jam = parse_actuator_fault(value)
             parts.append(f"surface {jam.surface} jammed at {jam.deg:g} deg "
                          + _timing(jam.start_s, jam.duration_s))  # fmt: skip
+    if last.get("--program") == "autotune":
+        axes = last.get("--tune-axes", "both")
+        parts.append("roll and pitch together" if axes == "both" else f"{axes} only")
     if "--mission-stick" in last:
         when, _, us = last["--mission-stick"].partition(":")
         start, _, length = when.partition("+")

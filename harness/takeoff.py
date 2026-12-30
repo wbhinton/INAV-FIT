@@ -51,6 +51,15 @@ from bridge.serial_link import Transport, identify_fc, open_serial_link, reboot_
 from bridge.surfaces import ActuatorFaults, load_surface_map, parse_actuator_fault
 from bridge.xplane_truth import TruthReader, TruthSample, xplane_version
 from bridge.xplane_udp import XPLANE_PORT, encode_cmnd
+from harness.autotune import (
+    AXES,
+    Autotune,
+    AutotuneConfig,
+    ff_of,
+    read_gains,
+    set_ff,
+    write_gains,
+)
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import (
     Mission,
@@ -349,12 +358,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--program",
-        choices=("hold", "slowflight", "glide", "link-loss", "outage", "mission", "modes"),
+        choices=(
+            "hold",
+            "slowflight",
+            "glide",
+            "link-loss",
+            "outage",
+            "mission",
+            "modes",
+            "autotune",
+        ),
         default="hold",
         help="step 8: hold the start mode for --test-seconds, E0 slow flight, E0b glide sweep,"
         " TC-101 (RC link cut in cruise; use with --end land), timed RC outages in cruise"
         " (TC-102 to TC-106), fly the --mission in NAV WP (TC-001), or step through every"
-        " flight mode and switch case (TC-108)",
+        " flight mode and switch case (TC-108), or swing the sticks in AUTO TUNE (TC-114)",
+    )
+    parser.add_argument(
+        "--tune-axes",
+        choices=(*AXES, "both"),
+        default="both",
+        help="autotune: the sticks to swing (TC-114)",
     )
     parser.add_argument(
         "--ground-checks",
@@ -678,13 +702,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             mission_config(args.mission_start, faults, args.mission_stick),
             (first.lat_deg, first.lon_deg),
         )
+    tuning: Autotune | None = None
+    if args.program == "autotune":
+        axes = AXES if args.tune_axes == "both" else (args.tune_axes,)
+        tuning = Autotune(AutotuneConfig(axes=axes))
+    tune_log: dict[str, object] = {}
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
     ground = ModeScript(ground_steps()) if args.ground_checks else None
     if ground is not None and args.program != "hold":
         parser.error("--ground-checks ends the run on the runway: leave out --program")
     sequence = RunwaySequence(
         config,
-        program=slow or glide or link_loss or outage or flight or modes,
+        program=slow or glide or link_loss or outage or flight or modes or tuning,
         ground=ground,
     )
     mission_problems: list[str] = []
@@ -760,6 +789,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                     return 1
             print("RC link up. Starting the run sequence.")
+            gains = read_gains(link) if tuning is not None else b""
+            if tuning is not None:
+                write_gains(link, set_ff(gains))
+                tune_log = {"axes": tuning.config.axes, "ff_before": ff_of(set_ff(gains))}
             pilot = RunwayPilot(sequence, rx, faults=injector, actuators=actuators)
             encoder = SensorEncoder(sensor_cfg)
             try:
@@ -769,6 +802,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                                     actuators=actuators)  # fmt: skip
             finally:
                 disarmed = ensure_disarmed(link, rx)
+                if tuning is not None:
+                    tune_log["ff_after"] = ff_of(read_gains(link))
+                    write_gains(link, gains)
+                    print(f"AUTO TUNE, FF: {tune_log['ff_before']} -> {tune_log['ff_after']};"
+                          " the old gains are back")  # fmt: skip
     except (RxLinkError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sequence.abort(0.0, f"error: {exc}")
@@ -821,6 +859,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "outage_config": asdict(outage.config) if outage else None,
         "mission_config": asdict(flight.config) if flight else None,
         "mode_results": [asdict(r) for r in script.results] if script else [],
+        "autotune": tune_log or None,
         "mode_steps": len(script.steps) if script else 0,
         "mission": (
             {

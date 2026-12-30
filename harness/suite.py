@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Protocol
 
 from harness import (
+    autotune,
     estimate_grade,
     fault_grade,
     landing_grade,
@@ -83,6 +84,7 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "estimate": estimate_grade.grade_run,
     "modes": mode_grade.grade_run,
     "rig": rig_grade.grade_run,
+    "autotune": autotune.grade_run,
 }
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes

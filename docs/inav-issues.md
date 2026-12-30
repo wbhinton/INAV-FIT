@@ -9,6 +9,7 @@ INAV's open issues and pull requests that fit the rig, each with a suite. Picked
 | [#12317](https://github.com/iNavFlight/inav/pull/12317), a fix | A simulator that connects right after boot leaves the FC calibrating forever | `inav-12317` | TC-007 | INVALID, with CAL among the arming blockers | none | no |
 | [#12329](https://github.com/iNavFlight/inav/pull/12329), a fix | Losing the radio link while soaring with the motor stopped disarms in flight | `inav-12329` | TC-113 | FAIL on failsafe, RTH and landing | `soaring-motor-stop` | no |
 | [#11117](https://github.com/iNavFlight/inav/issues/11117) | A value in `nav_rth_home_altitude` keeps autoland from landing | `inav-11117` | TC-008 | FAIL on "landed and disarmed by INAV" | `rth-home-altitude` | no |
+| [#12265](https://github.com/iNavFlight/inav/issues/12265), fix in [#12289](https://github.com/iNavFlight/inav/pull/12289) | AUTO TUNE: pitch learns almost nothing while roll is tuning | `inav-12265` | TC-114 | FAIL on the pitch gain, only when both sticks move | `autotune-switch` | no |
 | [#11751](https://github.com/iNavFlight/inav/issues/11751) | Autoland touches down about 50 m past the landing point, without an airspeed sensor | `inav-11751` | TC-003 | A longer `touchdown past aim point` than with a sensor | `pitot-none` | no |
 
 All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`, ESP32-S3 receiver) plus the variant named above. Each suite file says what it compares and how long it takes.

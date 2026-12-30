@@ -12,10 +12,13 @@ import pytest
 
 from bridge import serial_link
 from bridge.serial_link import reboot_fc
+from harness.autotune import Autotune, AutotuneConfig, ff_of, set_ff
+from harness.autotune import grade as tune_grade
 from harness.landing_grade import grade_landed
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import ACTIONS, load_mission
 from harness.mission_grade import Row, Wp, grade
+from harness.rc_map import NavMode
 from harness.suite import load_suite
 from harness.suite_text import flight_detail
 from tests.test_link_loss import obs
@@ -120,3 +123,42 @@ def test_reboot_waits_for_the_port_to_go_and_come_back(monkeypatch: pytest.Monke
 def test_reboot_gives_up(monkeypatch: pytest.MonkeyPatch, there: list[bool]) -> None:
     with pytest.raises(RuntimeError):
         _reboot(monkeypatch, there)
+
+
+def test_autotune_swings_only_the_asked_axis() -> None:
+    program = Autotune(AutotuneConfig(axes=("roll",)))
+    sticks = []
+    for i in range(120):
+        t = i * 0.5
+        cmd = program.step(obs(t, modes={21}, agl=200.0), t)
+        assert cmd is not None and cmd.nav is NavMode.ALTHOLD
+        sticks.append((cmd.roll, cmd.pitch))
+    rolls = {round(r) for r, _ in sticks}
+    assert len(rolls) == 2 and sum(rolls) == 3000  # as far right as left
+    assert len({p for _, p in sticks}) == 1
+    assert program.step(obs(60.0, modes={21}, agl=200.0), 60.0) is None
+    assert not program.invalid_reason
+
+
+@pytest.mark.parametrize(("modes", "agl"), [({3}, 200.0), ({21}, 70.0)])
+def test_autotune_is_invalid_without_the_mode_or_too_low(modes: set[int], agl: float) -> None:
+    program = Autotune()
+    program.step(obs(0.0, modes={21}, agl=200.0), 0.0)
+    assert program.step(obs(3.0, modes=modes, agl=agl), 3.0) is None
+    assert program.invalid_reason
+
+
+GAINS = bytes([15, 5, 7, 255, 15, 5, 7, 250, 20, 0, 0, 100])
+
+
+def test_only_roll_and_pitch_ff_are_set() -> None:
+    assert ff_of(GAINS) == {"roll": 255, "pitch": 250}
+    assert set_ff(GAINS, 120) == bytes([15, 5, 7, 120, 15, 5, 7, 120, 20, 0, 0, 100])
+
+
+def test_autotune_grade_shows_the_defect_only_for_both_axes() -> None:
+    before = {"roll": 120, "pitch": 120}
+    after = {"roll": 180, "pitch": 121}
+    assert tune_grade(("roll",), before, after).passed
+    both = tune_grade(("roll", "pitch"), before, after)
+    assert [c.name for c in both.checks if not c.passed] == ["pitch FF changed by"]
