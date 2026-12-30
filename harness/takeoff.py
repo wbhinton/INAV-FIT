@@ -736,9 +736,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
                 print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                 return 1
-            print(f"FC restarted: its port was away for {reboot_fc(args.port):.1f} s")
+            fc_link, took = reboot_fc(args.port)
+            print(f"FC restarted: it answered again after {took:.2f} s")
+        else:
+            fc_link = open_serial_link(args.port)
         with (
-            open_serial_link(args.port) as link,
+            fc_link as link,
             TruthReader(sock, xplane_addr, extra=readback) as reader,
         ):
             fc = identify_fc(link)

@@ -92,37 +92,55 @@ def test_the_stick_is_described() -> None:
 
 
 class _Link:
+    """An FC that answers from ``ready_at`` on; the port opens from ``port_at`` on."""
+
+    now = 0.0
     sent: ClassVar[list[int]] = []
+
+    def __init__(self, ready_at: float) -> None:
+        self.ready_at = ready_at
 
     def __enter__(self) -> _Link:
         return self
 
     def __exit__(self, *_: object) -> None: ...
 
-    def request(self, cmd: int) -> None:
+    def close(self) -> None: ...
+
+    def drain_input(self) -> None: ...
+
+    def request(self, cmd: int, timeout_s: float = 0.0) -> object:
         self.sent.append(cmd)
+        _Link.now += timeout_s
+        return "answer" if _Link.now >= self.ready_at else None
 
 
-def _reboot(monkeypatch: pytest.MonkeyPatch, there: list[bool]) -> float:
-    now = [0.0]
-    monkeypatch.setattr(serial_link, "open_serial_link", lambda _port: _Link())
+def _reboot(monkeypatch: pytest.MonkeyPatch, port_at: float, ready_at: float) -> float:
+    _Link.now, _Link.sent[:] = 0.0, []
 
-    def ports() -> list[str]:
-        return ["COM11"] if (there.pop(0) if len(there) > 1 else there[0]) else []
+    def open_link(_port: str) -> _Link:
+        if 0.0 < _Link.now < port_at:
+            raise OSError("not there")
+        return _Link(ready_at)
 
-    return reboot_fc("COM11", ports, 5.0, lambda: now[0], lambda s: now.__setitem__(0, now[0] + s))
+    def sleep(s: float) -> None:
+        _Link.now += s
+
+    monkeypatch.setattr(serial_link, "open_serial_link", open_link)
+    link, took = reboot_fc("COM11", 20.0, lambda: _Link.now, sleep)
+    assert isinstance(link, _Link)
+    return took
 
 
-def test_reboot_waits_for_the_port_to_go_and_come_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    away = _reboot(monkeypatch, [True, True, False, False, False, True])
-    assert away == pytest.approx(0.04)
-    assert _Link.sent[-1] == 68
+def test_reboot_returns_as_soon_as_the_fc_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _reboot(monkeypatch, 1.7, 4.6) == pytest.approx(4.6, abs=0.08)
+    assert _Link.sent[0] == 68
 
 
-@pytest.mark.parametrize("there", [[True], [False]])
-def test_reboot_gives_up(monkeypatch: pytest.MonkeyPatch, there: list[bool]) -> None:
+@pytest.mark.parametrize(("port_at", "ready_at"), [(99.0, 99.0), (1.7, 99.0)])
+def test_reboot_gives_up(monkeypatch: pytest.MonkeyPatch, port_at: float, ready_at: float) -> None:
     with pytest.raises(RuntimeError):
-        _reboot(monkeypatch, there)
+        _reboot(monkeypatch, port_at, ready_at)
 
 
 def test_autotune_swings_only_the_asked_axis() -> None:

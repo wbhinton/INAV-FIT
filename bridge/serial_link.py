@@ -12,7 +12,8 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Collection
+from collections.abc import Callable
+from contextlib import suppress
 from types import TracebackType
 from typing import Protocol, Self
 
@@ -33,6 +34,7 @@ MSP_FC_VARIANT = 2
 MSP_FC_VERSION = 3
 MSP_BUILD_INFO = 5
 MSP_REBOOT = 68
+REBOOT_DROP_S = 1.5  # the old USB port is gone by then
 
 
 class Transport(Protocol):
@@ -164,34 +166,35 @@ def stop_hitl(link: MspSerialLink, timeout_s: float = 0.3) -> bool:
 
 def reboot_fc(
     port: str,
-    ports: Callable[[], Collection[str]] | None = None,
     timeout_s: float = 20.0,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
-) -> float:
-    """Restart the FC (MSP_REBOOT: no setting changes) and wait for its USB port.
+) -> tuple[MspSerialLink, float]:
+    """Restart the FC (MSP_REBOOT: no setting changes); return an open link the moment it
+    answers MSP again, and the seconds from the restart to that answer.
 
-    Returns how long the port was away. Raises RuntimeError if it never left or came back."""
-    find = ports or _com_ports
+    On the bench the old port still opens for about 1 s and the new one is there 0.5 s later,
+    but INAV answers only about 3 s after that: hence one short question after another."""
     with open_serial_link(port) as link:
         link.request(MSP_REBOOT)
-    end = clock() + timeout_s
-    while port in find():
-        if clock() >= end:
-            raise RuntimeError(f"{port} did not go away: the FC did not restart")
-        sleep(0.02)
-    gone = clock()
-    while port not in find():
-        if clock() >= end:
-            raise RuntimeError(f"{port} did not come back after the FC's restart")
-        sleep(0.02)
-    return clock() - gone
-
-
-def _com_ports() -> list[str]:
-    from serial.tools.list_ports import comports  # needs pyserial
-
-    return [p.device for p in comports()]
+    start = clock()
+    sleep(REBOOT_DROP_S)
+    while clock() - start < timeout_s:
+        try:
+            link = open_serial_link(port)
+        except OSError:  # SerialException: the port is away or not ready
+            sleep(0.02)
+            continue
+        try:
+            while clock() - start < timeout_s:
+                if link.request(MSP_FC_VARIANT, timeout_s=0.05) is not None:
+                    link.drain_input()  # late answers to the questions before
+                    return link, clock() - start
+        except OSError:
+            pass
+        with suppress(OSError):
+            link.close()
+    raise RuntimeError(f"no answer from the FC on {port} {timeout_s:.0f} s after its restart")
 
 
 def open_serial_link(port: str, read_timeout_s: float = 0.001) -> MspSerialLink:
