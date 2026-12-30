@@ -74,7 +74,7 @@ The alternative is to add a scripting socket to the XITL plugin and keep the sen
 
 ## Stakeholder requirements
 
-Eleven stakeholder needs, written from four viewpoints: you as developer, a hiring reviewer, a replicator with similar gear, and the INAV community. Numbers marked (guess) are placeholders to argue about.
+Eleven stakeholder needs, written from four viewpoints: you as developer, a hiring reviewer, a replicator with similar gear, and the INAV community. The numbers are explained in [Where the numbers come from](#where-the-numbers-come-from).
 
 | ID | Stakeholder | Need |
 | --- | --- | --- |
@@ -83,8 +83,8 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 | STK-003 | Developer | Get an automatic pass or fail per test, judged against written safety envelopes. |
 | STK-004 | Developer | Re-run the suite after any firmware or config change and see what regressed. |
 | STK-005 | Reviewer | Trace every test result back to a requirement and every requirement forward to at least one test. |
-| STK-006 | Reviewer | Understand one test report (what was flown, what failed, did the aircraft stay safe) in under 5 minutes (guess). |
-| STK-007 | Replicator | Rebuild the rig from the docs with listed hardware and software in one weekend (guess). |
+| STK-006 | Reviewer | Understand one test report (what was flown, what failed, did the aircraft stay safe) in 5 minutes. |
+| STK-007 | Replicator | Rebuild the rig from the docs with listed hardware and software in one weekend: 16 hours of work, waiting for parts not counted. |
 | STK-008 | Replicator | Use stock or published INAV firmware, so results reflect what people actually fly. |
 | STK-009 | Developer | Get the same verdicts from repeated runs of the same suite on the same firmware. |
 | STK-010 | Everyone | Keep the bench safe: no motor can spin and no real radio link is disturbed during a test. |
@@ -92,13 +92,13 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 
 ## System requirements
 
-Twenty-six system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. Rates and limits marked (guess) need a timing spike before they are fixed.
+Twenty-six system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. The rates and limits are explained in [Where the numbers come from](#where-the-numbers-come-from).
 
 | ID | Requirement (the harness shall...) | Traces to | Verify |
 | --- | --- | --- | --- |
-| SYS-BRG-001 | Exchange sensor and control frames with the FC over `MSP_SIMULATOR` v3 at 50 Hz or more, sustained for 30 min (guess). | STK-001 | T |
+| SYS-BRG-001 | Exchange sensor and control frames with the FC over `MSP_SIMULATOR` v3 at 50 Hz, for a run of up to 15 min. | STK-001 | T |
 | SYS-BRG-002 | Timestamp every frame sent and received against one monotonic host clock, and log loop latency and jitter. | STK-009 | T |
-| SYS-BRG-003 | Flag a run as invalid, not failed, if loop rate drops below 40 Hz for more than 1 s (guess). | STK-009 | T |
+| SYS-BRG-003 | Flag a run as invalid, not failed, if fewer than 40 frames are answered in any 1 s. | STK-009 | T |
 | SYS-BRG-004 | Read X-Plane truth state (position, attitude, rates, airspeed, AGL) every frame. | STK-003 | T |
 | SYS-FLT-001 | Apply each fault from a scenario file with start time or trigger condition, magnitude, profile (step, ramp, intermittent) and duration. | STK-002 | T |
 | SYS-FLT-002 | Apply sensor faults as transforms on the sensor stream between X-Plane and the FC, never by editing X-Plane truth. | STK-002, STK-003 | I |
@@ -118,7 +118,7 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
 | SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
 | SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
-| SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule (guess: 5 of 5). | STK-009 | A |
+| SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule, 5 of 5 unless the test says otherwise. | STK-009 | A |
 | SYS-GRD-005 | Grade a landing from truth: final approach direction, touchdown point along and across the runway, sink rate, bank and heading at touchdown, bounce, rollout on the runway, and disarm by INAV's landing detection. | STK-003 | T |
 | SYS-LOG-001 | Store per-run artefacts: scenario file, seed, firmware version and hash, CLI `diff all`, bridge log, truth log, verdicts. | STK-011 | I |
 | SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run. | STK-011 | D |
@@ -131,6 +131,27 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-DOC-002 | Describe every interface of the rig (format, units, timing, hazards) in one document, and check its names and numbers against the code in the unit tests (`tests/test_interfaces_doc.py`). | STK-007, STK-011 | T |
 
 SYS-ENV-001: the harness shall run entirely on one Windows 11 PC alongside X-Plane 12, with no WSL or Linux host. Traces to STK-007; verified by demonstration.
+
+### Where the numbers come from
+
+Only the numbers in the two tables above. The envelopes of the test cases are still guesses where they say so.
+
+| Number | Basis | Evidence so far |
+| --- | --- | --- |
+| 50 Hz (SYS-BRG-001) | Measured. The FC answers about 100 commands/s, each within 10.9 ms. 50 Hz leaves half of them for status polls; a lock-step loop fails at 100 Hz ([spike](spikes/2026-12-14-loop-timing.md), D-013) | TC-000, 5 runs: 50.00 Hz in the slowest 5 s, no frame unanswered (21 Dec 2026) |
+| 15 min (SYS-BRG-001) | From the design. Every run is a process of its own, no suite lets one live longer than 900 s, and the longest flight limit is 800 s. The earlier 30 min matched nothing the rig does | 300 s with 15000 of 15000 frames answered (14 Dec 2026). **15 min in one run is not shown yet** |
+| 40 of 50 frames in 1 s (SYS-BRG-003) | From measurements. The worst flights noted in the progress log had 3 and 4 frames without a timely reply in the whole flight, so even in one second they would leave 46. Ten is over twice that, and still well before the bridge gives up at 25 in a row (0.5 s) | **Not built.** Only TC-000 grades the rate; other runs stop at the 0.5 s limits but are not marked for a slow loop |
+| 5 of 5 (SYS-GRD-004) | Statistics. If a test really fails 45 % of the time or more, five passes in a row happen about 5 % of the time or less (0.55^5). It shows that a result is not luck, not that it is reliable: 95 % reliability at the same confidence needs 59 passes in a row | Used for gate G1 |
+| 5 min (STK-006) | From reading speed. Adults read about 238 words a minute ([Brysbaert 2019](https://www.gwern.net/doc/psychology/linguistics/2019-brysbaert.pdf)); at half that for tables, 5 min is about 600 words. So the summary part of a report must stay under 600 words | A summary of a 20-run suite, generated with example results, has about 330 words. It gives test IDs but does not say what was flown, which SYS-RPT-001 must add. **No reader has been timed** |
+| 16 h (STK-007) | Two 8-hour days, set as a budget. The timed parts below come to about half an hour, which leaves the rest for X-Plane, wiring, the FC and mistakes | The developer went from wiring the ESP32-S3 to the first scripted takeoff within one day (17 Dec 2026), already knowing the rig. **No outsider has been timed**; the rebuild report asks for it ([VAL-1](validation.md)) |
+
+Timed parts of a rebuild:
+
+| Step | Time | Measured |
+| --- | --- | --- |
+| Clone, `pixi install` with an empty cache (980 MB), first `pixi run check` | 3 + 19 + 28 s | 29 Dec 2026, developer's PC, fast connection |
+| First firmware build, tools downloaded | 20 min | 17 Dec 2026 |
+| Three flights of `first-green` | About 10 min | Worked out from 20 runs in 61 min (suite `g1`) |
 
 Configuration requirements, detailed in the [INAV 10 HITL Setup Guide](inav-setup-guide.md):
 

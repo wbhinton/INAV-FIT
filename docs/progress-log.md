@@ -14,6 +14,13 @@ Newest first. One entry per working session: what was done, what was learned, wh
 2. Fly `first-green` once on the bench, then find someone to rebuild the rig.
 3. Record where the Surfwing model is downloaded and its version.
 4. SYS-GRD-002: use the telemetry, or change the requirement.
+5. SYS-BRG-003: build the slow-loop check into every run; it does not exist yet.
+6. SYS-BRG-001: one 15 min run on the bench.
+
+### The guessed numbers (D-058)
+
+- The stakeholder and system requirements have no guesses left; each number has a basis and the evidence so far. The test-case envelopes still have theirs: those need the run logs, which are on the bench PC.
+- A clean clone, install and check took 50 s on the developer's PC.
 
 ## 2026-12-26: When a finding goes to INAV
 
