@@ -54,6 +54,8 @@ class MissionConfig:
     align_deg: float = 10.0
     align_timeout_s: float = 60.0  # a loiter circle takes about 30 s
     turning_min_deg: float = 60.0
+    # A pilot touching the roll stick in the mission: (start, duration, us), seconds after T0.
+    stick: tuple[float, float, float] | None = None
 
 
 class MissionFlight:
@@ -75,9 +77,15 @@ class MissionFlight:
         self._finished_t: float | None = None
         self._loiter_t: float | None = None
 
-    def _command(self) -> RcCommand:
+    def _command(self, t: float | None = None) -> RcCommand:
+        stick = self.config.stick
+        held = stick is not None and t is not None and stick[0] <= t < stick[0] + stick[1]
         return RcCommand(
-            arm=True, throttle=self.config.nav_throttle_us, mode=FlightMode.ANGLE, nav=NavMode.WP
+            arm=True,
+            throttle=self.config.nav_throttle_us,
+            mode=FlightMode.ANGLE,
+            nav=NavMode.WP,
+            roll=stick[2] if stick is not None and held else MID,
         )
 
     @property
@@ -122,7 +130,7 @@ class MissionFlight:
             elif t - start > c.wp_active_timeout_s:
                 self.invalid_reason = f"FC not in NAV WP {t - start:.1f} s after the switch"
                 return None
-            return self._command()
+            return self._command(t)
         if obs.nav_wp_number > 0 and obs.nav_wp_number != self._wp:
             self._wp = obs.nav_wp_number
             self.metrics[f"wp{self._wp}_target_s"] = t
@@ -161,4 +169,4 @@ class MissionFlight:
                 (obs.t_s, f"mission not finished {c.mission_timeout_s:.0f} s after its start")
             )
             return None
-        return self._command()
+        return self._command(t)

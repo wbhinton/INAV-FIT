@@ -31,6 +31,7 @@ from harness.mission_flight import NAV_ERROR_FINISH, MissionConfig, MissionFligh
 from harness.mission_grade import Row, Wp, along_cross, grade
 from harness.rc_map import NavMode
 from harness.runway import Observation, Phase, RunwayConfig, RunwaySequence, distance_m
+from harness.takeoff import parse_stick
 from tests.fake_fc import FakeFc
 
 BOX = Path(__file__).resolve().parents[1] / "missions" / "tc001-ge99-box.mission"
@@ -494,3 +495,21 @@ def test_fault_grade_pitot_drain_in_the_loiter() -> None:
     left = [replace(r, modes=frozenset({"NAV RTH"})) if r.t_s > 70 else r
             for r in _drain_rows(48.0)]  # fmt: skip
     assert failed(left, "MSP") == ["rows disarmed or with another nav mode"]
+
+
+def test_the_pilot_touches_the_roll_stick_only_when_asked() -> None:
+    """INAV issue 12410: the sticks move while INAV gives up a mission without GPS."""
+    prog = MissionFlight(MissionConfig(stick=parse_stick("45+10:1650")), NORTH_WP)
+    wp = {NavMode.WP.value}
+    rolls = []
+    for t in (0.0, 44.9, 45.0, 54.9, 55.0):
+        cmd = prog.step(obs(t, wp, 1), t)
+        assert cmd is not None and cmd.nav is NavMode.WP
+        rolls.append(cmd.roll)
+    assert rolls == [1500.0, 1500.0, 1650.0, 1650.0, 1500.0]
+
+
+@pytest.mark.parametrize("text", ["45:1650", "45+0:1650", "45+10:2500", "45+10"])
+def test_a_bad_stick_is_refused(text: str) -> None:
+    with pytest.raises(ValueError):
+        parse_stick(text)

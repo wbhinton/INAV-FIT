@@ -283,14 +283,26 @@ def parse_wind(text: str) -> tuple[float, float]:
     return wind
 
 
-def mission_config(start: str, faults: Sequence[FaultSpec]) -> MissionConfig:
+def parse_stick(text: str) -> tuple[float, float, float]:
+    """``START+DURATION:US``: the roll stick held at US, seconds after T0."""
+    when, _, us = text.partition(":")
+    start, _, duration = when.partition("+")
+    stick = float(start), float(duration), float(us)
+    if stick[0] < 0.0 or stick[1] <= 0.0 or not 1000.0 <= stick[2] <= 2000.0:
+        raise ValueError(f"bad stick {text!r}: START+DURATION:US, 1000 to 2000 us")
+    return stick
+
+
+def mission_config(
+    start: str, faults: Sequence[FaultSpec], stick: tuple[float, float, float] | None = None
+) -> MissionConfig:
     """The mission program's limits for this fault schedule."""
     if not faults:
-        return MissionConfig(start=start)
+        return MissionConfig(start=start, stick=stick)
     last = max(f.start_s + f.duration_s for f in faults)
     endless = any(f.endless for f in faults)
     return MissionConfig(
-        start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless
+        start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless, stick=stick
     )
 
 
@@ -377,6 +389,13 @@ def build_parser() -> argparse.ArgumentParser:
         default="now",
         help="start NAV WP at T0 (now), once the loiter heads for waypoint 1 (aligned, TC-001),"
         " or at T0 with waypoint 1 well off the heading, else INVALID (turning, TC-005)",
+    )
+    parser.add_argument(
+        "--mission-stick",
+        type=parse_stick,
+        metavar="START+DURATION:US",
+        help="hold the roll stick at US in the mission, seconds after T0, e.g. 45+10:1650: a"
+        " pilot touching the sticks (INAV issue 12410)",
     )
     parser.add_argument(
         "--fault",
@@ -532,6 +551,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         mission = load_mission(args.mission)
     if args.mission_start != "now" and args.program != "mission":
         parser.error("--mission-start goes with --program mission")
+    if args.mission_stick and (args.program != "mission" or args.mission_start == "aligned"):
+        parser.error("--mission-stick is timed from T0 and goes with --program mission")
     if args.mission_start == "aligned" and (args.fault or args.actuator_fault):
         parser.error("faults are timed from T0: --mission-start aligned would move the mission")
     actuators: ActuatorFaults | None = None
@@ -637,7 +658,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.program == "mission" and mission is not None:
         first = mission.geo()[0]
         flight = MissionFlight(
-            mission_config(args.mission_start, faults),
+            mission_config(args.mission_start, faults, args.mission_stick),
             (first.lat_deg, first.lon_deg),
         )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None

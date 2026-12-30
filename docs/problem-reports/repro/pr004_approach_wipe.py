@@ -8,7 +8,8 @@ simulator and none of the INAV-FIT code.
 Each round reboots the FC, writes a marker into all 17 approach records, uploads
 and prints which records are still there. Rounds 1 to 3 upload the same
 two-waypoint mission ten times, rounds 4 and 5 several missions at once, rounds
-6 and 7 send the last waypoint of every mission twice, as after a lost reply.
+6 and 7 send the last waypoint of every mission twice, as after a lost reply,
+and round 8 sends waypoint 3 once too early, before 2, which INAV refuses.
 Everything stays in the FC's memory: nothing is saved, and the last reboot
 brings the stored settings back (checked).
 
@@ -85,22 +86,28 @@ def marker(i: int) -> bytes:
     return struct.pack("<BiiBhhB", i, 5000 + i, i, 0, 10 + i, 0, 0)
 
 
-def upload(fc: Fc, missions: tuple[int, ...], wp0_first: bool, last_twice: bool) -> None:
+def upload(
+    fc: Fc, missions: tuple[int, ...], wp0_first: bool, last_twice: bool, early: bool
+) -> None:
     """Send missions of the given lengths as one upload, numbered straight through."""
     if wp0_first:
         fc.request(MSP_SET_WP, bytes(21))
-    number = 0
-    for length in missions:
-        for i in range(1, length + 1):
-            number += 1
-            flag = FLAG_LAST if i == length else 0
-            wp = (number, 1, 349100000 + number * 10000, -834600000, 5000, 0, 0, 0, flag)
-            for _ in range(2 if last_twice and flag else 1):
-                fc.request(MSP_SET_WP, struct.pack("<BBiiihhhB", *wp))
+    flags = [FLAG_LAST if i == length else 0 for length in missions for i in range(1, length + 1)]
+    order = [n for n, flag in enumerate(flags, 1) for _ in range(2 if last_twice and flag else 1)]
+    if early:
+        order.insert(1, 3)
+    for n in order:
+        wp = (n, 1, 349100000 + n * 10000, -834600000, 5000, 0, 0, 0, flags[n - 1])
+        fc.request(MSP_SET_WP, struct.pack("<BBiiihhhB", *wp))
 
 
 def run_round(
-    fc: Fc, missions: tuple[int, ...], wp0_first: bool, last_twice: bool, uploads: int
+    fc: Fc,
+    missions: tuple[int, ...],
+    uploads: int,
+    wp0_first: bool = False,
+    last_twice: bool = False,
+    early: bool = False,
 ) -> bool:
     """One round from a fresh boot; whether a wrong set of records was cleared."""
     fc.reboot()
@@ -118,7 +125,7 @@ def run_round(
 
     show("expected", expected)
     for n in range(1, uploads + 1):
-        upload(fc, missions, wp0_first, last_twice)
+        upload(fc, missions, wp0_first, last_twice, early)
         kept = [r == marker(i) for i, r in enumerate(fc.approaches())]
         bad = bad or kept != expected
         show(str(n), kept, "" if kept == expected else "   WRONG")
@@ -138,17 +145,18 @@ def main() -> int:
     stored = fc.approaches()
     bad = False
     try:
-        for title, missions, wp0, twice, uploads in (
-            ("Round 1: one mission, waypoints 1 and 2 only", (2,), False, False, UPLOADS),
-            ("Round 2: the same again", (2,), False, False, UPLOADS),
-            ("Round 3: waypoint 0 sent before each upload", (2,), True, False, UPLOADS),
-            ("Round 4: three missions in one upload", (2, 2, 2), False, False, 3),
-            ("Round 5: nine missions in one upload", (1,) * 9, False, False, 1),
-            ("Round 6: one mission, last waypoint sent twice", (2,), False, True, 3),
-            ("Round 7: three missions, each last waypoint sent twice", (2, 2, 2), False, True, 3),
+        for title, missions, uploads, how in (
+            ("Round 1: one mission, waypoints 1 and 2 only", (2,), UPLOADS, {}),
+            ("Round 2: the same again", (2,), UPLOADS, {}),
+            ("Round 3: waypoint 0 sent before each upload", (2,), UPLOADS, {"wp0_first": True}),
+            ("Round 4: three missions in one upload", (2, 2, 2), 3, {}),
+            ("Round 5: nine missions in one upload", (1,) * 9, 1, {}),
+            ("Round 6: one mission, last waypoint sent twice", (2,), 3, {"last_twice": True}),
+            ("Round 7: three missions, each last twice", (2, 2, 2), 3, {"last_twice": True}),
+            ("Round 8: two missions, waypoint 3 also before 2", (2, 2), 3, {"early": True}),
         ):
             print(title)
-            bad = run_round(fc, missions, wp0, twice, uploads) or bad
+            bad = run_round(fc, missions, uploads, **how) or bad
     finally:
         fc.reboot()
         same = fc.approaches() == stored
