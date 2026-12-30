@@ -17,11 +17,14 @@ reply and status) and may add log columns or end the run: the harness's
 run sequence uses it to fly the takeoff (``harness.takeoff``). The bridge
 itself never touches the RC link.
 
+A run in which the FC answered too few frames in any 1 s is marked as having
+a slow loop, and the harness makes it INVALID (SYS-BRG-003).
+
 Watchdogs stop the run if X-Plane truth or the FC reply goes missing for
 longer than a timeout (SYS-SCN-004). On any exit the controls go back to
 X-Plane. The FC is left in HITL mode (disarm it from the transmitter):
 the HITL stop frame hangs it after full sensor frames (PR-001).
-Supports SYS-BRG-001, SYS-BRG-002 and SYS-BRG-004.
+Supports SYS-BRG-001 to SYS-BRG-004.
 
 Run: ``pixi run bridge --port COM11 --seconds 120``
 """
@@ -67,7 +70,7 @@ from bridge.fc_status import (
     decode_nav_status,
     decode_sensor_status,
 )
-from bridge.link_stats import Summary, summarize
+from bridge.link_stats import Summary, fewest_in_window, summarize
 from bridge.msp import MspDirection, MspFrame
 from bridge.msp_simulator import (
     MSP_SIMULATOR,
@@ -158,6 +161,9 @@ class BridgeConfig:
     duration_s: float = 60.0
     truth_timeout_s: float = 0.5
     fc_timeout_s: float = 0.5
+    # Slow loop (SYS-BRG-003): under this share of the frames answered in any 1 s,
+    # 40 of 50 at the default rate.
+    min_answered: float = 0.8
     status_every_s: float = 5.0
     # FC status polls per second; 4 uses a small part of the spare MSP budget
     # (D-013). Every ``nav_poll_every``-th poll is MSP_NAV_STATUS, the rest
@@ -187,6 +193,9 @@ class BridgeResult:
     repeated_truth_ticks: int = 0
     armed_ticks: int = 0
     abort_reason: str = ""
+    # Fewest frames the FC answered in any 1 s; None if the run was shorter.
+    fewest_answered_1s: int | None = None
+    slow_loop: str = ""  # why the run is INVALID for a slow loop (SYS-BRG-003), or ""
     rtt_us: Summary | None = None
     truth_age_us: Summary | None = None
     events: list[str] = field(default_factory=list)
@@ -225,6 +234,7 @@ def run_bridge(
     # which tells a reply to this frame from a late reply to an earlier one.
     check_echo = not encoder.config.use_imu
     rtts: list[int] = []
+    answered: list[int] = []  # send times of the frames the FC answered
     ages: list[int] = []
     latest: TruthSample | None = None
     last_used_ns = -1
@@ -336,6 +346,7 @@ def run_bridge(
             consecutive_missing = 0
             result.replies += 1
             rtts.append(t_reply - t_send)
+            answered.append(t_send)
             ratios = ratios_from_reply(reply)
             packets = actuators.packets(ratios) if actuators else control_packets(ratios)
             for packet in packets:
@@ -426,6 +437,7 @@ def run_bridge(
                 event("run sequence finished")
                 break
     finally:
+        loop_end = time.perf_counter_ns()
         for packet in (actuators.release_packets() if actuators else []) + release_packets():
             xplane.sendto(packet, xplane_addr)
         if config.stop_hitl:
@@ -438,6 +450,14 @@ def run_bridge(
             link.drain_input()
             event("controls released to X-Plane; FC left in HITL mode (no stop frame)")
 
+    fewest = fewest_in_window(answered, loop_end, 1_000_000_000)
+    result.fewest_answered_1s = fewest
+    if fewest is not None and fewest < config.min_answered * config.rate_hz:
+        result.slow_loop = (
+            f"slow loop: only {fewest} of {config.rate_hz:.0f} frames answered in 1 s"
+            f" (at least {config.min_answered * config.rate_hz:.0f} needed)"
+        )
+        event(result.slow_loop)
     result.rtt_us = summarize(rtts) if rtts else None
     result.truth_age_us = summarize(ages) if ages else None
     return result
@@ -494,7 +514,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"ticks {result.ticks} replies {result.replies} missing {result.missing} "
         f"late {result.late_replies} repeated-truth {result.repeated_truth_ticks} "
-        f"armed {result.armed_ticks / args.rate:.1f} s"
+        f"armed {result.armed_ticks / args.rate:.1f} s "
+        f"fewest answered in 1 s {result.fewest_answered_1s}"
     )
     if rtt and age:
         print(f"FC round trip ms p50 {rtt.p50 / 1000:.1f} max {rtt.max / 1000:.1f}; "

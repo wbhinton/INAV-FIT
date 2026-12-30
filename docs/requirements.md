@@ -41,23 +41,13 @@ DO-178C is the standard the FAA and EASA use to approve software that flies on c
 
 The last row is the strongest interview talking point: it shows you know a test rig can itself be wrong, and how to prove it is not.
 
-## Interfaces we build on (checked 14 Dec 2026)
+## Interfaces
 
-INAV already has a single-message HITL interface, `MSP_SIMULATOR`, and X-Plane 12 has two network APIs, so the harness needs no firmware fork for most faults. The findings below come from INAV `master` (version 9.1.1 in its CMake file) and the current plugin and X-Plane docs.
+What crosses each boundary, with formats, units, timing and hazards, is in the [interface control document](interfaces.md): bridge and flight controller (`MSP_SIMULATOR`), ESP32-S3 and flight controller (CRSF), bridge and harness and X-Plane (UDP and Web API). Three of its limits shape the design:
 
-| Interface | What it gives us | Limits that shape the design |
-| --- | --- | --- |
-| [INAV `MSP_SIMULATOR`](https://github.com/iNavFlight/inav/blob/master/src/main/fc/fc_msp.c) (sim protocol v2 and v3) | Host sends GPS fix, sat count, lat/lon/alt, velocities, attitude, accel, gyro, baro, mag, battery, airspeed; v3 adds rangefinder, current, 8 RC channels plus RSSI. FC replies with stabilized roll, pitch, yaw, throttle, attitude and one `debug[]` slot per frame. | FC returns mixer inputs, not per-servo outputs, so the aircraft model does the elevon mixing. In the HITL GPS path INAV hard-codes HDOP and EPH/EPV, so "bad HDOP" cannot be sent without other means. About 100 MSP messages per second total on the link. |
-| [INAV simulator flags](https://github.com/iNavFlight/inav/blob/master/src/main/fc/runtime_config.h) | Built-in switches for `HITL_GPS_TIMEOUT`, `HITL_PITOT_FAILURE`, `HITL_FAILSAFE_TRIGGERED`, `HITL_SIM_RC_INPUT`, `HITL_USE_IMU`. | `HITL_USE_IMU` decides whether INAV runs its own AHRS from accel and gyro. Without it, attitude is copied from X-Plane and an IMU bias fault would do nothing. |
-| [INAV-X-Plane-XITL plugin](https://github.com/Scavanger/INAV-X-Plane-XITL) v2.0 | Maintained successor to [RomanLut's HITL plugin](https://github.com/RomanLut/INAV-X-Plane-HITL). Sends `MSP_SIMULATOR` every X-Plane frame, adds virtual RX with RSSI-based failsafe, manual failsafe trigger, OSD, battery model. | Needs INAV 9 with "Simulation V3" support (patched builds in [INAV-XITL-Firmware](https://github.com/Scavanger/INAV-XITL-Firmware) until upstream ships it). Menu-driven, not scriptable. Recommends 50 to 100 steady FPS. |
-| [X-Plane UDP (RREF, DREF)](https://xppython3.readthedocs.io/en/latest/development/udp/index.html) | Subscribe to any dataref at a chosen rate; write datarefs (failures, overrides, weather). | Plain UDP, no ack; lost packets must be tolerated and logged. |
-| [X-Plane 12 Web API](https://developer.x-plane.com/article/x-plane-web-api/) (12.1.1+, port 8086) | REST and WebSocket: read and write datarefs, run commands, and since 12.4.0 start a flight at a set position and state. | Pushes subscriptions at only 10 Hz and accepts local connections only. Good for test setup and teardown, too slow for the sensor loop. |
-
-**What this means for us**
-
-- The 50 to 100 Hz sensor loop must live either inside an X-Plane plugin or in a bridge fed by UDP RREF. The Web API is the clean way to reset the aircraft, set weather and trigger X-Plane failures between test steps.
-- X-Plane does not run in lockstep with an external clock. "Deterministic" therefore means a fixed start state, seeded fault schedules and timestamped logs, with pass/fail judged over repeated runs rather than bit-exact replays (guess, to confirm in a spike).
-- To run headless, arming and mode changes must come from software: through `HITL_SIM_RC_INPUT`, `MSP_SET_RAW_RC`, or an ESP32 that pretends to be a CRSF receiver.
+- INAV returns mixer inputs, not servo positions, so the aircraft model does the elevon mixing.
+- X-Plane does not run in step with us. "Deterministic" here means a fixed start state, seeded fault schedules and timestamped logs, judged over repeated runs.
+- X-Plane's Web API is too slow for the sensor loop (10 Hz subscriptions), so it is used for test setup only.
 
 ## Architecture
 
@@ -84,7 +74,7 @@ The alternative is to add a scripting socket to the XITL plugin and keep the sen
 
 ## Stakeholder requirements
 
-Eleven stakeholder needs, written from four viewpoints: you as developer, a hiring reviewer, a replicator with similar gear, and the INAV community. Numbers marked (guess) are placeholders to argue about.
+Eleven stakeholder needs, written from four viewpoints: you as developer, a hiring reviewer, a replicator with similar gear, and the INAV community. The numbers are explained in [Where the numbers come from](#where-the-numbers-come-from).
 
 | ID | Stakeholder | Need |
 | --- | --- | --- |
@@ -93,8 +83,8 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 | STK-003 | Developer | Get an automatic pass or fail per test, judged against written safety envelopes. |
 | STK-004 | Developer | Re-run the suite after any firmware or config change and see what regressed. |
 | STK-005 | Reviewer | Trace every test result back to a requirement and every requirement forward to at least one test. |
-| STK-006 | Reviewer | Understand one test report (what was flown, what failed, did the aircraft stay safe) in under 5 minutes (guess). |
-| STK-007 | Replicator | Rebuild the rig from the docs with listed hardware and software in one weekend (guess). |
+| STK-006 | Reviewer | Understand one test report (what was flown, what failed, did the aircraft stay safe) in 5 minutes. |
+| STK-007 | Replicator | Rebuild the rig from the docs with listed hardware and software in one weekend: 16 hours of work, waiting for parts not counted. |
 | STK-008 | Replicator | Use stock or published INAV firmware, so results reflect what people actually fly. |
 | STK-009 | Developer | Get the same verdicts from repeated runs of the same suite on the same firmware. |
 | STK-010 | Everyone | Keep the bench safe: no motor can spin and no real radio link is disturbed during a test. |
@@ -102,13 +92,13 @@ Eleven stakeholder needs, written from four viewpoints: you as developer, a hiri
 
 ## System requirements
 
-Twenty-six system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. Rates and limits marked (guess) need a timing spike before they are fixed.
+Twenty-six system requirements, grouped by subsystem, each tracing up to a stakeholder need and naming how it will be verified: T = test, A = analysis, I = inspection, D = demonstration. The rates and limits are explained in [Where the numbers come from](#where-the-numbers-come-from).
 
 | ID | Requirement (the harness shall...) | Traces to | Verify |
 | --- | --- | --- | --- |
-| SYS-BRG-001 | Exchange sensor and control frames with the FC over `MSP_SIMULATOR` v3 at 50 Hz or more, sustained for 30 min (guess). | STK-001 | T |
+| SYS-BRG-001 | Exchange sensor and control frames with the FC over `MSP_SIMULATOR` v3 at 50 Hz, for a run of up to 15 min. | STK-001 | T |
 | SYS-BRG-002 | Timestamp every frame sent and received against one monotonic host clock, and log loop latency and jitter. | STK-009 | T |
-| SYS-BRG-003 | Flag a run as invalid, not failed, if loop rate drops below 40 Hz for more than 1 s (guess). | STK-009 | T |
+| SYS-BRG-003 | Flag a run as invalid, not failed, if fewer than 40 frames are answered in any 1 s. | STK-009 | T |
 | SYS-BRG-004 | Read X-Plane truth state (position, attitude, rates, airspeed, AGL) every frame. | STK-003 | T |
 | SYS-FLT-001 | Apply each fault from a scenario file with start time or trigger condition, magnitude, profile (step, ramp, intermittent) and duration. | STK-002 | T |
 | SYS-FLT-002 | Apply sensor faults as transforms on the sensor stream between X-Plane and the FC, never by editing X-Plane truth. | STK-002, STK-003 | I |
@@ -126,9 +116,9 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-SCN-009 | Drive the arming and mode switches through the ESP32-S3 in timed steps, on the runway and in flight, and check the FC's reported arming state, arming blockers and active modes after each step (D-031). | STK-001, STK-003 | T |
 | SYS-SCN-008 | Run a suite of test runs unattended from one command (`pixi run suite`): each run in its own process with a time limit, continuing past failed runs, stopping after repeated rig errors, and writing one summary with every run's outcome (PASS, FAIL, INVALID, ERROR). | STK-001 | T |
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
-| SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
+| SYS-GRD-002 | Record the FC's own view alongside truth, polled over MSP on USB: flight modes (FAILSAFE included), arming flags, nav state and nav error in every run, and sensor health in sensor-fault runs (D-063). | STK-003 | T |
 | SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
-| SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule (guess: 5 of 5). | STK-009 | A |
+| SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule, 5 of 5 unless the test says otherwise. | STK-009 | A |
 | SYS-GRD-005 | Grade a landing from truth: final approach direction, touchdown point along and across the runway, sink rate, bank and heading at touchdown, bounce, rollout on the runway, and disarm by INAV's landing detection. | STK-003 | T |
 | SYS-LOG-001 | Store per-run artefacts: scenario file, seed, firmware version and hash, CLI `diff all`, bridge log, truth log, verdicts. | STK-011 | I |
 | SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run. | STK-011 | D |
@@ -138,8 +128,30 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-RPT-002 | Compare two suite runs and list tests whose verdict changed. | STK-004 | T |
 | SYS-SAF-001 | Run with motor outputs disabled or no ESC connected, and check this in a pre-flight step. | STK-010 | I |
 | SYS-DOC-001 | Ship a setup guide, a bill of materials and a "first green run" tutorial that a new user can follow end to end. | STK-007 | D |
+| SYS-DOC-002 | Describe every interface of the rig (format, units, timing, hazards) in one document, and check its names and numbers against the code in the unit tests (`tests/test_interfaces_doc.py`). | STK-007, STK-011 | T |
 
 SYS-ENV-001: the harness shall run entirely on one Windows 11 PC alongside X-Plane 12, with no WSL or Linux host. Traces to STK-007; verified by demonstration.
+
+### Where the numbers come from
+
+Only the numbers in the two tables above. The envelopes of the test cases are still guesses where they say so.
+
+| Number | Basis | Evidence so far |
+| --- | --- | --- |
+| 50 Hz (SYS-BRG-001) | Measured. The FC answers about 100 commands/s, each within 10.9 ms. 50 Hz leaves half of them for status polls; a lock-step loop fails at 100 Hz ([spike](spikes/2026-12-14-loop-timing.md), D-013) | TC-000, 5 runs: 50.00 Hz in the slowest 5 s, no frame unanswered (21 Dec 2026) |
+| 15 min (SYS-BRG-001) | From the design. Every run is a process of its own, no suite lets one live longer than 900 s, and the longest flight limit is 800 s. The earlier 30 min matched nothing the rig does | 300 s with 15000 of 15000 frames answered (14 Dec 2026). **15 min in one run is not shown yet** |
+| 40 of 50 frames in 1 s (SYS-BRG-003) | From measurements. The worst flights noted in the progress log had 3 and 4 frames without a timely reply in the whole flight, so even in one second they would leave 46. Ten is over twice that, and still well before the bridge gives up at 25 in a row (0.5 s) | Built 29 Dec 2026 and unit-tested with known-bad loops (`tests/test_run.py`, `tests/test_link_stats.py`). Every run logs its fewest answered frames in 1 s (`fewest_answered_1s`). Not flown yet |
+| 5 of 5 (SYS-GRD-004) | Statistics. If a test really fails 45 % of the time or more, five passes in a row happen about 5 % of the time or less (0.55^5). It shows that a result is not luck, not that it is reliable: 95 % reliability at the same confidence needs 59 passes in a row | Used for gate G1 |
+| 5 min (STK-006) | From reading speed. Adults read about 238 words a minute ([Brysbaert 2019](https://www.gwern.net/doc/psychology/linguistics/2019-brysbaert.pdf)); at half that for tables, 5 min is about 600 words. So the part of a report meant for reading must stay under 600 words | A suite's `summary.md` starts with the result, whether the aircraft stayed safe, what was flown and which runs did not pass; the table of every run comes after. For every suite in the repository that first part stays under 600 words even if a third of the runs fail (`tests/test_suite_text.py`). **No reader has been timed** |
+| 16 h (STK-007) | Two 8-hour days, set as a budget. The timed parts below come to about half an hour, which leaves the rest for X-Plane, wiring, the FC and mistakes | The developer went from wiring the ESP32-S3 to the first scripted takeoff within one day (17 Dec 2026), already knowing the rig. **No outsider has been timed**; the rebuild report asks for it ([VAL-1](validation.md)) |
+
+Timed parts of a rebuild:
+
+| Step | Time | Measured |
+| --- | --- | --- |
+| Clone, `pixi install` with an empty cache (980 MB), first `pixi run check` | 3 + 19 + 28 s | 29 Dec 2026, developer's PC, fast connection |
+| First firmware build, tools downloaded | 20 min | 17 Dec 2026 |
+| Three flights of `first-green` | About 10 min | Worked out from 20 runs in 61 min (suite `g1`) |
 
 Configuration requirements, detailed in the [INAV 10 HITL Setup Guide](inav-setup-guide.md):
 
@@ -246,7 +258,7 @@ The MVP is a thin end-to-end slice: our own bridge, scripted arming, three fault
 | 0. Learn and baseline | Fly XITL missions, read INAV failsafe and nav code, measure loop timing, record nominal runs, pick bridge language | G0: nominal baseline recorded |
 | 1. MVP | Own bridge (MSP sim protocol v3), scenario runner, ESP32-S3 RC and arming, GPS loss, pitot failure, RC link loss, grading, trace matrix | G1: TC-000, TC-001, TC-002, TC-101, TC-201, TC-302 pass 5 of 5 unattended |
 | 2. Full MVP fault set | Intermittent RC link, GPS jump, pitot freeze, gyro drift (INAV's own AHRS), single elevon jam, repeat runs, HTML report, run diff | G2: all 10 test cases green |
-| 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run |
+| 3. Publish and extend | Setup guide and BOM, first-green tutorial, demo video, regression across INAV versions, stretch: Monte Carlo sweeps | G3: an outsider reproduces a green run ([what counts](validation.md)) |
 
 G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of five with nobody touching the PC. Portfolio extras worth planning for from the start: a short demo video per phase, a README with the architecture picture and one sample report, and a CHANGELOG that doubles as the configuration index.
 
@@ -268,7 +280,7 @@ G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of fi
 
 - [x] Q1. Answered: Skystars F722 HD Pro (INAV target SKYSTARSF722HDPRO, STM32F722, 6 UARTs, SPI flash with blackbox on by default). Its 5 V regulator is dead, so it runs from USB only and the ESP32-S3 gets its own USB power with a shared ground.
 - [x] Q4. Answered: the downloaded RC flying wing recommended for the plugin, the NK FPV Surfwing V2 (confirmed). X-Plane 12 is confirmed: your HITL flights show no noticeable lag, and Phase 0 will put a measured frame rate on that.
-- [x] Q6. Answered: yes, the ESP32-S3 relays the FC's CRSF telemetry (flight mode, attitude, GPS, battery) to the harness, so tests can confirm how the FC itself read each fault without spending the USB MSP budget.
+- [x] Q6. Answered: yes, the ESP32-S3 relays the FC's CRSF telemetry (flight mode, attitude, GPS, battery) to the harness, so tests can confirm how the FC itself read each fault without spending the USB MSP budget. Since D-063 the harness takes the FC's state from MSP; the relay stays as a possible second source.
 
 **Assumptions**
 

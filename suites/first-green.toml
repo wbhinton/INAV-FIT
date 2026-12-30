@@ -1,0 +1,31 @@
+# First green run (about 15 min): what someone who rebuilt the rig flies and reports
+# (docs/first-green-run.md, docs/validation.md). One flight each of a rig self-check, a
+# sensor fault and an RC link loss.
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/first-green.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "first-green"
+run_timeout_s = 900
+max_rig_errors = 1
+args = ["--wind", "0"]  # calm air (D-050)
+
+[[run]]
+test = "TC-000"
+repeat = 1
+args = ["--start-mode", "cruise", "--handover-agl", "200", "--test-seconds", "60"]
+graders = ["rig"]
+
+[[run]]
+test = "TC-302"
+repeat = 1
+args = ["--handover-agl", "60", "--test-seconds", "75", "--fault", "pitot-fail@15+30"]
+graders = ["fault"]
+
+[[run]]
+test = "TC-101"
+repeat = 1
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]
