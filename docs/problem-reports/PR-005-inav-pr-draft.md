@@ -1,6 +1,6 @@
-# Pull request text for INAV
+# Pull request for INAV: posted as [#12416](https://github.com/iNavFlight/inav/pull/12416)
 
-Reviewed by the owner on 30 Dec 2026 with [PR-005-walkthrough.md](PR-005-walkthrough.md). The branch `fix-autoland-skipped-base-leg` (`942f05a5a`, on `91b42bb`) is on the owner's fork; the owner opens the pull request.
+Reviewed by the owner on 30 Dec 2026 with [PR-005-walkthrough.md](PR-005-walkthrough.md). The branch `fix-autoland-skipped-base-leg` (`942f05a5a`, on `91b42bb`) is on the owner's fork; the owner opened the pull request the same day, with the commit's title.
 
 A pull request into `maintenance-10.x`, as a follow-up to #12176. The change is [`repro/pr005-fix.patch`](repro/pr005-fix.patch); the flights behind every number are in [PR-005](PR-005-landing-skips-final-approach.md). It replaces an earlier issue draft that did not say our tracking angle was not the default.
 

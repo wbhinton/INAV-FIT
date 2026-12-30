@@ -17,7 +17,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - **PR-005 reviewed by the owner.** Branch `fix-autoland-skipped-base-leg` pushed to the owner's INAV fork: the same change on `91b42bb`, both boards build without warnings, 563 unit tests pass (five DroneCAN programs do not compile here). Not flown on that base. Owner's decision: submit without a right-hand landing that reaches the bad geometry.
 
-Next: the owner opens the PR-005 pull request; then PR-007.
+- The owner opened the PR-005 pull request: [#12416](https://github.com/iNavFlight/inav/pull/12416).
+
+Next: answer reviews of #12415 and #12416; PR-007.
 
 ## 2026-12-29: Interface document and validation evidence
 

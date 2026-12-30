@@ -1,6 +1,6 @@
 # PR-005 walkthrough, for the owner's review
 
-Written 30 Dec 2026. Nothing has been posted to INAV about this one.
+Written 30 Dec 2026, before the change was posted to INAV as [#12416](https://github.com/iNavFlight/inav/pull/12416).
 
 The aim is that you can explain the bug and the fix without help: what goes wrong, the patch line by line, the evidence, questions a developer might ask, and one decision for you.
 
