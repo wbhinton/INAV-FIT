@@ -84,7 +84,7 @@ Known limits:
 
 ## Flight plan, written 30 Dec 2026
 
-The change as one commit on today's INAV `91b42bb`: `858d5af9c`, local branch `fix-landing-detect-estimated-fix`. No conflict with #12415 or #12416. SKYSTARSF722HDPRO and NEXUSX build without warnings; 565 unit tests pass (five DroneCAN programs do not compile here). Not flown on this base yet.
+The change as one commit on today's INAV `91b42bb`: `88216a196`, local branch `fix-landing-detect-estimated-fix`. The firmware to fly names itself `858d5af9`: the same source, built before the commit message was tidied. No conflict with #12415 or #12416. SKYSTARSF722HDPRO and NEXUSX build without warnings; 565 unit tests pass (five DroneCAN programs do not compile here). Not flown on this base yet.
 
 X-Plane 12, as for the flights above: X-Plane 11 has less wind at the runway and froze after touchdown in 5 of 8 landings with wind.
 
