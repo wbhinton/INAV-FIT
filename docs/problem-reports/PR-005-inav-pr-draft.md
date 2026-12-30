@@ -1,10 +1,8 @@
-# Draft for INAV (not posted)
+# Pull request text for INAV
 
-**Not to be opened before the owner's review** (D-055), with [PR-005-walkthrough.md](PR-005-walkthrough.md).
+Reviewed by the owner on 30 Dec 2026 with [PR-005-walkthrough.md](PR-005-walkthrough.md). The branch `fix-autoland-skipped-base-leg` (`942f05a5a`, on `91b42bb`) is on the owner's fork; the owner opens the pull request.
 
 A pull request into `maintenance-10.x`, as a follow-up to #12176. The change is [`repro/pr005-fix.patch`](repro/pr005-fix.patch); the flights behind every number are in [PR-005](PR-005-landing-skips-final-approach.md). It replaces an earlier issue draft that did not say our tracking angle was not the default.
-
-The last line says the owner has reviewed the change: only true, and only to be posted, once that has happened.
 
 **Title:** Fixed-wing autoland: don't skip the base leg while still flying away from it
 
@@ -63,8 +61,11 @@ Sixteen landings with this change, twelve in 5 m/s of wind from 310 deg above 14
 
 **Limits**
 
-- Simulator only: one board, one airframe, one approach length and one wind.
+- Simulator only: one board, one airframe, one approach length, and one wind besides calm air.
 - No right-hand landing reached the bad geometry, so there the change is only shown to do no harm.
-- Three of the four "before" landings at 30 are from the nightly `9af67f8`, the rest from `3b49f08`, on which this branch is based.
+- Three of the four "before" landings at 30 are from the nightly `9af67f8`, the rest from `3b49f08`.
+- The sixteen landings with this change were flown on `3b49f08`. This branch is the same change on `91b42bb`; between the two only a comment changed in `src/main/navigation`. There I built SKYSTARSF722HDPRO and NEXUSX without warnings and ran the unit tests, but did not repeat the flights.
+
+#12415 adds lines in the same place in `navigation_waypoint_logic.h` and its unit test. Whichever is merged second needs a small rebase; I will do it.
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

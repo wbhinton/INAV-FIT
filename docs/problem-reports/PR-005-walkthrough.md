@@ -21,11 +21,11 @@ INAV's autoland flies through three points. With our settings and a left-hand pa
           600 m    touchdown   600 m
 ```
 
-| Point | Where | Job |
-| --- | --- | --- |
-| TURN | 300 m beside FINAL | Start of the base leg |
+| Point | Where                                                | Job                            |
+| ----- | ---------------------------------------------------- | ------------------------------ |
+| TURN  | 300 m beside FINAL                                   | Start of the base leg          |
 | FINAL | On the runway line, 600 m before the touchdown point | Turn onto the runway line here |
-| LAND | On the runway line, 600 m past the touchdown point | Aim here while descending |
+| LAND  | On the runway line, 600 m past the touchdown point   | Aim here while descending      |
 
 In the source, FINAL is `FW_AUTOLAND_WP_FINAL_APPROACH`.
 
@@ -50,10 +50,10 @@ The aircraft is flying up to 173 deg away from the base leg at that moment. It i
 
 The aircraft turns away from the runway instead of towards it, then comes back to the runway line late or not at all. GPS is good and there is no warning.
 
-| `nav_fw_wp_tracking_max_angle` | Coming home from | Off the centreline at touchdown |
-| --- | --- | --- |
-| 60 (INAV's default) | west | 16 and 17 m |
-| 30 (the minimum, our old setting) | northwest | 112 to 133 m |
+| `nav_fw_wp_tracking_max_angle`    | Coming home from | Off the centreline at touchdown |
+| --------------------------------- | ---------------- | ------------------------------- |
+| 60 (INAV's default)               | west             | 16 and 17 m                     |
+| 30 (the minimum, our old setting) | northwest        | 112 to 133 m                    |
 
 **Say this part plainly:** the defect is INAV's, but the very large misses came with our own setting. That setting limits how sharply the aircraft may cut back to the line. At 60 it nearly recovers, at 30 it does not.
 
@@ -63,11 +63,11 @@ There is a milder symptom as well: a landing that loses FINAL comes down later a
 
 [#12176](https://github.com/iNavFlight/inav/pull/12176), merged on 23 Dec 2026, has the same symptom and another cause:
 
-| | #12176 | This one |
-| --- | --- | --- |
-| Distance used | An old one, left over from TURN | The right one |
-| Why FINAL is lost | The number is wrong | The number is right, but the rule does not suit the situation |
-| When | Depends on timing | Every time the aircraft is inside the lead distance |
+|                   | #12176                          | This one                                                      |
+| ----------------- | ------------------------------- | ------------------------------------------------------------- |
+| Distance used     | An old one, left over from TURN | The right one                                                 |
+| Why FINAL is lost | The number is wrong             | The number is right, but the rule does not suit the situation |
+| When              | Depends on timing               | Every time the aircraft is inside the lead distance           |
 
 All our "before" flights for this bug are on builds that contain #12176.
 
@@ -125,19 +125,19 @@ return offLegCd <= NAV_FW_CORNER_CUT_MAX_OFF_LEG_CD && offLegCd >= -NAV_FW_CORNE
 
 From the west at 60 deg. The course at TURN is 317 deg and the base leg runs 130 deg, so the aircraft is 173 deg off the leg.
 
-| | Old code | With the patch |
-| --- | --- | --- |
-| FINAL becomes the target, about 180 m away | 180 is less than 191: turn now | 173 deg is more than 60: not yet |
-| Next | LAND after 0.026 s | Turns onto the base leg and flies it |
-| FINAL stays the target for | 0.026 s | 18.8 s |
-| Touchdown off the centreline | 17.1 m | 5.1 m |
+|                                            | Old code                       | With the patch                       |
+| ------------------------------------------ | ------------------------------ | ------------------------------------ |
+| FINAL becomes the target, about 180 m away | 180 is less than 191: turn now | 173 deg is more than 60: not yet     |
+| Next                                       | LAND after 0.026 s             | Turns onto the base leg and flies it |
+| FINAL stays the target for                 | 0.026 s                        | 18.8 s                               |
+| Touchdown off the centreline               | 17.1 m                         | 5.1 m                                |
 
 ### The two unit tests
 
-| Test | Shows |
-| --- | --- |
+| Test                                 | Shows                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `CutsTheCornerOnlyOnCourseForTheLeg` | Exactly 60 deg passes, 60.01 does not, on both sides; the logged landing above is refused |
-| `CornerCutCourseWrapsAroundNorth` | The angle is right across north |
+| `CornerCutCourseWrapsAroundNorth`    | The angle is right across north                                                           |
 
 Both fail with the rule switched off. They test the function, not the landing; the landing itself was flown.
 
@@ -145,10 +145,10 @@ Both fail with the rule switched off. They test the function, not the landing; t
 
 Sixteen landings with the patch. **Only seven count for the fix:** those where FINAL was set inside the lead distance, the case that fails without it.
 
-| Angle | From | Flights | FINAL kept for: before | with the patch | Off the centreline: before | with the patch |
-| --- | --- | --- | --- | --- | --- | --- |
-| 60 | west | 3 | 0.026 s | 18.1 to 18.8 s | 16 and 17 m | 2.8 to 5.2 m |
-| 30 | northwest | 4 | 0.013 to 0.020 s | 18.1 to 18.5 s | 112 to 133 m | 0.0 to 0.9 m |
+| Angle | From      | Flights | FINAL kept for: before | with the patch | Off the centreline: before | with the patch |
+| ----- | --------- | ------- | ---------------------- | -------------- | -------------------------- | -------------- |
+| 60    | west      | 3       | 0.026 s                | 18.1 to 18.8 s | 16 and 17 m                | 2.8 to 5.2 m   |
+| 30    | northwest | 4       | 0.013 to 0.020 s       | 18.1 to 18.5 s | 112 to 133 m               | 0.0 to 0.9 m   |
 
 The other nine show that the patch does no harm. They include one right-hand pattern (0.5 m off), one ordinary mission, and three failsafe landings that were 11 to 14 m off for another reason: the aircraft was still settling onto the line when the motor stopped.
 
@@ -187,19 +187,19 @@ The patch merges cleanly into INAV as of 30 Dec 2026 (`91b42bb`). Since `3b49f08
 
 No right-hand landing of ours reached the bad geometry. The one we flew shows no harm, not a cure. The rule treats both sides alike, and a unit test covers both.
 
-| Option | For | Against |
-| --- | --- | --- |
-| **A. Submit as it is, and say so** (my recommendation) | The draft already states the limit; seven of seven on the left | A developer may ask for it |
-| **B. First find a right-hand landing that misses, then fly it with the fix** | Closes the gap | Several flights to find one, and flashing the FC there and back |
+| Option                                                                       | For                                                            | Against                                                         |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------- |
+| **A. Submit as it is, and say so** (my recommendation)                       | The draft already states the limit; seven of seven on the left | A developer may ask for it                                      |
+| **B. First find a right-hand landing that misses, then fly it with the fix** | Closes the gap                                                 | Several flights to find one, and flashing the FC there and back |
 
 ## 6. Review checklist
 
-- [ ] I can explain what the lead distance is, and why INAV cuts corners.
-- [ ] I can explain why being close to FINAL is not the same as arriving there.
-- [ ] I can say how this differs from #12176.
-- [ ] I can explain what our 30 deg setting had to do with the large misses.
-- [ ] I can say what `cornerCutAllowed` does in a mission, and in a landing.
-- [ ] I can explain why only seven of the sixteen landings count.
-- [ ] I agree with what is listed as not tested.
-- [ ] I have decided about the right-hand pattern (part 5).
-- [ ] I have read [the draft text](PR-005-inav-pr-draft.md), including its last line about the AI assistant.
+- [x] I can explain what the lead distance is, and why INAV cuts corners.
+- [x] I can explain why being close to FINAL is not the same as arriving there.
+- [x] I can say how this differs from #12176.
+- [x] I can explain what our 30 deg setting had to do with the large misses.
+- [x] I can say what `cornerCutAllowed` does in a mission, and in a landing.
+- [x] I can explain why only seven of the sixteen landings count.
+- [x] I agree with what is listed as not tested.
+- [x] I have decided about the right-hand pattern (part 5).
+- [x] I have read [the draft text](PR-005-inav-pr-draft.md), including its last line about the AI assistant.

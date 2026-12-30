@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open in INAV. Our fix works in the 7 flights that needed it (26 Dec 2026, below); waiting for the owner's review. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
+| Status | Open in INAV. Our fix works in the 7 flights that needed it (26 Dec 2026, below); reviewed by the owner on 30 Dec 2026, branch ready for INAV. Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -240,7 +240,7 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Owner reviews the patch with [PR-005-walkthrough.md](PR-005-walkthrough.md), and the pull request draft: [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md) (D-055).
+- Owner opens the pull request with the text in [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md). Reviewed with [PR-005-walkthrough.md](PR-005-walkthrough.md) on 30 Dec 2026; submitted without a right-hand landing that reaches the bad geometry, and the text says so.
 - Done: `autoland-ge99` is back at 60 (D-057). To reproduce the flights at 30, add the variant `track-angle-30`.
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - If wanted before posting: an unpatched right-hand landing that misses, then the same with the fix.

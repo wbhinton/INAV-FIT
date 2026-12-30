@@ -15,7 +15,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **INAV's review bot found a gap in our fix** (a waypoint sent too early). Confirmed in a unit test; fixed with one line, pushed to #12415 as `f3544db2f`; not run on an FC.
 - [PR-005 walkthrough](problem-reports/PR-005-walkthrough.md) written. The PR-005 draft now gives the wind right: four of the sixteen landings were in calm air, none of them among the seven that count.
 
-Next: the owner reviews PR-005; then PR-007.
+- **PR-005 reviewed by the owner.** Branch `fix-autoland-skipped-base-leg` pushed to the owner's INAV fork: the same change on `91b42bb`, both boards build without warnings, 563 unit tests pass (five DroneCAN programs do not compile here). Not flown on that base. Owner's decision: submit without a right-hand landing that reaches the bad geometry.
+
+Next: the owner opens the PR-005 pull request; then PR-007.
 
 ## 2026-12-29: Interface document and validation evidence
 
