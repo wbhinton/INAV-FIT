@@ -1,0 +1,2 @@
+# Variant: no airspeed sensor, as on the aircraft in INAV issue 11751 (D-064).
+set pitot_hardware = NONE

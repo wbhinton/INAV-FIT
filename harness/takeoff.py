@@ -47,11 +47,11 @@ from bridge.msp import MspFrame
 from bridge.msp_simulator import SimulatorReply
 from bridge.run import BridgeConfig, run_bridge, save_run
 from bridge.sensors import SensorConfig, SensorEncoder
-from bridge.serial_link import Transport, identify_fc, open_serial_link
+from bridge.serial_link import Transport, identify_fc, open_serial_link, reboot_fc
 from bridge.surfaces import ActuatorFaults, load_surface_map, parse_actuator_fault
 from bridge.xplane_truth import TruthReader, TruthSample, xplane_version
 from bridge.xplane_udp import XPLANE_PORT, encode_cmnd
-from harness.link_loss import LinkLoss, LinkLossConfig
+from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import (
     Mission,
     first_wp_distance_m,
@@ -444,6 +444,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="HITL_USE_IMU: INAV runs its own AHRS from gyro and accel (needed for IMU faults)",
     )
+    parser.add_argument(
+        "--reboot-fc",
+        action="store_true",
+        help="restart the FC and start the simulator the moment its USB port is back (TC-007);"
+        " only with --ground-checks",
+    )
+    parser.add_argument(
+        "--soaring",
+        action="store_true",
+        help="link-loss: INVALID unless SOARING is active at the cut (TC-113; needs the"
+        " soaring-motor-stop variant)",
+    )
     link_defaults = LinkLossConfig()
     parser.add_argument(
         "--outbound-heading",
@@ -555,6 +567,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--mission-stick is timed from T0 and goes with --program mission")
     if args.mission_start == "aligned" and (args.fault or args.actuator_fault):
         parser.error("faults are timed from T0: --mission-start aligned would move the mission")
+    if args.reboot_fc and not args.ground_checks:
+        parser.error("--reboot-fc goes with --ground-checks")
+    if args.soaring and args.program != "link-loss":
+        parser.error("--soaring goes with --program link-loss")
     actuators: ActuatorFaults | None = None
     if args.actuator_fault:
         if not args.surface_map.exists():
@@ -629,6 +645,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 link_defaults,
                 outbound_heading_deg=args.outbound_heading,
                 cruise_s=args.cruise_seconds,
+                require_box=SOARING_BOX if args.soaring else None,
             )
         )
         if args.program == "link-loss"
@@ -685,6 +702,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("0.0.0.0", 0))
         readback = list(actuators.readback.values()) if actuators else []
+        if args.reboot_fc:
+            rx.command("TX ON")  # first, so that nothing but the simulator is waited for
+            if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
+                print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
+                return 1
+            print(f"FC restarted: its port was away for {reboot_fc(args.port):.1f} s")
         with (
             open_serial_link(args.port) as link,
             TruthReader(sock, xplane_addr, extra=readback) as reader,
@@ -731,10 +754,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return 1
                 print(f"Mission {mission.name}: {len(mission.waypoints)} waypoints uploaded and"
                       f" read back; first {away:.0f} m away")  # fmt: skip
-            rx.command("TX ON")
-            if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
-                print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
-                return 1
+            if not args.reboot_fc:
+                rx.command("TX ON")
+                if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
+                    print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
+                    return 1
             print("RC link up. Starting the run sequence.")
             pilot = RunwayPilot(sequence, rx, faults=injector, actuators=actuators)
             encoder = SensorEncoder(sensor_cfg)

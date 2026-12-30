@@ -1,0 +1,21 @@
+# INAV issue 11117 (docs/inav-issues.md, about 10 min): with nav_rth_home_altitude set, autoland is said
+# never to land.
+# Shows the defect: TC-008 fails on "landed and disarmed by INAV": the aircraft circles until the
+# harness gives up after 420 s. TC-003 on the plain setup is the comparison.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + rth-home-altitude and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-11117.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-11117"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-008"
+repeat = 1
+args = ["--end", "land"]
+graders = ["landed"]
+report = ["landing"]

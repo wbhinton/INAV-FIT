@@ -1,0 +1,31 @@
+# Open INAV issues this rig can test
+
+INAV's open issues and pull requests that fit the rig, each with a suite. Picked on 30 Dec 2026 from 326 open issues and 205 open pull requests, by title, then by reading about 20 of them. Rules: D-064.
+
+| INAV | What it says | Suite | Test cases | How the defect shows | Extra FC variant | Flown |
+| --- | --- | --- | --- | --- | --- | --- |
+| [#12410](https://github.com/iNavFlight/inav/issues/12410) | The FC freezes in flight: GPS lost in a mission while the sticks move | `inav-12410` | TC-207, against TC-201 | INVALID, "bridge aborted" because the FC stopped replying; USB must be replugged | none | no |
+| [#12341](https://github.com/iNavFlight/inav/issues/12341), fix in [#12343](https://github.com/iNavFlight/inav/pull/12343) | A camera command after a waypoint makes the aircraft overshoot that corner | `inav-12341` | TC-006, against TC-001 | FAIL on the overshoot past waypoint 3 | none | no |
+| [#12317](https://github.com/iNavFlight/inav/pull/12317), a fix | A simulator that connects right after boot leaves the FC calibrating forever | `inav-12317` | TC-007 | INVALID, with CAL among the arming blockers | none | no |
+| [#12329](https://github.com/iNavFlight/inav/pull/12329), a fix | Losing the radio link while soaring with the motor stopped disarms in flight | `inav-12329` | TC-113 | FAIL on failsafe, RTH and landing | `soaring-motor-stop` | no |
+| [#11117](https://github.com/iNavFlight/inav/issues/11117) | A value in `nav_rth_home_altitude` keeps autoland from landing | `inav-11117` | TC-008 | FAIL on "landed and disarmed by INAV" | `rth-home-altitude` | no |
+| [#11751](https://github.com/iNavFlight/inav/issues/11751) | Autoland touches down about 50 m past the landing point, without an airspeed sensor | `inav-11751` | TC-003 | A longer `touchdown past aim point` than with a sensor | `pitot-none` | no |
+
+All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`, ESP32-S3 receiver) plus the variant named above. Each suite file says what it compares and how long it takes.
+
+## What a result means
+
+- A suite runs on stock INAV 10.0.0-rc2 first. That shows whether the issue is real on a flight controller in our setup.
+- If a fix exists, the same suite is flown on a build with it. Those flights never count as results for a test case (D-056).
+- "Not reproduced" is a result too: it says under which conditions the issue did not show.
+- Nothing is posted to INAV without the owner's go-ahead (D-055).
+- A confirmed issue gets a problem report in [problem-reports/](problem-reports/), with the INAV number in its title.
+
+## Looked at and left out
+
+| What | Why |
+| --- | --- |
+| Multirotors, GPS modules, motor telemetry | The rig has one fixed wing, simulated GPS and no motor |
+| Crash reports from a single flight | Nothing to repeat |
+| [#12323](https://github.com/iNavFlight/inav/pull/12323) and [#12324](https://github.com/iNavFlight/inav/pull/12324) (drafts) | They speed up the simulator link. Not a defect, but they may lift our limit of about 100 commands per second: look again when they are ready |
+| [#12054](https://github.com/iNavFlight/inav/pull/12054), [#11644](https://github.com/iNavFlight/inav/issues/11644) | Flight detection without GPS, close to PR-007: look again after PR-007 is posted |

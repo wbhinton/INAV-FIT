@@ -28,6 +28,9 @@ ABOUT = {
     "TC-003": "Return home and automatic landing, no fault",
     "TC-004": "Loiter with INAV computing its own attitude, no fault",
     "TC-005": "The TC-001 mission, started while turning, no fault",
+    "TC-006": "The TC-001 mission with a camera command after a corner, no fault",
+    "TC-007": "Flight controller restarted with the simulator already waiting, no flight",
+    "TC-008": "Automatic landing with a separate height set for circling above home, no fault",
     "TC-101": "Radio link cut in cruise and never restored: INAV must fly home and land",
     "TC-102": "Radio link lost for 8 s, then handed back to the pilot",
     "TC-103": "Radio outages of different lengths: failsafe only on the long ones",
@@ -40,12 +43,14 @@ ABOUT = {
     "TC-110": "Radio packet loss in bursts in cruise",
     "TC-111": "Damaged radio frames in cruise",
     "TC-112": "Wrong stick or switch values from the radio in cruise",
+    "TC-113": "Radio link cut while soaring with the motor stopped: INAV must fly home and land",
     "TC-201": "GPS lost for 30 s in a mission: INAV must return home",
     "TC-202": "GPS position jumps 50 m for 5 s in a mission",
     "TC-203": "GPS position drifts slowly away in a mission",
     "TC-204": "Too few GPS satellites for 30 s in a mission",
     "TC-205": "GPS lost far from home: the way back is flown on INAV's own estimate",
     "TC-206": "GPS lost for good: INAV must fly home and land without it",
+    "TC-207": "GPS lost for 30 s in a mission while the pilot moves the roll stick",
     "TC-301": "Airspeed reading frozen in a climb",
     "TC-302": "Airspeed sensor failed for 30 s in a loiter",
     "TC-303": "Airspeed reading drops to zero, as with icing, in a loiter",
@@ -125,6 +130,10 @@ def flight_detail(args: Sequence[str]) -> str:
             jam = parse_actuator_fault(value)
             parts.append(f"surface {jam.surface} jammed at {jam.deg:g} deg "
                          + _timing(jam.start_s, jam.duration_s))  # fmt: skip
+    if "--mission-stick" in last:
+        when, _, us = last["--mission-stick"].partition(":")
+        start, _, length = when.partition("+")
+        parts.append(f"roll stick at {us} us from {start} s for {length} s")
     if "--elrs-rate" in last:
         parts.append(f"packet rate {last['--elrs-rate']}")
     if "--elrs-tlm" in last:

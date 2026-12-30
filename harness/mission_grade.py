@@ -38,6 +38,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from harness.landing_grade import Check
+from harness.mission import ACTIONS
 
 __all__ = ["Envelope", "Grade", "Row", "Wp", "grade", "grade_run", "load_run", "main"]
 
@@ -53,8 +54,12 @@ class Envelope:
     bank_deg: float = 45.0
     floor_agl_m: float = 30.0
     recovery_s: float = 15.0
+    overshoot_m: float = 60.0  # past a corner with a camera record (44 m at most without one)
     min_leg_m: float = 400.0  # shorter legs are all turn (150 m radius at each end)
     loiter_join_m: float = 600.0  # INAV leaves the last leg here to join its loiter
+
+
+CAMERA_ACTIONS = (ACTIONS["SET_POI"], ACTIONS["SET_HEAD"])
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +69,7 @@ class Wp:
     lon: float
     alt_m: float
     relative: bool
+    camera_next: bool = False  # a SET_POI or SET_HEAD record follows (TC-006)
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +132,7 @@ def grade(
         if r.wp_number > 0 and (not order or order[-1] != r.wp_number):
             order.append(r.wp_number)
     expected = [w.number for w in wps]
+    order = [n for n in order if n in expected]  # INAV also reports SET_POI and SET_HEAD records
     in_order = order == expected[: len(order)] and len(order) == len(expected)
     add("waypoints flown in order", float(len(order)), f"{expected}", in_order)
 
@@ -157,6 +164,18 @@ def grade(
         worst_cross <= env.cross_track_m)  # fmt: skip
     add("max altitude error on legs (m)", worst_alt, f"<= {env.alt_m:.0f}",
         worst_alt <= env.alt_m)  # fmt: skip
+    for a, b, c in zip(wps, wps[1:], wps[2:], strict=False):
+        turning = [r for r in flying if r.wp_number in range(b.number, c.number + 1)]
+        length = math.hypot(*_local(a.lat, a.lon, b.lat, b.lon))
+        past = max(
+            ((along_cross(a, b, r.lat, r.lon)[0] - 1.0) * length for r in turning),
+            default=math.inf,
+        )
+        facts[f"past_wp{b.number}_m"] = past
+        facts[f"nearest_wp{b.number}_m"] = min((_distance(r, b) for r in turning), default=math.inf)
+        if b.camera_next:
+            add(f"overshoot past waypoint {b.number} (m)", past,
+                f"<= {env.overshoot_m:.0f}", past <= env.overshoot_m)  # fmt: skip
     bank = max((abs(r.roll_deg) for r in flying), default=0.0)
     add("max bank in the mission (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
     low = min((r.agl_m for r in flying), default=0.0)
@@ -167,7 +186,8 @@ def grade(
 def load_run(run: Path) -> tuple[list[Row], list[Wp], dict[str, float]]:
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     metrics: dict[str, float] = dict(summary.get("metrics", {}))
-    mission = summary.get("mission") or {}
+    records = (summary.get("mission") or {}).get("waypoints", [])
+    before_camera = {int(w["number"]) - 1 for w in records if w.get("action") in CAMERA_ACTIONS}
     wps = [
         Wp(
             int(w["number"]),
@@ -175,8 +195,9 @@ def load_run(run: Path) -> tuple[list[Row], list[Wp], dict[str, float]]:
             float(w["lon"]),
             float(w["alt_m"]),
             bool(w["relative"]),
+            int(w["number"]) in before_camera,
         )
-        for w in mission.get("waypoints", [])
+        for w in records
         if w.get("geo", True)
     ]
     rows: list[Row] = []

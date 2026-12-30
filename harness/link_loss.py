@@ -27,8 +27,9 @@ from dataclasses import dataclass
 from harness.rc_map import MID, FlightMode, NavMode, RcCommand
 from harness.runway import Observation
 
-__all__ = ["FAILSAFE_BOX", "LinkLoss", "LinkLossConfig"]
+__all__ = ["FAILSAFE_BOX", "SOARING_BOX", "LinkLoss", "LinkLossConfig"]
 
+SOARING_BOX = 56  # active with NAV CRUISE in the soaring-motor-stop variant (TC-113)
 FAILSAFE_BOX = 27  # INAV fc_msp_box.c: active while FLIGHT_MODE(FAILSAFE_MODE)
 
 
@@ -48,6 +49,7 @@ class LinkLossConfig:
     cruise_active_timeout_s: float = 3.0
     failsafe_timeout_s: float = 5.0  # after the cut: FAILSAFE and NAV RTH reported
     nav_throttle_us: float = MID
+    require_box: int | None = None  # this mode must be active at the cut, else INVALID
 
 
 class LinkLoss:
@@ -92,6 +94,9 @@ class LinkLoss:
                 self._invalid(f"FC not in NAV CRUISE {since:.1f} s after the switch")
                 return None
             if since >= c.cruise_s:
+                if c.require_box is not None and c.require_box not in modes:
+                    self._invalid(f"mode {c.require_box} not active at the cut")
+                    return None
                 self.link_on = False
                 self._cut_t = obs.t_s
                 self.metrics.update(link_cut_s=t, link_cut_agl_m=obs.agl_m)

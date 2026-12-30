@@ -1,0 +1,3 @@
+# Variant: circle above home at 60 m, for INAV issue 11117 (TC-008, D-064). The issue says that
+# any value but 0 (the default) keeps autoland from ever landing. Use with autoland-ge99.
+set nav_rth_home_altitude = 6000

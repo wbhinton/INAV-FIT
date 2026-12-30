@@ -1,0 +1,5 @@
+# Variant: SOARING with the motor stopped, for INAV pull request 12329 (TC-113, D-064).
+# SOARING (permanent mode ID 56) shares CH10 with NAV CRUISE, so no other test may fly on this
+# variant: every NAV CRUISE becomes a glide. Use with autoland-ge99.
+aux 9 56 5 1700 2100
+set nav_fw_soaring_motor_stop = ON

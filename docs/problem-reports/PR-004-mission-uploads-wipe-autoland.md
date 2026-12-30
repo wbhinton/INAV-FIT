@@ -132,6 +132,7 @@ Read in their source on 30 Dec 2026, not run against an FC. "Since boot" counts 
 
 - 30 Dec 2026, review bot on #12415: a waypoint that arrives **too early** (3 before 2) is refused by `setWaypoint()`, but our function remembers it and then skips 2 and 3 when they come in order. Their mission can keep an old approach. Right: a unit test shows it. No tool we read sends waypoints out of order.
 - Fixed with one line: accept only waypoint 1 or the next number, as `setWaypoint()` does. Pushed to #12415 the same day as `f3544db2f`, with a fifth unit test. Both boards build without warnings and 48 unit test programs pass (566 tests). Not run on an FC; [`repro/pr004-fix.patch`](repro/pr004-fix.patch) is the fix without this line.
+- **Run on the Skystars later that day**, with an eighth round that sends waypoint 3 before 2: rc2 got 43 of 43 uploads wrong, `f3544db2f` 0 of 43 ([before](repro/pr004-output-rc2-8rounds.txt), [after](repro/pr004-output-f3544db2f.txt)). The Nexus-XR has not run this commit.
 
 ## Next steps
 

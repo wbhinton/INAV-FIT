@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from collections import deque
+from collections.abc import Callable, Collection
 from types import TracebackType
 from typing import Protocol, Self
 
@@ -24,12 +25,14 @@ __all__ = [
     "Transport",
     "identify_fc",
     "open_serial_link",
+    "reboot_fc",
     "stop_hitl",
 ]
 
 MSP_FC_VARIANT = 2
 MSP_FC_VERSION = 3
 MSP_BUILD_INFO = 5
+MSP_REBOOT = 68
 
 
 class Transport(Protocol):
@@ -157,6 +160,38 @@ def stop_hitl(link: MspSerialLink, timeout_s: float = 0.3) -> bool:
             break
     link.drain_input()
     return replied
+
+
+def reboot_fc(
+    port: str,
+    ports: Callable[[], Collection[str]] | None = None,
+    timeout_s: float = 20.0,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> float:
+    """Restart the FC (MSP_REBOOT: no setting changes) and wait for its USB port.
+
+    Returns how long the port was away. Raises RuntimeError if it never left or came back."""
+    find = ports or _com_ports
+    with open_serial_link(port) as link:
+        link.request(MSP_REBOOT)
+    end = clock() + timeout_s
+    while port in find():
+        if clock() >= end:
+            raise RuntimeError(f"{port} did not go away: the FC did not restart")
+        sleep(0.02)
+    gone = clock()
+    while port not in find():
+        if clock() >= end:
+            raise RuntimeError(f"{port} did not come back after the FC's restart")
+        sleep(0.02)
+    return clock() - gone
+
+
+def _com_ports() -> list[str]:
+    from serial.tools.list_ports import comports  # needs pyserial
+
+    return [p.device for p in comports()]
 
 
 def open_serial_link(port: str, read_timeout_s: float = 0.001) -> MspSerialLink:

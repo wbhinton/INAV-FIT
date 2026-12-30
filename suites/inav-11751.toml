@@ -1,0 +1,21 @@
+# INAV issue 11751 (docs/inav-issues.md, about 15 min): autoland is said to touch down about 50 m past
+# the landing point, on aircraft with GPS only.
+# Shows the defect: nothing to pass or fail beyond TC-003. Compare "touchdown past aim point" with
+# the logged landings that had an airspeed sensor. Our glide starts higher than INAV's default
+# (nav_fw_land_glide_alt 800 against 200), which lengthens it: allow for that.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + pitot-none and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-11751.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-11751"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-003"
+repeat = 3
+args = ["--end", "land"]
+report = ["landing"]

@@ -1,0 +1,23 @@
+# INAV pull request 12329 (docs/inav-issues.md, about 6 min): losing the radio link while soaring with
+# the motor stopped disarms the aircraft in flight.
+# Shows the defect: TC-113 fails on failsafe, RTH and landing, because INAV disarmed at the cut.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + soaring-motor-stop and the ESP32-S3 receiver.
+# No other suite may fly on soaring-motor-stop: go back to the plain setup afterwards.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12329.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12329"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+# Cut from 200 m and after 5 s, because the aircraft glides from the moment NAV CRUISE goes on.
+[[run]]
+test = "TC-113"
+repeat = 1
+args = ["--program", "link-loss", "--soaring", "--cruise-seconds", "5", "--handover-agl", "200",
+        "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]

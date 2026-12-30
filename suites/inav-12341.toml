@@ -1,0 +1,31 @@
+# INAV issue 12341, fix in pull request 12343 (docs/inav-issues.md, about 16 min): a camera command
+# after a waypoint makes the aircraft overshoot that corner.
+# Shows the defect: TC-006 fails on "overshoot past waypoint 3"; TC-001 flies the same track without
+# the command (compare past_wp3_m). To prove the fix, fly it again on a build with the pull request:
+# results on such a build never count for a test case (D-056).
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12341.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12341"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-001"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+[[run]]
+test = "TC-006"
+repeat = 2
+args = ["--program", "mission", "--mission", "missions/tc006-ge99-poi.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]

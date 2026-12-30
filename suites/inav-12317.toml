@@ -1,0 +1,21 @@
+# INAV pull request 12317 (docs/inav-issues.md, about 5 min, no flight): a simulator that connects
+# 0.5 to 3 s after boot leaves the FC calibrating forever, so it never arms.
+# Shows the defect: TC-007 is INVALID with "CAL" among the arming blockers. The run restarts the FC
+# itself (MSP_REBOOT); no setting changes. Three runs, as the moment USB comes back varies. The FC
+# stays unusable after a failed run until its next restart, which the next run does.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12317.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12317"
+run_timeout_s = 300
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-007"
+repeat = 3
+args = ["--reboot-fc", "--ground-checks"]
+graders = ["modes"]

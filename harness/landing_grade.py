@@ -268,6 +268,16 @@ def grade_run(run: Path) -> Grade | None:
     return result
 
 
+def grade_landed(run: Path) -> Grade | None:
+    """Only whether INAV landed and disarmed by itself (TC-008); None if it was never asked."""
+    metrics = json.loads((run / "summary.json").read_text(encoding="utf-8")).get("metrics", {})
+    if "disarmed_by_fc" not in metrics:
+        return None
+    by_fc = float(metrics["disarmed_by_fc"])
+    check = Check("landed and disarmed by INAV", by_fc, "== 1", by_fc == 1.0)
+    return Grade(check.passed, [check], {})
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Grade a landing run (TC-003, SYS-GRD-005).")
     parser.add_argument("run", type=Path, help="run directory, e.g. runs/takeoff-20261217-112601")

@@ -1,0 +1,30 @@
+# INAV issue 12410 (docs/inav-issues.md, about 12 min): GPS lost in a mission while the pilot moves a
+# stick. The issue says the FC then loops forever 7 s into the loss.
+# Shows the defect: TC-207 is INVALID, "bridge aborted" because the FC stopped replying, while
+# TC-201, the same flight with the sticks centred, is not. The FC then needs its USB replugged, so
+# TC-207 is last and flies once.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12410.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12410"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-201"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--fault", "gps-loss@40+30"]
+graders = ["fault"]
+
+# The stick moves from 5 s into the loss, 2 s before the failsafe is due, for 10 s.
+[[run]]
+test = "TC-207"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--fault", "gps-loss@40+30", "--mission-stick", "45+10:1650"]
+graders = ["fault"]

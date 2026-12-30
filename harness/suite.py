@@ -75,6 +75,7 @@ class _Grade(Protocol):
 
 GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "landing": landing_grade.grade_run,
+    "landed": landing_grade.grade_landed,
     "link-loss": link_loss_grade.grade_run,
     "outage": outage_grade.grade_run,
     "mission": mission_grade.grade_run,
