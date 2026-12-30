@@ -1,0 +1,29 @@
+# gps-loss-headwind with twice the wind, for PR-007: about 25 min with the fix, up to 40 without.
+# 10 m/s from 40 deg true, down to the ground. At 5 m/s X-Plane 12 gives 2.1 m/s at the runway,
+# so expect about 4: nearer to the fix's airspeed limit of 7.5 m/s (half fw_reference_airspeed).
+# The first flight keeps GPS, so that INAV learns the wind. Do not restart the FC after it.
+# Not TC-206's own wind (D-048), and results on a patched build never count (D-056).
+# FC: baseline + autoland-ge99 + gps-fix-estimation with the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/gps-loss-headwind-10.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "gps-loss-headwind-10"
+run_timeout_s = 900
+max_rig_errors = 2
+
+[[run]]
+test = "TC-003"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--wind", "10,40", "--wind-to-ground"]
+report = ["landing"]
+
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "10,40",
+        "--wind-to-ground", "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]

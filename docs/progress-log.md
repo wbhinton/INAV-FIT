@@ -19,7 +19,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - The owner opened the PR-005 pull request: [#12416](https://github.com/iNavFlight/inav/pull/12416).
 
-Next: answer reviews of #12415 and #12416; PR-007.
+- **PR-007 made ready to fly:** the fix is one commit on INAV `91b42bb` (local branch only), both boards build, unit tests pass. New suites `gps-loss-headwind-10` and `landing-fix-calm`; the plan is in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md). Nothing flashed or flown yet.
+
+Next: fly the PR-007 plan; answer reviews of #12415 and #12416.
 
 ## 2026-12-29: Interface document and validation evidence
 

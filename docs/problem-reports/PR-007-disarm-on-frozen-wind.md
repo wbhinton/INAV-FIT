@@ -82,8 +82,25 @@ Known limits:
 - **Surface wind over half the reference airspeed, or gusts over 1 m/s:** the disarm comes late or not at all.
 - **A pitot that is stuck at a low value** passes the airspeed checks, because INAV checks a pitot only against real GPS. The motor-off, vertical speed and attitude conditions remain.
 
+## Flight plan, written 30 Dec 2026
+
+The change as one commit on today's INAV `91b42bb`: `858d5af9c`, local branch `fix-landing-detect-estimated-fix`. No conflict with #12415 or #12416. SKYSTARSF722HDPRO and NEXUSX build without warnings; 565 unit tests pass (five DroneCAN programs do not compile here). Not flown on this base yet.
+
+X-Plane 12, as for the flights above: X-Plane 11 has less wind at the runway and froze after touchdown in 5 of 8 landings with wind.
+
+| Step | Firmware | Suite | Question | Time |
+| --- | --- | --- | --- | --- |
+| 1 | Fix | `gps-loss-headwind-10` | Does it disarm with about 4 m/s at the runway, nearer the 7.5 m/s limit? | 25 min |
+| 2 | Fix | `gps-loss-headwind` | Does the result of 28 Dec hold on the new base? | 22 min |
+| 3 | Fix | `landing-fix-calm` | No harm in calm air? | 15 min |
+| 4 | Fix | `landing-fix` | Nothing changed with GPS? | 25 min |
+| 5 | Unpatched `91b42bb` | `gps-loss-headwind-10` | "Before" on the same base | up to 40 min |
+| 6 | Unpatched `91b42bb` | Warm-up, then one TC-206 at 5 m/s, variant `blackbox-log` | A log of a landing that is never disarmed | 15 min |
+
+The FC is restarted before step 3, so that INAV's wind estimate starts at zero. If step 1 fails, the rest waits.
+
 ## Next steps
 
-1. Fly TC-206 on the patch in other winds: calm, and a stronger one near the airspeed limit (owner's OK to flash needed, D-056).
-2. Log a landing that never disarms without the patch.
+1. Fly the plan below (owner's OK to flash needed, D-056).
+2. Rewrite the draft around the fix, and write a walkthrough for the owner.
 3. Owner's review. Nothing goes to INAV without it (STK-011, D-055). Draft: [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md). The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.

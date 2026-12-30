@@ -1,0 +1,21 @@
+# TC-206 in calm air for a build that changes the landing detector (PR-007), about 15 min.
+# In calm air INAV disarms this landing without the fix as well: this shows the fix does no harm.
+# Results on a patched build never count for a test case (D-056).
+# FC: the patched build with baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3
+# receiver, freshly started, so that INAV's wind estimate starts at zero.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/landing-fix-calm.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "landing-fix-calm"
+run_timeout_s = 900
+max_rig_errors = 2
+
+[[run]]
+test = "TC-206"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+end", "--wind", "0",
+        "--max-seconds", "800"]
+graders = ["estimate"]
+report = ["landing"]
