@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on the FC and in one flight (26 Dec 2026). Not reported upstream yet: waits for the owner's review (D-055) |
+| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on two boards (28 and 30 Dec 2026) and in one flight (26 Dec 2026). Not reported upstream yet: waits for the owner's review (D-055) |
 | Found | 18 Dec 2026, `takeoff-20261218-171025` |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` with uncommitted changes |
@@ -93,6 +93,15 @@ The last row was added on 28 Dec 2026 (owner's decision), as a second commit, `f
 
 ### On the FC
 
+**Second board, 30 Dec 2026:** RadioMaster Nexus-XR, target NEXUSX, also an STM32F722. Both commits (`f2138323b`), all seven rounds, 40 uploads on each firmware:
+
+| Firmware | Uploads that cleared the wrong records | Output |
+| --- | --- | --- |
+| 10.0.0-rc2 (`f1cd5c6f`), official build | 40 of 40 | [`pr004-output-nexusx-rc2.txt`](repro/pr004-output-nexusx-rc2.txt) |
+| Patch, SHA-256 of the hex `0d009cb5111121e9a2ed3a779e8ed1106d65e79a7d9a3875fdd306bc6556b903` | 0 of 40 | [`pr004-output-nexusx-patched.txt`](repro/pr004-output-nexusx-patched.txt) |
+
+The rc2 run was with the owner's settings, the patched one with INAV's defaults; the script writes its own records. This board needs about 20 s for each reboot, so the script takes about 4 min on it. Not flown. The owner's firmware and settings were put back afterwards and compared.
+
 **Both commits, 28 Dec 2026** (`f2138323b`, SHA-256 of the hex `beb50832996e2c881bb7b8e9d15ba27b5276f2ce10d940018321cb6c91cb8b9b`): the script is right in all seven rounds, 40 uploads, six of them with a last waypoint sent twice ([`repro/pr004-output-patched.txt`](repro/pr004-output-patched.txt)). Not flown.
 
 **First commit only, 26 Dec 2026** (D-056): `3b49f08` plus the patch, SKYSTARSF722HDPRO, built with INAV's own GCC 13.2.1. The FC reports `3b49f08b` built 26 Dec 2026 09:14:31, the same hash as an unpatched build. SHA-256 of the hex: `1a2da2d0a787d59acfc95744a2db7bd6721b83cccbef2c1964821fe118a18e53`.
@@ -100,7 +109,7 @@ The last row was added on 28 Dec 2026 (owner's decision), as a second commit, `f
 - **Reproduction script:** right in all five rounds, 34 uploads: each clears the records of the missions in it and no others, with several missions at once as well. The FC had INAV's default settings at the time; the script writes its own records.
 - **Regression flight** `takeoff-20261226-093507` (calm air, `configs/applied/2026-12-26-skystarsf722hdpro-3.txt`): the box mission passes, and the autoland flew its approach. Touchdown 6.4 m off the centreline (limit 5.0) and stop 7.7 m (limit 7.6), like the nightly flights of the same day (5.2 to 7.2 m and 7.6 to 11.1 m).
 
-Limits: one board, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both.
+Limits: two boards with the same processor type, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both.
 
 ## Next steps
 

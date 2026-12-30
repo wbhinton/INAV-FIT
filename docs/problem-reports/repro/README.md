@@ -4,8 +4,9 @@ What an INAV developer needs to see a defect and check its fix without our test 
 
 | File | What it is |
 | --- | --- |
-| `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in under a minute |
+| `pr004_approach_wipe.py` | Shows [PR-004](../PR-004-mission-uploads-wipe-autoland.md) on any FC with fixed-wing autoland, in under a minute (about 4 min on a board that is slow to reboot) |
 | `pr004-output-rc2.txt`, `pr004-output-patched.txt` | What it printed on our FC before the fix (26 Dec 2026, rounds 1 to 5 only: 6 and 7 did not exist yet) and with it (28 Dec 2026, all seven rounds) |
+| `pr004-output-nexusx-rc2.txt`, `pr004-output-nexusx-patched.txt` | The same on a second board, a RadioMaster Nexus-XR, before and with the fix (30 Dec 2026, all seven rounds) |
 | `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
 | `pr007-fix.patch` | Candidate fix for [PR-007](../PR-007-disarm-on-frozen-wind.md), same base, flown 28 Dec 2026: 3 of 3 landings without GPS disarmed after the stop, against 0 of 3 on rc2 the same day |
 | `pr007_replay.py`, `pr007-replay-output.txt` | Its landing rule replayed over our logged flights (needs our run logs, not in git) |

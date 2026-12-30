@@ -1,0 +1,63 @@
+Firmware built: Dec 30 202613:14:09f2138323
+Round 1: one mission, waypoints 1 and 2 only
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 2: the same again
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 3: waypoint 0 sent before each upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 4: three missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 ...######
+  2         ########                 ...######
+  3         ########                 ...######
+Round 5: nine missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .........
+  1         ########                 .........
+Round 6: one mission, last waypoint sent twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+Round 7: three missions, each last waypoint sent twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 ...######
+  2         ########                 ...######
+  3         ########                 ...######
+Stored approaches back after the last reboot: yes

@@ -33,7 +33,7 @@ The choice is now a small function in `navigation_waypoint_logic.h`, so that it 
 
 ## Testing
 
-SKYSTARSF722HDPRO, a two-waypoint mission uploaded ten times after a reboot, all 17 slots filled beforehand:
+On two boards, SKYSTARSF722HDPRO and NEXUSX (RadioMaster Nexus-XR), with the same results. A two-waypoint mission uploaded ten times after a reboot, all 17 slots filled beforehand:
 
 | Uploads since boot | Slots cleared, 10.0.0-rc2 | Slots cleared, this branch |
 | --- | --- | --- |
@@ -49,11 +49,12 @@ Several missions in one upload:
 | 3 missions | 8 to 11 | 8 to 10 |
 | 9 missions | 0 to 16 | 8 to 16 |
 
+- NEXUSX, all seven rounds of the script on both builds: 40 of 40 uploads clear the wrong slots on 10.0.0-rc2, 0 of 40 on this branch. SKYSTARSF722HDPRO on this branch: also 0 of 40.
 - The script needs only Python, pyserial and an FC on USB, and saves nothing: [`pr004_approach_wipe.py`](https://github.com/wbhinton/INAV-FIT/blob/955b2d4/docs/problem-reports/repro/pr004_approach_wipe.py)
 - Four new unit tests. Three fail with the old logic, the fourth without the check for repeated waypoints.
 - The other unit tests pass, except five DroneCAN test programs that do not compile with my MinGW setup.
 - One HITL flight in X-Plane 12: a five-waypoint mission, then RTH and autoland on the configured approach.
 
-Not tested: a real aircraft and other boards. The HITL flight is from before the check for repeated waypoints was added; the bench results are with it. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`, which the patched build is based on, and the patch still applies at `91b42bb` (30 Dec 2026).
+Not tested: a real aircraft, and processors other than the STM32F722 that both boards use. The HITL flight was on SKYSTARSF722HDPRO only, and is from before the check for repeated waypoints was added; the bench results are with it. The "before" column is from rc2; the lines in question are the same in `maintenance-10.x` at `3b49f08`, which the patched build is based on, and the patch still applies at `91b42bb` (30 Dec 2026).
 
 Found and fixed with the help of an AI assistant (Claude Code); I have reviewed the change.

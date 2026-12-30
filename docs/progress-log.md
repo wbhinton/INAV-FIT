@@ -2,6 +2,15 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-30: PR-004 confirmed on a second board
+
+- **RadioMaster Nexus-XR (NEXUSX): 40 of 40 uploads wrong on rc2, 0 of 40 with the fix**, in the same pattern as on the Skystars. Table in [PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md); the pull request draft now names both boards.
+- The board is back on its own rc2 and settings: the whole flash was copied before and compared after. The first restore was cut off by a time limit of ours and repeated; allow several minutes for a full 512 KB write.
+- `interfaces-and-validation` merged into `main`; its D-057 to D-059 are now D-061 to D-063.
+- **New in INAV, [#12410](https://github.com/iNavFlight/inav/issues/12410) (29 Dec), not tested here:** with GPS fix estimation on, a mission running, GPS lost for 7 s and the sticks moving, the failsafe code can loop for good and freeze the FC. rc2 has the same code, and our test setup has the estimation on. Scripted runs keep the sticks centred; do not fly that case by hand.
+
+Next: the owner's review of PR-004, PR-005 and PR-007.
+
 ## 2026-12-29: Interface document and validation evidence
 
 - `docs/interfaces.md` replaces the interface section of the requirements, which dated from before the bridge existed. Written from the code; a unit test compares its sizes, flags, commands, datarefs and rates with it (SYS-DOC-002).
