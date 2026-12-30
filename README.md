@@ -2,7 +2,13 @@
 
 An automated hardware-in-the-loop test rig that flies a real INAV flight controller inside X-Plane 12, injects scripted sensor and link faults, and grades the autopilot's failsafe response against written safety envelopes. Every result traces back to a requirement.
 
-**Status:** Phase 0. Our own 50 Hz bridge flies INAV in X-Plane 12 with no missed frames. ESP32-S3 receiver firmware is in progress. Session notes are in the [progress log](docs/progress-log.md).
+**Status (26 Dec 2026):** Phase 2, working towards gate G2 (see the [roadmap](docs/requirements.md#features-and-phased-roadmap)).
+
+- **The rig runs unattended.** Our own 50 Hz bridge flies INAV 10 in X-Plane 12 with no missed frames, and the ESP32-S3 receiver arms the aircraft and switches modes. Gate G1 was met on 21 Dec 2026: TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each passed 5 of 5 with nobody at the PC.
+- **Faults flown so far:** RC link loss, packet loss, bad CRCs and wrong channel values; GPS loss, drift, jumps and too few satellites; pitot failure; gyro drift; a jammed aileron; battery sag. 74 runs on 25 Dec alone, with no rig errors.
+- **Seven [problem reports](docs/problem-reports/)** against INAV 10.0.0-rc2, each with evidence from logged flights and the INAV source. PR-002 (bank overshoot when a mission starts from a loiter) is a defect INAV fixed after rc2 in [#12271](https://github.com/iNavFlight/inav/pull/12271); its fix was flown here and passed 6 of 6. PR-004 (mission uploads over MSP wipe the autoland approaches) is reproduced on the bench and has a tested patch, which will be offered to INAV after review ([D-055](docs/decisions.md)).
+
+Session notes are in the [progress log](docs/progress-log.md).
 
 ## Why
 
