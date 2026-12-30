@@ -62,6 +62,7 @@ from harness import (
     rig_grade,
 )
 from harness.provenance import compare_diffs, harness_commit, last_applied_config
+from harness.suite_text import ABOUT, FlightSafety, flight_detail, flight_safety
 
 __all__ = ["Entry", "RunResult", "Suite", "load_suite", "main", "run_suite", "wait_for_fc",
            "write_reports"]  # fmt: skip
@@ -85,6 +86,8 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes
 EXIT_COMPLETE, EXIT_ERROR, EXIT_INVALID = 0, 1, 3
+# In summary.md, all above this heading is for reading, the table below for looking up (STK-006).
+EVERY_RUN = "## Every run"
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +120,8 @@ class RunResult:
     failed_checks: list[str] = field(default_factory=list)
     noted_checks: list[str] = field(default_factory=list)  # failed in report-only graders
     metrics: dict[str, float] = field(default_factory=dict)
+    detail: str = ""  # what this flight did beyond its test's description
+    safety: FlightSafety | None = None  # None: never reached the test
 
 
 def load_suite(path: Path) -> Suite:
@@ -163,6 +168,7 @@ def _judge(result: RunResult, entry: Entry, run_dir: Path) -> None:
     result.verdict = str(summary.get("verdict", ""))
     result.reason = str(summary.get("reason", ""))
     result.metrics = {k: float(v) for k, v in summary.get("metrics", {}).items()}
+    result.safety = flight_safety(run_dir)
     if result.exit_code == EXIT_INVALID or result.verdict == "INVALID":
         result.outcome = "INVALID"
         return
@@ -196,7 +202,7 @@ def run_suite(
     for entry in suite.entries:
         for i in range(1, entry.repeat + 1):
             n += 1
-            result = RunResult(entry.test, i)
+            result = RunResult(entry.test, i, detail=flight_detail(entry.args))
             log = out_dir / f"run-{n:02d}-{entry.test}.log"
             note = f"suite {suite.name}: {entry.test} run {i} of {entry.repeat}"
             argv = [sys.executable, "-m", "harness.takeoff", *takeoff_args, *entry.args,
@@ -254,6 +260,25 @@ def _ask_fc(port: str) -> None:
         identify_fc(link)
 
 
+def _safety_line(results: Sequence[RunResult]) -> str:
+    """Did the aircraft stay safe? In one or two sentences, from X-Plane truth."""
+    flown = [(n, r.safety) for n, r in enumerate(results, 1) if r.safety is not None]
+    if not flown:
+        return "No run reached the test in the air."
+    hit = [str(n) for n, s in flown if s.hit_ground]
+    low_n, low = min(flown, key=lambda f: f[1].min_agl_m)
+    bank_n, bank = max(flown, key=lambda f: f[1].max_bank_deg)
+    ground = (
+        f"**The aircraft hit the ground in run {', '.join(hit)}.**"
+        if hit
+        else f"No ground contact in the {len(flown)} flights that reached the test."
+    )
+    return (
+        f"{ground} Lowest height {low.min_agl_m:.0f} m (run {low_n}), steepest bank"
+        f" {bank.max_bank_deg:.0f} deg (run {bank_n}), before any landing."
+    )
+
+
 def write_reports(
     out_dir: Path,
     suite: Suite,
@@ -266,21 +291,27 @@ def write_reports(
         writer = csv.writer(fh)
         writer.writerow(["test", "index", "outcome", "exit_code", "seconds", "verdict",
                          "reason", "failed_checks", "noted_checks", "run_dir",
+                         "detail", "min_agl_m", "max_bank_deg",
                          *keys])  # fmt: skip
         for r in results:
             writer.writerow([r.test, r.index, r.outcome, r.exit_code, f"{r.seconds:.0f}",
                              r.verdict, r.reason, " | ".join(r.failed_checks),
-                             " | ".join(r.noted_checks), r.run_dir,
+                             " | ".join(r.noted_checks), r.run_dir, r.detail,
+                             f"{r.safety.min_agl_m:.1f}" if r.safety else "",
+                             f"{r.safety.max_bank_deg:.1f}" if r.safety else "",
                              *(f"{r.metrics[k]:.3f}" if k in r.metrics else ""
                                for k in keys)])  # fmt: skip
-    lines = [f"# Suite {suite.name}", ""]
+    planned_runs = sum(e.repeat for e in suite.entries)
+    passed = sum(r.outcome == "PASS" for r in results)
+    lines = [f"# Suite {suite.name}", "", f"**{passed} of {planned_runs} runs passed.** "
+             + _safety_line(results), ""]  # fmt: skip
     lines += [f"- {k}: {v}" for k, v in context.items()]
     if stopped:
         lines += [f"- **Stopped early:** {stopped}"]
     lines += [
         "",
-        "| Test | Runs | PASS | FAIL | INVALID | ERROR |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Test | Runs | PASS | FAIL | INVALID | ERROR | What was flown |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     planned: dict[str, int] = {}  # a test can have several entries
     for entry in suite.entries:
@@ -289,16 +320,33 @@ def write_reports(
         rs = [r for r in results if r.test == test]
         counts = [sum(r.outcome == o for r in rs) for o in ("PASS", "FAIL", "INVALID", "ERROR")]
         lines.append(f"| {test} | {len(rs)} of {repeat} | "
-                     + " | ".join(str(c) for c in counts) + " |")  # fmt: skip
+                     + " | ".join(str(c) for c in counts)
+                     + f" | {ABOUT.get(test, '?')} |")  # fmt: skip
+    lines += ["", "## Runs that did not pass", ""]
+    bad = [(n, r) for n, r in enumerate(results, 1) if r.outcome != "PASS"]
+    for n, r in bad:
+        what = "; ".join(([r.reason] if r.reason else []) + r.failed_checks) or "no reason logged"
+        flight = f"{r.detail}: " if r.detail else ""
+        lines.append(f"- **Run {n}, {r.test}: {r.outcome}.** {flight}{what}")
+    if not bad:
+        lines.append("None.")
+    if bad:
+        lines += ["", "FAIL: INAV missed a limit. INVALID or ERROR: the rig or the start went"
+                  " wrong, so the run says nothing about INAV."]  # fmt: skip
     lines += [
         "",
-        "| # | Test | Outcome | Time | Run | Why |",
-        "| --- | --- | --- | --- | --- | --- |",
+        EVERY_RUN,
+        "",
+        "| # | Test | Flight | Outcome | Lowest | Bank | Time | Run | Why |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for n, r in enumerate(results, 1):
         why = "; ".join(([r.reason] if r.reason else []) + r.failed_checks
                         + [f"(not counted) {c}" for c in r.noted_checks])  # fmt: skip
-        lines.append(f"| {n} | {r.test} {r.index} | {r.outcome} | {r.seconds:.0f} s | "
+        low = f"{r.safety.min_agl_m:.0f} m" if r.safety else "-"
+        bank = f"{r.safety.max_bank_deg:.0f} deg" if r.safety else "-"
+        lines.append(f"| {n} | {r.test} {r.index} | {r.detail or '-'} | {r.outcome} | {low} | "
+                     f"{bank} | {r.seconds:.0f} s | "
                      f"`{Path(r.run_dir).name if r.run_dir else '-'}` | {why} |")  # fmt: skip
     (out_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

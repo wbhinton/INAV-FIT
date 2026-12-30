@@ -17,6 +17,12 @@ Newest first. One entry per working session: what was done, what was learned, wh
 5. SYS-BRG-003: look at `fewest_answered_1s` in the first bench runs. The limit is 40; a healthy loop should show 49 or 50.
 6. SYS-BRG-001: one 15 min run on the bench.
 
+### Suite summary for a reader who knows no test IDs (STK-006)
+
+- `summary.md` now opens with the result, ground contact, lowest height and steepest bank (X-Plane truth, T0 to INAV's landing), what each test flew in plain words, and the runs that did not pass. The table of every run follows. `results.csv` has the same numbers.
+- A new test case needs a sentence in `harness/suite_text.py`; a unit test asks for it.
+- Not flown yet. SYS-RPT-001's HTML report with plots is still to be built.
+
 ### Slow-loop check (SYS-BRG-003)
 
 - Built: a run with fewer than 40 of 50 frames answered in any 1 s ends INVALID, even if the flight was completed. Until today only TC-000 looked at the loop rate. It counts from the first answered frame to the end of the loop, so time on the runway counts too. Tested offline only; earlier runs were not checked.
