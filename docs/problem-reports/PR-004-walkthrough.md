@@ -12,9 +12,9 @@ Evidence and test results are in [the report](PR-004-mission-uploads-wipe-autola
 
 An *approach record* tells INAV how to land somewhere: heading, height, left or right pattern. INAV keeps 17 of them in one list:
 
-| Records | Belong to |
-| --- | --- |
-| 0 to 7 | The 8 safehomes |
+| Records | Belong to       |
+| ------- | --------------- |
+| 0 to 7  | The 8 safehomes |
 | 8 to 16 | Missions 1 to 9 |
 
 A new mission may land somewhere else, so INAV clears that mission's old record during the upload. That idea is right. The mistake is in how it works out *which* record.
@@ -25,12 +25,12 @@ A mission arrives as one `MSP_SET_WP` message per waypoint. The last waypoint ca
 
 Here is a two-waypoint mission, uploaded twice after a reboot:
 
-| Message | Old code: `mmIdx` becomes | Old code clears | Should clear |
-| --- | --- | --- | --- |
-| Upload 1, waypoint 1 | 0 | 8 | 8 |
-| Upload 1, waypoint 2 (last) | 1 | **9** | 8 |
-| Upload 2, waypoint 1 | 1 | **9** | 8 |
-| Upload 2, waypoint 2 (last) | 2 | **10** | 8 |
+| Message                     | Old code: `mmIdx` becomes | Old code clears | Should clear |
+| --------------------------- | ------------------------- | --------------- | ------------ |
+| Upload 1, waypoint 1        | 0                         | 8               | 8            |
+| Upload 1, waypoint 2 (last) | 1                         | **9**           | 8            |
+| Upload 2, waypoint 1        | 1                         | **9**           | 8            |
+| Upload 2, waypoint 2 (last) | 2                         | **10**          | 8            |
 
 By the ninth upload `mmIdx` is 9, and 8 + 9 = 17. The list ends at 16.
 
@@ -134,12 +134,12 @@ return true;
 
 ### The four unit tests
 
-| Test | Shows |
-| --- | --- |
-| `RepeatedUploadsKeepUsingTheFirstMissionApproach` | 300 uploads in a row all use record 8 |
-| `MultiMissionUploadUsesOneApproachPerMission` | Nine missions in one upload use 8 to 16, and a tenth uses none |
-| `SpecialWaypointsHaveNoApproach` | Waypoints 0 and 255 clear nothing and do not disturb the count |
-| `WaypointSentAgainDoesNotCountTheMissionTwice` | A repeated last waypoint clears nothing, and the next mission still gets the next record |
+| Test                                              | Shows                                                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `RepeatedUploadsKeepUsingTheFirstMissionApproach` | 300 uploads in a row all use record 8                                                    |
+| `MultiMissionUploadUsesOneApproachPerMission`     | Nine missions in one upload use 8 to 16, and a tenth uses none                           |
+| `SpecialWaypointsHaveNoApproach`                  | Waypoints 0 and 255 clear nothing and do not disturb the count                           |
+| `WaypointSentAgainDoesNotCountTheMissionTwice`    | A repeated last waypoint clears nothing, and the next mission still gets the next record |
 
 The first three fail with the old logic put back, the fourth with the repeat check taken out.
 
@@ -172,6 +172,7 @@ No. They do not go through these lines, and they clear no approach records, befo
 INAV refuses the waypoints but still clears the approach record. That was so before, and the patch does not change it. From reading the source, not tested.
 
 **How was it tested?**
+
 - On one FC (SKYSTARSF722HDPRO): 34 uploads, each clearing exactly the right records. That was before the check for repeated waypoints was added, which has run on the PC only.
 - One simulator flight, mission and autoland.
 - INAV's unit tests, except five DroneCAN programs that do not compile with our Windows compiler.
@@ -185,28 +186,28 @@ I found this while writing the walkthrough. You chose to fix it (option A below)
 
 If a tool gets no reply to a waypoint, it may send it again. For most waypoints that is harmless. For the **last** waypoint of a mission it is not, because the count goes up twice:
 
-| Message | Old code clears | First patch cleared | Patch now clears |
-| --- | --- | --- | --- |
-| Waypoint 1 | 8 | 8 | 8 |
-| Waypoint 2 (last) | 9 | 8 | 8 |
-| Waypoint 2 (last), sent again | 10 | **9** | nothing more |
+| Message                       | Old code clears | First patch cleared | Patch now clears |
+| ----------------------------- | --------------- | ------------------- | ---------------- |
+| Waypoint 1                    | 8               | 8                   | 8                |
+| Waypoint 2 (last)             | 9               | 8                   | 8                |
+| Waypoint 2 (last), sent again | 10              | **9**               | nothing more     |
 
 So with the first patch mission 2's approach was lost, although only mission 1 was uploaded. In an upload of several missions, every record after the repeat was off by one.
 
 I ran these messages through all three versions on the PC, and the current patch on the FC as well (28 Dec 2026, rounds 6 and 7 of the script: right in all six uploads). I do not know which tools send waypoints again.
 
-| Option | For | Against |
-| --- | --- | --- |
-| **A. Fix it too** (my recommendation) | The patch then does what its title says | A few more lines, one more unit test, and the FC test again |
-| **B. Leave it, and say so in the draft** | The patch stays as tested | A known gap, which a developer may ask us to close |
+| Option                                   | For                                     | Against                                                     |
+| ---------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
+| **A. Fix it too** (my recommendation)    | The patch then does what its title says | A few more lines, one more unit test, and the FC test again |
+| **B. Leave it, and say so in the draft** | The patch stays as tested               | A known gap, which a developer may ask us to close          |
 
 The function remembers the number of the last waypoint it handled and skips any that is not higher. `setWaypoint()` ignores such a repeat as well, so the count now agrees with the mission INAV stores.
 
 ## 5. Review checklist
 
-- [ ] I can explain why the first upload clears two records.
-- [ ] I can explain why the ninth clears all 17.
-- [ ] I can say what each check in the new function is for.
-- [ ] I agree with what the report says was and was not tested.
-- [ ] I can explain why a waypoint sent twice no longer matters.
-- [ ] I have read [the draft text](PR-004-inav-pr-draft.md), including its last line about the AI assistant.
+- [x] I can explain why the first upload clears two records.
+- [x] I can explain why the ninth clears all 17.
+- [x] I can say what each check in the new function is for.
+- [x] I agree with what the report says was and was not tested.
+- [x] I can explain why a waypoint sent twice no longer matters.
+- [x] I have read [the draft text](PR-004-inav-pr-draft.md), including its last line about the AI assistant.

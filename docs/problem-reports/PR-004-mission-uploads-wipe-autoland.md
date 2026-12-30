@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on two boards (28 and 30 Dec 2026) and in one flight (26 Dec 2026). Not reported upstream yet: waits for the owner's review (D-055) |
+| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on two boards (28 and 30 Dec 2026) and in one flight (26 Dec 2026). Reviewed by the owner on 30 Dec 2026; the branch is ready, the pull request not opened yet (D-055) |
 | Found | 18 Dec 2026, `takeoff-20261218-171025` |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` with uncommitted changes |
@@ -113,5 +113,5 @@ Limits: two boards with the same processor type, one flight. The script's "befor
 
 ## Next steps
 
-1. Owner: review the patch with [PR-004-walkthrough.md](PR-004-walkthrough.md).
-2. No pull request to the official INAV repository (owner, 26 Dec 2026). The text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md) is kept as a record. No existing report was found on 26 Dec 2026.
+1. Done, 30 Dec 2026: the owner reviewed the patch. It is on `fix-mission-upload-autoland-approach` in the fork `wbhinton/inav`, rebased onto `91b42bb`. Both boards build there without warnings and 48 unit test programs pass; the five DroneCAN ones do not compile here.
+2. Owner: open the pull request with the text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md). No existing report was found on 26 and 30 Dec 2026.
