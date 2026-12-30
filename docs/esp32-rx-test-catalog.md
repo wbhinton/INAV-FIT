@@ -37,6 +37,8 @@ Checked against INAV `maintenance-10.x` (`rx/crsf.c`, `rx/crsf.h`, `telemetry/cr
 | ESP32-S3 log | Exact time of every frame sent, dropped or corrupted | Free |
 | Blackbox (SPI flash) | Failsafe phase, RC commands and nav state at loop rate | Pulled after the run |
 
+The harness takes the FC's state from MSP (D-059). It counts the relayed telemetry but does not decode it yet, so the tests below that read telemetry need a decoder first.
+
 Priority key: **G1** means needed for the phase 1 exit gate. **P2** means phase 2. **C** means candidate: worth having, not scheduled. **X** means listed for completeness and unlikely to run.
 
 ## A. Rig checks and tool qualification (TC-0xx)

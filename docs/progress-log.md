@@ -6,16 +6,15 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - `docs/interfaces.md` replaces the interface section of the requirements, which dated from before the bridge existed. Written from the code; a unit test compares its sizes, flags, commands, datarefs and rates with it (SYS-DOC-002).
 - `docs/validation.md` says what counts as validation (D-057). **There is none yet.** New for a rebuild: `docs/first-green-run.md` with the parts list, the `first-green` suite and an issue form. The suite has not been flown; its three tests are the ones flown in G1.
-- Found while writing: the harness counts the FC's CRSF telemetry but does not use it, though SYS-GRD-002 names it as the first source. All FC state in the logs comes over MSP.
+- Found while writing: the harness counts the FC's CRSF telemetry but does not use it, though SYS-GRD-002 named it as the first source. All FC state in the logs comes over MSP. Settled the same day: the requirement now names MSP (D-059).
 
 ### Next
 
 1. PR-004: owner reviews the patch and the pull request draft; it is the shortest way to validation evidence.
 2. Fly `first-green` once on the bench, then find someone to rebuild the rig.
 3. Record where the Surfwing model is downloaded and its version.
-4. SYS-GRD-002: use the telemetry, or change the requirement.
-5. SYS-BRG-003: look at `fewest_answered_1s` in the first bench runs. The limit is 40; a healthy loop should show 49 or 50.
-6. SYS-BRG-001: one 15 min run on the bench.
+4. SYS-BRG-003: look at `fewest_answered_1s` in the first bench runs. The limit is 40; a healthy loop should show 49 or 50.
+5. SYS-BRG-001: one 15 min run on the bench.
 
 ### Suite summary for a reader who knows no test IDs (STK-006)
 

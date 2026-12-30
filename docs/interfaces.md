@@ -152,7 +152,7 @@ Switches are 1000, 1500 or 2000 µs. In ELRS Hybrid and Wide mode CH13 is never 
 
 At power-up the transmitter is off, the throttle and all switches are low.
 
-**Differs from the requirements:** SYS-GRD-002 takes the FC's state from this telemetry first and MSP second. So far the harness only counts the telemetry frames, and all FC state in the logs comes from IF-FC.
+The harness only counts the relayed telemetry frames. All FC state in the logs comes from IF-FC (SYS-GRD-002, D-059).
 
 ## IF-XP: bridge, harness and X-Plane
 

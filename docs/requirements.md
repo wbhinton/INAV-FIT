@@ -116,7 +116,7 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-SCN-009 | Drive the arming and mode switches through the ESP32-S3 in timed steps, on the runway and in flight, and check the FC's reported arming state, arming blockers and active modes after each step (D-031). | STK-001, STK-003 | T |
 | SYS-SCN-008 | Run a suite of test runs unattended from one command (`pixi run suite`): each run in its own process with a time limit, continuing past failed runs, stopping after repeated rig errors, and writing one summary with every run's outcome (PASS, FAIL, INVALID, ERROR). | STK-001 | T |
 | SYS-GRD-001 | Evaluate each test against envelopes defined in the scenario file: time to detect, time to respond, altitude band, cross-track error, attitude limits, final mode. | STK-003 | T |
-| SYS-GRD-002 | Record the FC's own view (flight mode, failsafe phase, nav state, sensor health) alongside truth, from CRSF telemetry relayed by the ESP32-S3, topped up over MSP where telemetry lacks a field. | STK-003 | T |
+| SYS-GRD-002 | Record the FC's own view alongside truth, polled over MSP on USB: flight modes (FAILSAFE included), arming flags, nav state and nav error in every run, and sensor health in sensor-fault runs (D-059). | STK-003 | T |
 | SYS-GRD-003 | Report each verdict as PASS, FAIL or INVALID with the envelope that decided it. | STK-003, STK-006 | I |
 | SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule, 5 of 5 unless the test says otherwise. | STK-009 | A |
 | SYS-GRD-005 | Grade a landing from truth: final approach direction, touchdown point along and across the runway, sink rate, bank and heading at touchdown, bounce, rollout on the runway, and disarm by INAV's landing detection. | STK-003 | T |
@@ -280,7 +280,7 @@ G1 means TC-000, TC-001, TC-101, TC-201 and TC-302 each pass five runs out of fi
 
 - [x] Q1. Answered: Skystars F722 HD Pro (INAV target SKYSTARSF722HDPRO, STM32F722, 6 UARTs, SPI flash with blackbox on by default). Its 5 V regulator is dead, so it runs from USB only and the ESP32-S3 gets its own USB power with a shared ground.
 - [x] Q4. Answered: the downloaded RC flying wing recommended for the plugin, the NK FPV Surfwing V2 (confirmed). X-Plane 12 is confirmed: your HITL flights show no noticeable lag, and Phase 0 will put a measured frame rate on that.
-- [x] Q6. Answered: yes, the ESP32-S3 relays the FC's CRSF telemetry (flight mode, attitude, GPS, battery) to the harness, so tests can confirm how the FC itself read each fault without spending the USB MSP budget.
+- [x] Q6. Answered: yes, the ESP32-S3 relays the FC's CRSF telemetry (flight mode, attitude, GPS, battery) to the harness, so tests can confirm how the FC itself read each fault without spending the USB MSP budget. Since D-059 the harness takes the FC's state from MSP; the relay stays as a possible second source.
 
 **Assumptions**
 
