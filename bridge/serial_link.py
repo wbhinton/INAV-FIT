@@ -166,6 +166,7 @@ def stop_hitl(link: MspSerialLink, timeout_s: float = 0.3) -> bool:
 
 def reboot_fc(
     port: str,
+    idle: Callable[[], object] = lambda: None,
     timeout_s: float = 20.0,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
@@ -174,12 +175,17 @@ def reboot_fc(
     answers MSP again, and the seconds from the restart to that answer.
 
     On the bench the old port still opens for about 1 s and the new one is there 0.5 s later,
-    but INAV answers only about 3 s after that: hence one short question after another."""
+    but INAV answers only about 3 s after that: hence one short question after another.
+    ``idle`` runs at least every 0.1 s meanwhile: the ESP32-S3 turns its transmitter off after
+    0.5 s without a line from the host."""
     with open_serial_link(port) as link:
         link.request(MSP_REBOOT)
     start = clock()
-    sleep(REBOOT_DROP_S)
+    while clock() - start < REBOOT_DROP_S:
+        idle()
+        sleep(0.05)
     while clock() - start < timeout_s:
+        idle()
         try:
             link = open_serial_link(port)
         except OSError:  # SerialException: the port is away or not ready
@@ -187,6 +193,7 @@ def reboot_fc(
             continue
         try:
             while clock() - start < timeout_s:
+                idle()
                 if link.request(MSP_FC_VARIANT, timeout_s=0.05) is not None:
                     link.drain_input()  # late answers to the questions before
                     return link, clock() - start

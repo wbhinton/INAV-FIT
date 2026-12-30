@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from typing import ClassVar
 
@@ -127,8 +128,10 @@ def _reboot(monkeypatch: pytest.MonkeyPatch, port_at: float, ready_at: float) ->
         _Link.now += s
 
     monkeypatch.setattr(serial_link, "open_serial_link", open_link)
-    link, took = reboot_fc("COM11", 20.0, lambda: _Link.now, sleep)
+    told = [0.0]  # when the ESP32-S3 last heard from the host
+    link, took = reboot_fc("COM11", lambda: told.append(_Link.now), 20.0, lambda: _Link.now, sleep)
     assert isinstance(link, _Link)
+    assert max(b - a for a, b in pairwise([*told, _Link.now])) < 0.2  # its watchdog: 0.5 s
     return took
 
 

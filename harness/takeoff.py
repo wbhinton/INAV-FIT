@@ -315,6 +315,12 @@ def mission_config(
     )
 
 
+def keep_link(rx: RxLink) -> None:
+    """Hold the safe defaults while nothing else talks to the ESP32-S3 (its watchdog: 0.5 s)."""
+    rx.hold(RcCommand().channels())
+    rx.poll()
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line; suite files are checked against it offline."""
     defaults = RunwayConfig()
@@ -736,7 +742,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if rx.wait_for_event("S", "CONNECTED", timeout_s=3.0) is None:
                 print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                 return 1
-            fc_link, took = reboot_fc(args.port)
+            fc_link, took = reboot_fc(args.port, lambda: keep_link(rx))
             print(f"FC restarted: it answered again after {took:.2f} s")
         else:
             fc_link = open_serial_link(args.port)
