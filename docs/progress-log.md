@@ -19,9 +19,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 
 - The owner opened the PR-005 pull request: [#12416](https://github.com/iNavFlight/inav/pull/12416).
 
-- **PR-007 made ready to fly:** the fix is one commit on INAV `91b42bb` (local branch only), both boards build, unit tests pass. New suites `gps-loss-headwind-10` and `landing-fix-calm`; the plan is in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md). Nothing flashed or flown yet.
+- **PR-007 made ready to fly:** the fix is one commit on INAV `91b42bb` (local branch only), both boards build, unit tests pass. New suites `gps-loss-headwind-10` and `landing-fix-calm`; the plan is in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md). Nothing flashed or flown at that point.
+- **PR-007 flown, 18 graded flights and one logged landing:** with the fix INAV disarmed after the stop in 9 of 9 landings without GPS (10 m/s, 5 m/s, calm) and 6 of 6 with GPS; without it, on the same base, in 0 of 4. A landing that is never disarmed is now in a blackbox log. At 10 m/s TC-206 fails on the hold distance, with and without the fix. Results in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md); [walkthrough](problem-reports/PR-007-walkthrough.md) and [pull request text](problem-reports/PR-007-inav-pr-draft.md) written.
+- The FC is back on its own rc2 and settings, from a full copy of its flash.
 
-Next: fly the PR-007 plan; answer reviews of #12415 and #12416.
+Next: the owner reviews PR-007; answer reviews of #12415 and #12416.
 
 ## 2026-12-29: Interface document and validation evidence
 

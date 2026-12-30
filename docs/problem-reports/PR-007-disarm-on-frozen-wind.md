@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Cause confirmed in a blackbox log on 25 Dec 2026 for the early disarm; the missing disarm follows from the same numbers but was not logged. Candidate fix written and flown on 28 Dec 2026: 3 of 3 landings disarmed after the stop. Not reported upstream |
+| Status | Cause confirmed in a blackbox log on 25 Dec 2026 for the early disarm; the missing disarm logged on 30 Dec 2026. Our fix, flown on 28 and 30 Dec 2026: 12 of 12 landings without GPS disarmed after the stop. Waiting for the owner's review; not reported upstream |
 | Found | 24 Dec 2026, TC-206 in 5 m/s of headwind |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), SKYSTARSF722HDPRO, `inav_allow_gps_fix_estimation = ON` |
 | Affects | TC-206: fails on the disarm in all eleven landings on rc2 in this wind |
@@ -29,7 +29,7 @@ Read at `f1cd5c6f`:
 
 1. Without GPS, `updateEstimatedGPSFix` (`io/gps.c`) takes airspeed along the nose plus the estimated wind as the ground speed. `wind_estimator.c` stops updating with an estimated fix, so the wind stays as it was at height: 5.0 m/s, against 2.1 m/s at the runway.
 2. `isFixedWingLandingDetected` (`navigation_fixedwing.c`) wants less than 1 m/s of ground speed, held for a set time. That is met when the airspeed is within 1 m/s of the frozen wind, not when the aircraft stands still. The log shows the disarm 2.0 s after INAV's speed fell under 1 m/s, as the source asks (1 s plus `nav_auto_disarm_delay`, 1 s by default).
-3. Standing still, the airspeed is the 2.1 m/s of surface wind, so INAV's speed is 2.9 m/s, over the limit for good. An aircraft that slows through the window too quickly is therefore never disarmed. Not logged: the log of `takeoff-20261224-193758`, which never disarmed, fills the memory while still rolling (INAV's speed 3.8 m/s).
+3. Standing still, the airspeed is the 2.1 m/s of surface wind, so INAV's speed is 2.9 m/s, over the limit for good. An aircraft that slows through the window too quickly is therefore never disarmed. Logged on 30 Dec 2026, see below.
 
 `updateEstimatedGPSFix` sets the speed to zero after touchdown, but only in `NAV_STATE_RTH_LANDING` with the throttle at zero, not in the fixed-wing autoland states.
 
@@ -99,8 +99,26 @@ X-Plane 12, as for the flights above: X-Plane 11 has less wind at the runway and
 
 The FC is restarted before step 3, so that INAV's wind estimate starts at zero. If step 1 fails, the rest waits.
 
+### Flown, 30 Dec 2026
+
+All six steps, in one session. Fix: `configs/applied/2026-12-30-skystarsf722hdpro.txt`; unpatched: `-2.txt`, and `-3.txt` for step 6. Both firmwares were read back identical.
+
+| Step | Suite run | Wind at height / runway | Disarmed after the stop | TC-206 |
+| --- | --- | --- | --- | --- |
+| 1, fix | `gps-loss-headwind-10-20261230-143024` | 10 / 4.0 to 4.6 m/s | 3 of 3, 6.7 to 7.1 s | 0 of 3, see below |
+| 2, fix | `gps-loss-headwind-20261230-145044` | 5 / 2.1 m/s | 3 of 3, 6.5 to 7.0 s | 3 of 3 |
+| 3, fix | `landing-fix-calm-20261230-151157` | calm | 3 of 3, 4.6 to 7.4 s | 3 of 3 |
+| 4, fix, with GPS | `landing-fix-20261230-152633` | calm | 6 of 6, 1.3 to 3.0 s | TC-101 and TC-001 3 of 3 each |
+| 5, unpatched | `gps-loss-headwind-10-20261230-160050` | 10 m/s | **0 of 3, never** | 0 of 3 |
+| 6, unpatched, logged | `takeoff-20261230-165125` | 5 / 2.1 m/s | **never**, 296 s after the stop | not graded |
+
+- **The missing disarm is now logged** (`2026-12-30-pr007-unpatched-headwind5.bbl`, not in git). INAV's wind stayed at 4.6 m/s. Its ground speed fell under 1 m/s about 3.5 s before the stop, was 0.4 m/s at a true 3.3 m/s, and rose again after just under 2 s. Standing, it read 2.4 to 2.6 m/s until the harness disarmed. Rotation, vertical speed and attitude were still all that time: the ground speed alone held the disarm back. That is what the numbers above predicted.
+- **At 10 m/s TC-206 fails on the hold, with and without the fix:** 322 to 338 m from the safehome with it, 322 to 331 m without, limit 300 m (a guess, made for lighter wind). At 5 m/s it is 206 to 230 m. The fix acts only with the motor off. The limit was not changed.
+- **The 1.3 s with GPS is INAV's own rule:** that aircraft crept to its stop at under 1 m/s.
+- **The 4.6 s in calm air** is the margin seen on 28 Dec again: the wait began about 1.4 s before the stop.
+- Over all flights in 5 m/s of headwind in X-Plane 12: without the fix 12 landings, 7 disarmed while rolling and 5 never; with it 6 of 6 right.
+
 ## Next steps
 
-1. Fly the plan below (owner's OK to flash needed, D-056).
-2. Rewrite the draft around the fix, and write a walkthrough for the owner.
-3. Owner's review. Nothing goes to INAV without it (STK-011, D-055). Draft: [PR-007-inav-issue-draft.md](PR-007-inav-issue-draft.md). The code is unchanged in `maintenance-10.x` and `next-10.1` as of 25 Dec 2026, and no existing report was found.
+1. Owner reviews the patch with [PR-007-walkthrough.md](PR-007-walkthrough.md) and the text in [PR-007-inav-pr-draft.md](PR-007-inav-pr-draft.md). Nothing goes to INAV without it (STK-011, D-055).
+2. Searched INAV again on 30 Dec 2026: no existing report found. Nearest are still #11644 and #12054, about detecting flight without GPS.
