@@ -14,8 +14,12 @@ Newest first. One entry per working session: what was done, what was learned, wh
 2. Fly `first-green` once on the bench, then find someone to rebuild the rig.
 3. Record where the Surfwing model is downloaded and its version.
 4. SYS-GRD-002: use the telemetry, or change the requirement.
-5. SYS-BRG-003: build the slow-loop check into every run; it does not exist yet.
+5. SYS-BRG-003: look at `fewest_answered_1s` in the first bench runs. The limit is 40; a healthy loop should show 49 or 50.
 6. SYS-BRG-001: one 15 min run on the bench.
+
+### Slow-loop check (SYS-BRG-003)
+
+- Built: a run with fewer than 40 of 50 frames answered in any 1 s ends INVALID, even if the flight was completed. Until today only TC-000 looked at the loop rate. It counts from the first answered frame to the end of the loop, so time on the runway counts too. Tested offline only; earlier runs were not checked.
 
 ### The guessed numbers (D-058)
 

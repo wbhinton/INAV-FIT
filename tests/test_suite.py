@@ -245,3 +245,17 @@ def test_setting_reads_a_diff_all() -> None:
     diff = "# set pitot_hardware = ADC\nset pitot_hardware = MSP\nset pitot_scale =  1.000\n"
     assert setting(diff, "pitot_hardware") == "MSP" and setting(diff, "pitot_scale") == "1.000"
     assert setting(diff, "pitot") is None
+
+
+def test_an_invalid_run_is_not_graded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """SYS-BRG-003: INVALID, not FAIL, although the grader would have failed it."""
+    from harness import suite as suite_mod
+
+    def never(run: Path) -> None:
+        raise AssertionError("graded an INVALID run")
+
+    monkeypatch.setitem(suite_mod.GRADERS, "landing", never)
+    fake = FakeTakeoff(tmp_path, [(3, "INVALID")])
+    results, stopped = run_suite(suite(Entry("TC-003", 1, (), ("landing",))), [], tmp_path,
+                                 launch=fake, echo=lambda _: None)  # fmt: skip
+    assert results[0].outcome == "INVALID" and stopped == ""

@@ -113,6 +113,32 @@ def test_loop_aborts_when_fc_goes_silent() -> None:
     assert xp.drefs[-1] == (OVERRIDE_JOYSTICK, 0.0)
 
 
+def test_a_good_loop_is_not_slow() -> None:
+    result, _ = fly(FakeFc(), StreamingXPlane(), seconds=1.2)
+    assert result.fewest_answered_1s is not None and result.fewest_answered_1s >= 95
+    assert result.slow_loop == ""
+
+
+def test_some_unanswered_frames_are_not_a_slow_loop() -> None:
+    result, _ = fly(FakeFc(drop_every=10), StreamingXPlane(), seconds=1.2)
+    assert result.missing == 12
+    assert result.slow_loop == ""
+
+
+def test_too_many_unanswered_frames_are_a_slow_loop() -> None:
+    """Known-bad: a third of the frames unanswered, never enough in a row to abort."""
+    result, _ = fly(FakeFc(drop_every=3), StreamingXPlane(), seconds=1.2)
+    assert result.abort_reason == ""
+    assert result.fewest_answered_1s is not None and result.fewest_answered_1s < 80
+    assert "slow loop" in result.slow_loop
+    assert any("slow loop" in e for e in result.events)
+
+
+def test_a_run_under_one_second_is_not_judged() -> None:
+    result, _ = fly(FakeFc(drop_every=2), StreamingXPlane(), seconds=0.3)
+    assert result.fewest_answered_1s is None and result.slow_loop == ""
+
+
 def test_loop_aborts_when_xplane_goes_silent() -> None:
     fc = FakeFc()
     xp = StreamingXPlane(frames=5)

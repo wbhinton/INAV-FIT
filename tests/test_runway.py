@@ -305,3 +305,19 @@ def test_autoland_counts_as_rth_when_the_landing_starts_at_once() -> None:
         seq.step(replace(wing.observe(), nav_state=LAND_IN_PROGRESS))
     assert seq.phase is Phase.LAND and seq.verdict is Verdict.RUNNING
     assert "rth_active_s" in seq.metrics
+
+
+def test_a_slow_loop_makes_a_completed_run_invalid() -> None:
+    """SYS-BRG-003: the flight looked fine, but the rig was not fit to judge it."""
+    seq = RunwaySequence(FAST)
+    seq.verdict = Verdict.COMPLETE
+    seq.invalidate("slow loop: only 33 of 50 frames answered in 1 s")
+    assert seq.verdict is Verdict.INVALID
+    assert "33 of 50" in seq.reason and "33 of 50" in seq.events[-1][1]
+
+
+def test_a_slow_loop_does_not_hide_the_first_reason() -> None:
+    seq = RunwaySequence(FAST)
+    seq.abort(1.0, "bridge aborted: FC did not reply for 25 frames")
+    seq.invalidate("slow loop")
+    assert "did not reply" in seq.reason

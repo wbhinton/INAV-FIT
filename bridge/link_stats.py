@@ -1,4 +1,4 @@
-"""Summary statistics for link timing (SYS-BRG-002)."""
+"""Summary statistics for link timing (SYS-BRG-002) and the slow-loop measure (SYS-BRG-003)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-__all__ = ["Summary", "percentile", "summarize"]
+__all__ = ["Summary", "fewest_in_window", "percentile", "summarize"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,3 +46,22 @@ def summarize(values_ns: Sequence[int]) -> Summary:
         p99=percentile(us, 99),
         max=us[-1],
     )
+
+
+def fewest_in_window(times_ns: Sequence[int], end_ns: int, window_ns: int) -> int | None:
+    """Fewest of the ascending ``times_ns`` in any window between the first of them
+    and ``end_ns``; None if that span is shorter than one window.
+
+    The emptiest window always starts just after one of the times, so only those
+    are looked at: ``(t, t + window_ns]``.
+    """
+    fewest: int | None = None
+    last = 0  # times up to here are inside the window
+    for i, start in enumerate(times_ns):
+        if start + window_ns > end_ns:
+            break
+        while last < len(times_ns) and times_ns[last] <= start + window_ns:
+            last += 1
+        inside = last - i - 1
+        fewest = inside if fewest is None else min(fewest, inside)
+    return fewest

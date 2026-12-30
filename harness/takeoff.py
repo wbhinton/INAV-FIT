@@ -705,6 +705,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         sequence.abort(last_t, f"bridge aborted: {result.abort_reason}")
     elif sequence.verdict is Verdict.RUNNING:
         sequence.abort(last_t, f"run time limit ({args.max_seconds:.0f} s) reached")
+    if result is not None and result.slow_loop:
+        sequence.invalidate(result.slow_loop)
     print(f"Verdict: {sequence.verdict.value} {sequence.reason}".rstrip())
     for name, value in sequence.metrics.items():
         print(f"  {name}: {value:.2f}")

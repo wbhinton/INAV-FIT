@@ -40,6 +40,7 @@ MSP v2: `$X`, direction (`<` request, `>` reply, `!` error), flags u8, command u
 | FC capacity | About 100 commands/s on a 10 ms cycle; round trip 0.5 to 10.8 ms ([measured](spikes/2026-12-14-loop-timing.md)) |
 | Status polls | 4 per second by default, 10 in fault, mission and mode runs, 20 in RC link runs |
 | No reply for 0.5 s | The bridge ends the run (SYS-SCN-004) |
+| Fewer than 40 of 50 frames answered in any 1 s | The run goes on, but its verdict is INVALID (SYS-BRG-003) |
 
 ### Simulator frame: `MSP_SIMULATOR` (0x201F)
 

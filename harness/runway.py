@@ -83,7 +83,9 @@ class Phase(Enum):
 class Verdict(Enum):
     RUNNING = "RUNNING"
     COMPLETE = "COMPLETE"  # sequence ran to its end; grading is separate
-    INVALID = "INVALID"  # a gate was missed: the test never started (SYS-SCN-006)
+    # a gate was missed, so the test never started (SYS-SCN-006), or the loop was
+    # too slow to trust the result (SYS-BRG-003)
+    INVALID = "INVALID"
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,6 +317,13 @@ class RunwaySequence:
         """End the run as INVALID from outside (RC link watchdog, operator)."""
         if self.phase not in (Phase.END, Phase.DONE):
             self._invalid(t_s, reason)
+
+    def invalidate(self, reason: str) -> None:
+        """Make a finished run INVALID: the rig was not fit to judge INAV, whatever
+        the flight looked like. A run that is INVALID already keeps its first reason."""
+        if self.verdict is not Verdict.INVALID:
+            self.verdict, self.reason = Verdict.INVALID, reason
+            self._event(self.events[-1][0] if self.events else 0.0, f"INVALID: {reason}")
 
     def _invalid(self, t_s: float, reason: str) -> None:
         if self.verdict is Verdict.RUNNING:
