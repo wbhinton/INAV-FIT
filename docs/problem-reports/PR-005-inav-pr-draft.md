@@ -1,8 +1,8 @@
 # Draft for INAV (not posted)
 
-**Do not open this pull request.** Owner's instruction, 26 Dec 2026: no pull request to the official INAV repository. This text is kept as a record of the fix.
+**Not to be opened before the owner's review** (D-055), with [PR-005-walkthrough.md](PR-005-walkthrough.md).
 
-A pull request into `maintenance-10.x`, as a follow-up to #12176. On hold for the owner's review (D-055). The change is [`repro/pr005-fix.patch`](repro/pr005-fix.patch); the flights behind every number are in [PR-005](PR-005-landing-skips-final-approach.md). It replaces an earlier issue draft that did not say our tracking angle was not the default.
+A pull request into `maintenance-10.x`, as a follow-up to #12176. The change is [`repro/pr005-fix.patch`](repro/pr005-fix.patch); the flights behind every number are in [PR-005](PR-005-landing-skips-final-approach.md). It replaces an earlier issue draft that did not say our tracking angle was not the default.
 
 The last line says the owner has reviewed the change: only true, and only to be posted, once that has happened.
 
@@ -48,9 +48,9 @@ The check is a small function in `navigation_waypoint_logic.h`, so that it can b
 
 ## Testing
 
-SKYSTARSF722HDPRO, HITL with X-Plane 12 over MSP_SIMULATOR, 32 m/s ground speed, wind 5 m/s from 310 deg above 140 m AGL, runway 05/23, `nav_fw_loiter_radius` 5000, `nav_fw_land_approach_length` 60000, `nav_fw_bank_angle` 35.
+SKYSTARSF722HDPRO, HITL with X-Plane 12 over MSP_SIMULATOR, 32 m/s ground speed, runway 05/23, `nav_fw_loiter_radius` 5000, `nav_fw_land_approach_length` 60000, `nav_fw_bank_angle` 35.
 
-Sixteen landings with this change. In seven of them FINAL_APPROACH became active inside the lead distance, the case that fails without it:
+Sixteen landings with this change, twelve in 5 m/s of wind from 310 deg above 140 m AGL and four in calm air. In seven of them, all in that wind, FINAL_APPROACH became active inside the lead distance, the case that fails without it:
 
 | Angle | From | Flights | FINAL_APPROACH active for, before | With this change | Off the centreline, before | With this change |
 | --- | --- | --- | --- | --- | --- | --- |

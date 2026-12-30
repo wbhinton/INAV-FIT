@@ -240,7 +240,7 @@ By the rule under "What happens", FINAL cannot be skipped if the lead distance i
 
 ## Next
 
-- Owner reviews the patch and the pull request draft: [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md) (D-055). No pull request to the official INAV repository (owner, 26 Dec 2026).
+- Owner reviews the patch with [PR-005-walkthrough.md](PR-005-walkthrough.md), and the pull request draft: [PR-005-inav-pr-draft.md](PR-005-inav-pr-draft.md) (D-055).
 - Done: `autoland-ge99` is back at 60 (D-057). To reproduce the flights at 30, add the variant `track-angle-30`.
 - Keep our other tests on rc2 at 6000 until INAV's next release candidate.
 - If wanted before posting: an unpatched right-hand landing that misses, then the same with the fix.

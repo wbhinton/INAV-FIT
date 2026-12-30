@@ -111,6 +111,28 @@ The rc2 run was with the owner's settings, the patched one with INAV's defaults;
 
 Limits: two boards with the same processor type, one flight. The script's "before" run was on rc2, not on an unpatched `3b49f08`; the lines in question are the same in both.
 
+## Which ground stations are affected
+
+Read in their source on 30 Dec 2026, not run against an FC. "Since boot" counts every mission in every upload.
+
+| Tool | Sends waypoint 0 | Sends approaches again | Effect of the defect |
+| --- | --- | --- | --- |
+| INAV Configurator (`95504dc`) | no | all 17, after every mission upload | Hidden |
+| mwp (`6273b87`), "Upload Active Mission" and "Upload All Missions" | no | only for missions with a LAND waypoint, never the safehomes | The ninth mission since boot clears the safehomes' approaches |
+| mwp, "Save Mission to EEPROM" | no | none | The same, and mwp then sends `MSP_EEPROM_WRITE`, which makes the loss **permanent** |
+| impload (`1315b67`) | no | each mission's own, never the safehomes | The ninth mission since boot clears the safehomes' approaches |
+| MAVLink ground stations (QGroundControl, Mission Planner) | | | None: INAV's MAVLink upload does not go through these lines |
+
+- So the plain case is an mwp user with safehome approaches who uploads or saves nine missions in one session, for example a set of three, three times.
+- **mwp sends its last message again when no reply comes in time** (`resend_last()`). So a waypoint can arrive twice, the case of the second commit.
+- **Not cured by our fix:** "Save Mission to EEPROM" in mwp also clears the approaches of the missions it uploads, as INAV means to, and does not send them again. That is for mwp to change.
+- No upload over MSP was found in BulletGCSS; YAMSPy lists the command as not used. Closed-source apps were not checked.
+
+## Review at INAV
+
+- 30 Dec 2026, review bot on #12415: a waypoint that arrives **too early** (3 before 2) is refused by `setWaypoint()`, but our function remembers it and then skips 2 and 3 when they come in order. Their mission can keep an old approach. Right: a unit test shows it. No tool we read sends waypoints out of order.
+- Fix ready, one line: accept only waypoint 1 or the next number, as `setWaypoint()` does. All eight tests of that file pass with it. **Not pushed:** waits for the owner.
+
 ## Next steps
 
 1. Done, 30 Dec 2026: the owner reviewed the patch. It is on `fix-mission-upload-autoland-approach` in the fork `wbhinton/inav`, rebased onto `91b42bb`. Both boards build there without warnings and 48 unit test programs pass; the five DroneCAN ones do not compile here.
