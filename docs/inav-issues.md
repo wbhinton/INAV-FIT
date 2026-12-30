@@ -19,6 +19,7 @@ All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`,
 - A suite runs on stock INAV 10.0.0-rc2 first. That shows whether the issue is real on a flight controller in our setup.
 - If a fix exists, the same suite is flown on a build with it. Those flights never count as results for a test case (D-056).
 - "Not reproduced" is a result too: it says under which conditions the issue did not show.
+- Every suite that has flown gets a findings page, `docs/inav-issues/<number>.md`, from the [template](inav-issues/TEMPLATE.md): all runs, the cause, the limits and a draft comment for INAV. That includes issues we could not reproduce.
 - Nothing is posted to INAV without the owner's go-ahead (D-055).
 - A confirmed issue gets a problem report in [problem-reports/](problem-reports/), with the INAV number in its title.
 
