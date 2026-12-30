@@ -12,10 +12,10 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **PR-004 reviewed by the owner.** Branch `fix-mission-upload-autoland-approach` pushed to the fork, on INAV `91b42bb`; builds and unit tests pass there. The owner opened the pull request: [#12415](https://github.com/iNavFlight/inav/pull/12415).
 
 - **Ground stations read for PR-004:** mwp and impload are affected, Configurator hides it, MAVLink is not affected. mwp's "Save Mission to EEPROM" can make the loss permanent. Table in [PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md).
-- **INAV's review bot found a gap in our fix** (a waypoint sent too early). Confirmed in a unit test; a one-line fix is ready, not pushed.
+- **INAV's review bot found a gap in our fix** (a waypoint sent too early). Confirmed in a unit test; fixed with one line, pushed to #12415 as `f3544db2f`; not run on an FC.
 - [PR-005 walkthrough](problem-reports/PR-005-walkthrough.md) written. The PR-005 draft now gives the wind right: four of the sixteen landings were in calm air, none of them among the seven that count.
 
-Next: the owner decides on the fix for #12415 and reviews PR-005; then PR-007.
+Next: the owner reviews PR-005; then PR-007.
 
 ## 2026-12-29: Interface document and validation evidence
 
