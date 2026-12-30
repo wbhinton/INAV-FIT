@@ -34,6 +34,7 @@ MSP_FC_VARIANT = 2
 MSP_FC_VERSION = 3
 MSP_BUILD_INFO = 5
 MSP_REBOOT = 68
+REBOOT_ASK_S = 0.2
 REBOOT_DROP_S = 1.5  # the old USB port is gone by then
 
 
@@ -175,8 +176,9 @@ def reboot_fc(
     answers MSP again, and the seconds from the restart to that answer.
 
     On the bench the old port still opens for about 1 s and the new one is there 0.5 s later,
-    but INAV answers only about 3 s after that: hence one short question after another.
-    ``idle`` runs at least every 0.1 s meanwhile: the ESP32-S3 turns its transmitter off after
+    but INAV answers only about 3 s after that: hence one question after another. Few of them:
+    INAV answers them all once it is up, at about 100 per second, before anything else.
+    ``idle`` runs at least every 0.4 s: the ESP32-S3 turns its transmitter off after
     0.5 s without a line from the host."""
     with open_serial_link(port) as link:
         link.request(MSP_REBOOT)
@@ -194,8 +196,8 @@ def reboot_fc(
         try:
             while clock() - start < timeout_s:
                 idle()
-                if link.request(MSP_FC_VARIANT, timeout_s=0.05) is not None:
-                    link.drain_input()  # late answers to the questions before
+                if link.request(MSP_FC_VARIANT, timeout_s=REBOOT_ASK_S) is not None:
+                    link.drain_input(limit_s=0.2)  # answers to the questions before
                     return link, clock() - start
         except OSError:
             pass
