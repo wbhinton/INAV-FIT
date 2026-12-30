@@ -23,7 +23,13 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **PR-007 flown, 18 graded flights and one logged landing:** with the fix INAV disarmed after the stop in 9 of 9 landings without GPS (10 m/s, 5 m/s, calm) and 6 of 6 with GPS; without it, on the same base, in 0 of 4. A landing that is never disarmed is now in a blackbox log. At 10 m/s TC-206 fails on the hold distance, with and without the fix. Results in [PR-007](problem-reports/PR-007-disarm-on-frozen-wind.md); [walkthrough](problem-reports/PR-007-walkthrough.md) and [pull request text](problem-reports/PR-007-inav-pr-draft.md) written.
 - The FC is back on its own rc2 and settings, from a full copy of its flash.
 
-Next: the owner reviews PR-007; answer reviews of #12415 and #12416.
+- **Last commit of #12415 run on the Skystars:** 0 of 43 uploads wrong, against 43 of 43 on rc2, with a new round that sends a waypoint too early ([PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md)).
+- **`first-green` flown as a suite for the first time: 3 of 3 PASS** (`suite-first-green-20261230-170753`, 8 minutes).
+- **15 minutes in one run:** 948 s, 47422 of 47422 frames answered (SYS-BRG-001).
+- **`apa_pow` widens the swing after mission turns.** rc2 with `apa_pow = 115`, INAV's default after rc2, flew TC-001 with 18.3 to 20.1 m of cross-track on WP4-WP5, and fails the 15 m limit 3 of 3 (`suite-mission-accuracy-20261230-173248`). On rc2 with 0 it was 5.2 to 9.3 m, on newer builds with 115 13 to 15.9 m (28 Dec). So the setting alone is enough to cause it; whether it explains all of the newer builds' difference is not shown. Expect TC-001 to fail on the release unless the baseline sets `apa_pow = 0` or the tune changes.
+- **Suites for seven open INAV issues** ([inav-issues.md](inav-issues.md), D-064), with TC-006, TC-007, TC-008, TC-113, TC-114 and TC-207. The harness can now restart the FC, set gains for one run and hold a stick in a mission.
+
+Next: fly the INAV issue suites; a findings page and a draft comment for each. PR-007 waits for reactions to #12415 and #12416 (owner, 30 Dec).
 
 ## 2026-12-29: Interface document and validation evidence
 
