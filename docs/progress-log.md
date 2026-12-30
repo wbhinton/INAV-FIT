@@ -9,9 +9,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - `interfaces-and-validation` merged into `main`; its D-057 to D-059 are now D-061 to D-063.
 - **New in INAV, [#12410](https://github.com/iNavFlight/inav/issues/12410) (29 Dec), not tested here:** with GPS fix estimation on, a mission running, GPS lost for 7 s and the sticks moving, the failsafe code can loop for good and freeze the FC. rc2 has the same code, and our test setup has the estimation on. Scripted runs keep the sticks centred; do not fly that case by hand.
 
-- **PR-004 reviewed by the owner.** Branch `fix-mission-upload-autoland-approach` pushed to the fork, on INAV `91b42bb`; builds and unit tests pass there. The pull request is not opened yet.
+- **PR-004 reviewed by the owner.** Branch `fix-mission-upload-autoland-approach` pushed to the fork, on INAV `91b42bb`; builds and unit tests pass there. The owner opened the pull request: [#12415](https://github.com/iNavFlight/inav/pull/12415).
 
-Next: the owner opens the PR-004 pull request; then PR-005 and PR-007.
+Next: answer the review of #12415; then PR-005 and PR-007.
 
 ## 2026-12-29: Interface document and validation evidence
 

@@ -9,7 +9,7 @@ Verification asks whether the rig meets its requirements; the test suites answer
 | ID | Claim | Need | Evidence that counts | Status |
 | --- | --- | --- | --- | --- |
 | VAL-1 | A stranger can rebuild the rig | STK-007, gate G3 | Someone else flies [`first-green`](first-green-run.md) to PASS on their own hardware and reports it | Open. Guide written, not tried by anyone |
-| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | Open. PR-004 is reviewed and ready to post, not posted |
+| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | Open. PR-004's fix is open at INAV as [#12415](https://github.com/iNavFlight/inav/pull/12415), not merged |
 
 One piece of evidence closes a claim. A failed attempt is evidence too: it is recorded below, and what stopped it becomes an issue.
 
@@ -42,7 +42,7 @@ A rebuild counts when the three tests show PASS, from an unmodified commit or wi
 PR-004 comes first because it is the only finding that can be checked without the rig, and it has a tested patch. Remaining steps:
 
 1. Done, 30 Dec 2026: the owner reviewed the patch and the [pull request draft](problem-reports/PR-004-inav-pr-draft.md).
-2. The owner gives the go-ahead, and only then is it posted (D-055).
+2. Done, 30 Dec 2026: the owner posted it as [#12415](https://github.com/iNavFlight/inav/pull/12415) (D-055).
 3. A developer's reproduction, or the merge, is recorded below with its link.
 
 ## Record

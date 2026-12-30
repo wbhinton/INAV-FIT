@@ -1,6 +1,6 @@
-# Draft for INAV (not posted)
+# Pull request for INAV: posted as [#12415](https://github.com/iNavFlight/inav/pull/12415)
 
-A pull request into `maintenance-10.x`, as INAV's `Development.md` asks for fixes that break nothing. Reviewed by the owner on 30 Dec 2026, who opens it (D-055). Branch `fix-mission-upload-autoland-approach` on the fork `wbhinton/inav`, two commits on `91b42bb`: the change of [`repro/pr004-fix.patch`](repro/pr004-fix.patch) on newer INAV code.
+A pull request into `maintenance-10.x`, as INAV's `Development.md` asks for fixes that break nothing. Reviewed and opened by the owner on 30 Dec 2026 (D-055). Branch `fix-mission-upload-autoland-approach` on the fork `wbhinton/inav`, two commits on `91b42bb`: the change of [`repro/pr004-fix.patch`](repro/pr004-fix.patch) on newer INAV code.
 
 **Title:** MSP: mission upload no longer clears other autoland approaches
 
