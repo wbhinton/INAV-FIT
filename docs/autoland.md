@@ -346,7 +346,7 @@ What the flights show (12 calm TC-101 flights of 31 Dec, straight and nearly lev
 | -100 to 50 | 32.5 m/s | -11.0 | -0.6 deg |
 | -500 (motor stopped) | 25.9 m/s | -17.6 | -1.0 deg |
 
-So the aircraft always needs some left roll and flies with its nose a little right of its track, most of all in the glide. Speed and throttle change together in these flights, so they cannot tell the two candidates apart. A copy of the model with part 58 straightened, and one with the propeller reversed, would.
+So the aircraft always needs some left roll and flies with its nose a little right of its track, most of all in the glide. Speed and throttle change together in these flights, so they cannot tell the two candidates apart. A copy of the model with part 58 straightened, and one with the propeller reversed, would. Both are made by [`aircraft/surfwing-copies/make_copies.py`](../aircraft/surfwing-copies/make_copies.py); not flown yet.
 
 The 3 m added on the ground need no pull of their own: the aircraft touches down moving 2 to 3 deg to the right, rolls about 130 to 250 m, and its heading comes back to the runway's meanwhile.
 
