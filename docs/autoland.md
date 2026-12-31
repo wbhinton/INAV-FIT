@@ -346,9 +346,24 @@ What the flights show (12 calm TC-101 flights of 31 Dec, straight and nearly lev
 | -100 to 50 | 32.5 m/s | -11.0 | -0.6 deg |
 | -500 (motor stopped) | 25.9 m/s | -17.6 | -1.0 deg |
 
-So the aircraft always needs some left roll and flies with its nose a little right of its track, most of all in the glide. Speed and throttle change together in these flights, so they cannot tell the two candidates apart. A copy of the model with part 58 straightened, and one with the propeller reversed, would. Both are made by [`aircraft/surfwing-copies/make_copies.py`](../aircraft/surfwing-copies/make_copies.py); not flown yet.
+So the aircraft always needs some left roll and flies with its nose a little right of its track, most of all in the glide. Speed and throttle change together in these flights, so they cannot tell the two candidates apart. A copy of the model with part 58 straightened, and one with the propeller reversed, would. Both are made by [`aircraft/surfwing-copies/make_copies.py`](../aircraft/surfwing-copies/make_copies.py), and flown below.
 
 The 3 m added on the ground need no pull of their own: the aircraft touches down moving 2 to 3 deg to the right, rolls about 130 to 250 m, and its heading comes back to the runway's meanwhile.
+
+**Both copies flown, 31 Dec 2026: neither candidate is the cause.** Two TC-101 landings each on stock rc2 with the normal test setup, 60 deg, calm; all four PASS. Medians over straight, nearly level flight:
+
+| Model | Flights | Roll command, cruise | Roll command, glide | Track minus heading, cruise | Track minus heading, glide | Touchdown |
+| --- | --- | --- | --- | --- | --- | --- |
+| Original | 18 | -10.4 | -17.7 | -0.3 deg | -1.0 deg | 9.0 to 10.2 m right (last 6 on stock rc2) |
+| Part 58 straight | 2 | -9.1 | -19.7 | -0.2 deg | -1.0 deg | 9.6, 9.7 m right |
+| Propeller reversed | 2 | **-36.4** | -26.2 | **-2.5 deg** | -2.0 deg | 11.5, 13.4 m right |
+
+- Part 58 makes no difference.
+- **The propeller pulls to the left and hides part of the pull to the right.** Reversed, it adds to it instead. Halfway between the two directions the roll command is about -23 in cruise and -22 in the glide, so what is left is a steady pull to the right that hardly depends on the motor. It also fits the swerve to the left at full power on the takeoff roll.
+- The source of that steady pull is not found. Not trim, wind, or weight off the centre (read from X-Plane: all zero), nor the bridge, which passes INAV's commands on without an offset. The single fins (`_wing/18`, `19`, `24`) have not been examined.
+- Only two flights per copy, and few straight stretches in the reversed one's (43 and 8 half-second samples), so its numbers are rough; the direction is clear.
+- Left there: INAV holds the aircraft against it, and the landing numbers should be read with it in mind.
+- Suites `surfwing-part58-20261231-140631` and `surfwing-prop-20261231-142312`. Modified models: not test results.
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 

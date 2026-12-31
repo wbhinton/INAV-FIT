@@ -16,7 +16,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Offset from the centreline:** most of it comes from the glide, 3 m from the ground roll. At 30 deg instead of 60, with #12416, touchdown is 7 m off instead of 11 to 12: better, still over the limit ([autoland.md](autoland.md), E9). Mirrored (E10), touchdown is 0.2 to 1.3 m off: about 4 m come from INAV's turn onto final and change sides with it; the glide and the ground roll each add 3 to 4 m to the right, whatever the pattern, so that part is the aircraft model.
 - The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
-Next: reactions to #12415, #12416 and #12433, then PR-007; fly copies of the Surfwing with body part 58 straightened and with the propeller reversed, to see which makes it pull right ([autoland.md](autoland.md), E10).
+Next: reactions to #12415, #12416 and #12433, then PR-007.
+
+Surfwing's pull to the right ([autoland.md](autoland.md), E10): flown with body part 58 straightened (no change) and with the propeller reversed (stronger pull). The propeller hides part of it; the source is still unknown and not being pursued.
 
 ## 2026-12-31: a night of 167 flights
 
