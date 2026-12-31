@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Found by someone else: [INAV #12410](https://github.com/iNavFlight/inav/issues/12410). Confirmed here on a real FC, 3 of 3 freezes on rc2. Our fix flown on 30 Dec 2026: 3 of 3 flights without a freeze. Someone else opened a fix at INAV on 31 Dec, [#12428](https://github.com/iNavFlight/inav/pull/12428); it passes the same five flights (below). Recommended: do not post ours. The owner decides |
+| Status | Found by someone else: [INAV #12410](https://github.com/iNavFlight/inav/issues/12410). Confirmed here on a real FC, 3 of 3 freezes on rc2. Our fix flown on 30 Dec 2026: 3 of 3 flights without a freeze. Someone else opened a fix at INAV on 31 Dec, [#12428](https://github.com/iNavFlight/inav/pull/12428); it passes the same five flights (below). **Closed on our side, 31 Dec 2026 (owner): our fix will not be posted.** The defect stays open at INAV until [#12428](https://github.com/iNavFlight/inav/pull/12428) is merged |
 | Firmware | Defect: INAV 10.0.0-rc2 (`f1cd5c6f`). Fix: one commit on `maintenance-10.x` at `2ab7f3ec6` |
 | Needs | `inav_allow_gps_fix_estimation = ON` (off by default), a waypoint mission, a healthy RC link |
 | Tests | TC-207, against TC-201 |

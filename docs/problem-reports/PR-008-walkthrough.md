@@ -1,6 +1,6 @@
 # PR-008 walkthrough, for the owner's review
 
-**31 Dec 2026: read this first.** [#12428](https://github.com/iNavFlight/inav/pull/12428) fixes the same bug in the same way and passes our flights, so this review is only needed if you still want to open our own pull request.
+**31 Dec 2026: no review needed, our fix is withdrawn.** [#12428](https://github.com/iNavFlight/inav/pull/12428) fixes the same bug in the same way and passes our flights, so the owner decided not to open our own pull request. Kept for the record.
 
 Written 30 Dec 2026, before anything was posted. The aim is that you can explain the bug and the fix without help. All flights are in [the report](PR-008-gps-failsafe-freezes-fc.md); the text to post is [the draft](PR-008-inav-pr-draft.md).
 
