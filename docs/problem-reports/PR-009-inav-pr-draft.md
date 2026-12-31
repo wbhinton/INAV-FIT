@@ -14,6 +14,8 @@ For [PR-009](PR-009-crsf-telemetry-floods.md). Reviewed by the owner on 31 Dec 2
 
 `handleCrsfTelemetry()` keeps the time of the last frame in a `uint32_t`, but `currentTimeUs` has 64 bits (`USE_64BIT_TIME`). After 2^32 us, `currentTimeUs >= crsfLastCycleTime + ...` is always true.
 
+The same code is in 7.1.2, 8.0.1 and 9.1.0 (read, not tested).
+
 ## Change
 
 `crsfLastCycleTime` becomes a `timeUs_t`, as `ghstLastCycleTime` in `ghst.c` already is.
