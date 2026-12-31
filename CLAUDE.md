@@ -140,3 +140,4 @@ G1 met (21 Dec 2026): TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each pas
 Open items:
 - Envelope numbers in `docs/requirements.md` that are still guesses: eight were set from measurements on 31 Dec (D-065, `docs/spikes/2026-12-31-nominal-scatter.md`). Every landing stops 9 to 13 m to the same side of the centreline: find the offset, do not raise that limit. TC-001 fails on builds with `apa_pow = 115`.
 - Restart the FC at least once an hour in long runs: its CRSF telemetry floods after 71.6 min (PR-009), and the ESP32-S3 then loses replies. Restart it after TC-401 too.
+- Run the build of INAV #12317 with suite `inav-12317` and give its author the result (`docs/inav-issues/12317.md`).
