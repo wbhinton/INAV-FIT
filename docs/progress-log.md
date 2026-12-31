@@ -9,7 +9,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **PR-009 repeated on the idle bench:** 55 to 492 telemetry frames per second at 07:43, 71.6 min after the restart.
 - **Eight guessed limits replaced (D-065)**, after comparing them with every saved flight: no stock rc2 verdict changes. A 40 deg bank limit is used for TC-001 only; TC-101 and the GPS fault tests keep 45. [Spike](spikes/2026-12-31-nominal-scatter.md#regraded-against-every-saved-flight).
 - Comments posted by the owner: [#12428](https://github.com/iNavFlight/inav/pull/12428#issuecomment-8255853985), [#12341](https://github.com/iNavFlight/inav/issues/12341#issuecomment-8255797876), [#11751](https://github.com/iNavFlight/inav/issues/11751#issuecomment-8255721412), [#11117](https://github.com/iNavFlight/inav/issues/11117#issuecomment-8256221097), [#12317](https://github.com/iNavFlight/inav/pull/12317#issuecomment-8256390348), [#12329](https://github.com/iNavFlight/inav/pull/12329#issuecomment-8256337638), [#12289](https://github.com/iNavFlight/inav/pull/12289#issuecomment-8256527512).
-- **New issue [#12427](inav-issues/12427.md) (AUTOTUNE's `& 25`): confirmed from the logs of 30 Dec**, no new flight. Updates come in bursts of four.
+- **New issue [#12427](inav-issues/12427.md) (AUTOTUNE's `& 25`): confirmed**, first in the logs of 30 Dec: updates come in bursts of four. Flown with `% 25`: one every 500 ms, and tuning takes 2 to 4 times as long.
 - **#12317's build fixes the endless calibration**, 3 of 3 starts, against 0 of 3 on rc2 ([page](inav-issues/12317.md)).
 - The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
