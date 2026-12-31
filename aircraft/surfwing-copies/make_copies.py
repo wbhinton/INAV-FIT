@@ -2,7 +2,7 @@
 
 ``docs/autoland.md``, E10. Run it with the folder of the installed aircraft::
 
-    pixi run python aircraft/surfwing-copies/make_copies.py "<X-Plane 12>/Aircraft/Extra Aircraft/NK_FPVSurfwing"
+    pixi run python aircraft/surfwing-copies/make_copies.py "<.../Extra Aircraft/NK_FPVSurfwing>"
 
 The copies go beside it. The original is only read, and an existing copy is never overwritten.
 """
