@@ -304,10 +304,30 @@ E6 went back to 60 because at 30 INAV could skip the base leg and miss the runwa
 
 - **The S-turn is mostly gone and the landings are 4 to 5 m nearer the centreline, but both limits are still missed.**
 - **What is left is a steady drift to the right that begins on the powered final:** on the line 100 m before the aim point, 3 to 4 m right at the aim point, 7 m right at touchdown, heading 3.5 deg right. E4 and E5 saw the same. The cause is not proven: a right-turning tendency of the X-Plane model, or something left over from the left-hand pattern.
-- A mirrored pattern (right-hand, same runway direction) would tell the two apart: if the drift stays to the right, it is the aircraft model or its trim. One earlier landing hints at both (`takeoff-20261226-153824`, right-hand, 60 deg, patched build): it swung in from the other side and touched down only 0.5 m off, but again with its heading 3.6 deg to the right. If the aircraft pulls right by about 6 m and the swing adds or takes away about as much, all of these landings fit. One flight, so only a guess.
+- A mirrored pattern (right-hand, same runway direction) tells the two apart (flown, E10): if the drift stays to the right, it is the aircraft model or its trim. One earlier landing hints at both (`takeoff-20261226-153824`, right-hand, 60 deg, patched build): it swung in from the other side and touched down only 0.5 m off, but again with its heading 3.6 deg to the right. If the aircraft pulls right by about 6 m and the swing adds or takes away about as much, all of these landings fit. One flight, so only a guess.
 - Ground for the right-hand pattern, from elevation minus height above ground in 716 logged flights: no higher than the aim point under the mirrored path of `takeoff-20261231-105448` or within 100 m of it. The aim point lies 12 m above the takeoff spot, so the pattern, 50 m above home, is about 40 m above that ground. The right-hand landing of 26 Dec was never below 41 m there. The nearest higher ground, 19 m above the aim point, is about 600 m before the start of the pattern.
 - `autoland-ge99` stays at 60: stock rc2 does not have the fix, and at 30 it can miss the runway by more than 100 m.
 - Configurations `2026-12-31-skystarsf722hdpro-11.txt` (60) and `-14.txt` (30); suites `tc101-pr12416-20261231-080405` and `tc101-pr12416-angle30-20261231-105027`; log `runs/blackbox/20261231-110918.bbl` (not in git).
+
+### E10, the same landing mirrored: two causes (31 Dec 2026)
+
+As E9 at 30 deg (rc2 with #12416, build `aefd0988e`), with only the pattern changed to right-hand (`land-right-pattern`). Four TC-101 landings, calm air, base leg flown in all four. Patched build: not test results (D-056).
+
+| Offset from the centreline, + = right | Left-hand pattern (E9, 4) | Right-hand pattern (4) |
+| --- | --- | --- |
+| At the aim point | 3.2 to 3.8 m | **-3.4 to -4.6 m** |
+| Touchdown (limit 5.0) | 6.9 to 7.3 m | **-0.2 to -1.3 m** |
+| Stop (limit 7.6) | 10.4 to 10.5 m | 2.1 to 2.8 m |
+| Added between the aim point and touchdown | 3.5 to 4.0 m | 3.2 to 3.4 m |
+| Added on the ground | 3.1 to 3.6 m | 2.9 to 3.5 m |
+| Heading off the runway at touchdown | 3.5 to 3.7 deg | 3.5 deg |
+
+1. **From the pattern, changes sides with it:** INAV passes the aim point about 4 m off the line, on the far side of the last turn. It has not finished settling onto the line.
+2. **From the aircraft model or its trim, always to the right:** 3 to 4 m in the glide and about 3 m on the ground, with the heading going 3.5 deg to the right. In the glide INAV holds left roll (about -20 of its command units) for wings that are nearly level, in both patterns, so the model wants to roll right. Why it does is not known.
+
+- In the right-hand pattern the two cancel, and **these are the first landings inside both centreline limits.** That is luck, not accuracy, so the pattern stays as it is.
+- So about 6 to 7 of the 10.5 m at the stop belong to our simulated aircraft, not to INAV.
+- Configuration `2026-12-31-skystarsf722hdpro-15.txt`; suite `tc101-pr12416-right30-20261231-114028`; log `runs/blackbox/20261231-115956.bbl` (not in git).
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 

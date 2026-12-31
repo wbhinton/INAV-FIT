@@ -11,10 +11,10 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - Comments posted by the owner: [#12428](https://github.com/iNavFlight/inav/pull/12428#issuecomment-8255853985), [#12341](https://github.com/iNavFlight/inav/issues/12341#issuecomment-8255797876), [#11751](https://github.com/iNavFlight/inav/issues/11751#issuecomment-8255721412), [#11117](https://github.com/iNavFlight/inav/issues/11117#issuecomment-8256221097), [#12317](https://github.com/iNavFlight/inav/pull/12317#issuecomment-8256390348), [#12329](https://github.com/iNavFlight/inav/pull/12329#issuecomment-8256337638), [#12289](https://github.com/iNavFlight/inav/pull/12289#issuecomment-8256527512).
 - **New issue [#12427](inav-issues/12427.md) (AUTOTUNE's `& 25`): confirmed**, first in the logs of 30 Dec: updates come in bursts of four. Flown with `% 25`: one every 500 ms, and tuning takes 2 to 4 times as long.
 - **#12317's build fixes the endless calibration**, 3 of 3 starts, against 0 of 3 on rc2 ([page](inav-issues/12317.md)).
-- **Offset from the centreline:** most of it comes from the glide, 3 m from the ground roll. At 30 deg instead of 60, with #12416, touchdown is 7 m off instead of 11 to 12: better, still over the limit ([autoland.md](autoland.md), E9).
+- **Offset from the centreline:** most of it comes from the glide, 3 m from the ground roll. At 30 deg instead of 60, with #12416, touchdown is 7 m off instead of 11 to 12: better, still over the limit ([autoland.md](autoland.md), E9). Mirrored (E10), touchdown is 0.2 to 1.3 m off: about 4 m come from INAV's turn onto final and change sides with it; the glide and the ground roll each add 3 to 4 m to the right, whatever the pattern, so that part is the aircraft model.
 - The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
-Next: owner reviews PR-009's fix; a mirrored landing pattern, to find out why every landing drifts to the right.
+Next: owner reviews PR-009's fix; why the Surfwing model pulls to the right in the glide and on the ground.
 
 ## 2026-12-31: a night of 167 flights
 
