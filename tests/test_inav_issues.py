@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
@@ -17,11 +18,18 @@ from bridge.serial_link import reboot_fc
 from harness.autotune import Autotune, AutotuneConfig, ff_of, set_ff
 from harness.autotune import grade as tune_grade
 from harness.fault_grade import merge_losses, swings
+from harness.geofence import (
+    Fence,
+    Geofence,
+    GeofenceConfig,
+    decode_fence,
+)
+from harness.geofence import grade as fence_grade
 from harness.landing_grade import grade_landed
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import ACTIONS, load_mission
 from harness.mission_grade import Row, Wp, grade, route
-from harness.rc_map import NavMode
+from harness.rc_map import FlightMode, NavMode
 from harness.suite import load_suite
 from harness.suite_text import flight_detail
 from tests.test_link_loss import obs
@@ -186,6 +194,73 @@ def test_autotune_grade_shows_the_defect_only_for_both_axes() -> None:
     assert tune_grade(("roll",), before, after).passed
     both = tune_grade(("roll", "pitch"), before, after)
     assert [c.name for c in both.checks if not c.passed] == ["pitch FF changed by"]
+
+
+FENCE = Fence(34.9130632, -83.4605710, 1000.0)
+
+
+def fly_at_fence(mode: str, turns_back: bool, modes: set[int] | None = None) -> Geofence:
+    """Fly north from the centre at 30 m/s; INAV turns the aircraft round at the border, or not."""
+    program = Geofence(GeofenceConfig(mode=mode, heading_deg=0.0), FENCE)
+    north, speed, heading = 0.0, 30.0, 60.0
+    for i in range(400):
+        t = i * 0.5
+        if program.stage == "turn":
+            heading = max(0.0, heading - 10.0)
+        elif turns_back and north > 1050.0:
+            speed = -30.0
+        north += speed * 0.5
+        active = {3} if program.stage == "turn" else modes
+        o = replace(obs(t, heading=heading, modes=active, agl=200.0),
+                    lat_deg=FENCE.lat_deg + north / 111195.0, lon_deg=FENCE.lon_deg)  # fmt: skip
+        cmd = program.step(o, t)
+        if cmd is None:
+            return program
+        if program.stage == "fence":  # hands off: a turn is INAV's own
+            assert (cmd.roll, cmd.pitch, cmd.yaw) == (1500, 1500, 1500)
+            assert cmd.nav is (NavMode.CRUISE if mode == "cruise" else NavMode.ALTHOLD)
+            assert cmd.mode is (FlightMode.ACRO if mode == "althold-only" else FlightMode.ANGLE)
+    raise AssertionError("the program never ended")
+
+
+@pytest.mark.parametrize(("mode", "box"), [("althold", 3), ("althold-only", 3), ("cruise", 53)])
+def test_the_fence_flight_ends_when_it_is_through_or_turned_back(mode: str, box: int) -> None:
+    through = fly_at_fence(mode, turns_back=False, modes={box})
+    back = fly_at_fence(mode, turns_back=True, modes={box})
+    assert not through.invalid_reason and not back.invalid_reason
+    assert through.events[-1][1] == "through the fence"
+    assert back.events[-1][1] == "turned back"
+
+
+def test_the_fence_flight_needs_its_mode_a_fence_and_height() -> None:
+    assert "not in NAV CRUISE" in fly_at_fence("cruise", False, modes={3}).invalid_reason
+    no_fence = Geofence()
+    assert no_fence.step(obs(0.0, agl=200.0), 0.0) is None and no_fence.invalid_reason
+    low = Geofence(fence=FENCE)
+    assert low.step(obs(0.0, agl=90.0), 0.0) is None and "AGL" in low.invalid_reason
+
+
+def test_the_fence_grade_allows_an_overshoot_but_not_a_flight_through() -> None:
+    def track(metres: list[float]) -> list[tuple[float, float, float]]:
+        return [(float(i), FENCE.lat_deg + m / 111195.0, FENCE.lon_deg)
+                for i, m in enumerate(metres)]  # fmt: skip
+
+    assert fence_grade(FENCE, track([500, 950, 1100, 790])).passed
+    assert fence_grade(FENCE, track([500, 900, 790])).passed
+    assert not fence_grade(FENCE, track([500, 1300, 790])).passed
+    through = fence_grade(FENCE, track([500, 1100, 1401]))
+    assert [c.passed for c in through.checks] == [False, False]
+    assert through.facts["crossed_after_s"] == 1.0
+
+
+def test_the_fence_is_read_from_the_fc() -> None:
+    zone = struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 1, 2)
+    vertex = struct.pack("<BBiiI", 0, 0, 349130632, -834605710, 100000)
+    assert decode_fence(zone, vertex) == FENCE
+    with pytest.raises(ValueError, match="no geozone"):
+        decode_fence(b"", b"")  # stock INAV on this board
+    with pytest.raises(ValueError, match="AVOID"):
+        decode_fence(struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 0, 2), vertex)
 
 
 LAPS = [Wp(1, 34.900, -83.46, 80.0, True), Wp(2, 34.910, -83.46, 80.0, True),

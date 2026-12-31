@@ -57,7 +57,18 @@ DEFAULTS = "defaults noreboot"
 # Session control lines in the files; the tool adds its own batch and save.
 SESSION_LINES = frozenset({"save", "batch start", "batch end"})
 COMMANDS = frozenset(
-    {"set", "aux", "serial", "feature", "map", "mmix", "smix", "safehome", "fwapproach"}
+    {
+        "set",
+        "aux",
+        "serial",
+        "feature",
+        "map",
+        "mmix",
+        "smix",
+        "safehome",
+        "fwapproach",
+        "geozone",
+    }
 )
 
 
@@ -128,6 +139,11 @@ def _same_tokens(written: str, listed: str) -> bool:
     return len(got) >= len(w) and all(_same_value(x, y) for x, y in zip(w, got, strict=False))
 
 
+def _key_words(words: Sequence[str]) -> int:
+    """How many words name a table row: ``geozone vertex <zone> <corner>`` has four."""
+    return 4 if words[:2] == ["geozone", "vertex"] else 2
+
+
 def _target(cmd: str) -> str:
     """What a command writes: a setting name, a table row, a feature or the map.
     A later command with the same target overrides an earlier one."""
@@ -136,7 +152,7 @@ def _target(cmd: str) -> str:
         return "set " + cmd[4:].partition("=")[0].strip().lower()
     if words[0] == "map":
         return "map"
-    return " ".join(words[:2])
+    return " ".join(words[: _key_words(words)])
 
 
 def last_writes(commands: Sequence[str]) -> list[str]:
@@ -179,8 +195,10 @@ def check_readback(cli: CliSession, commands: Sequence[str]) -> list[str]:
         elif kind == "map":
             if not any(words[1] in line for line in listing("map")):
                 problems.append(f"map {words[1]} not set")
-        else:  # aux, serial, mmix, smix, safehome, fwapproach: one row each, by index
-            rows = [x for x in listing(kind) if x.split()[:2] == words[:2]]
+        else:  # aux, serial, mmix, smix, safehome, fwapproach, geozone: one row each, by index
+            n = _key_words(words)
+            table = " ".join(words[: n // 2])
+            rows = [x for x in listing(table) if x.split()[:n] == words[:n]]
             if not any(_same_tokens(cmd, row) for row in rows):
                 problems.append(f"{cmd!r} reads back as {rows[0] if rows else 'nothing'!r}")
     return problems

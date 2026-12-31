@@ -55,6 +55,7 @@ from harness import (
     autotune,
     estimate_grade,
     fault_grade,
+    geofence,
     landing_grade,
     link_loss_grade,
     mission_grade,
@@ -85,6 +86,7 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "modes": mode_grade.grade_run,
     "rig": rig_grade.grade_run,
     "autotune": autotune.grade_run,
+    "geofence": geofence.grade_run,
 }
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes

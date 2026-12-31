@@ -1,0 +1,11 @@
+# Variant: a circular geofence of 1000 m around the landing aim point at GE99, action AVOID, for
+# INAV pull request 12432 (TC-115, D-066). Needs an INAV build with geozones: stock INAV leaves
+# them out of boards with 512 KB of flash and refuses these commands, so nothing is saved.
+# No flight before T0 at 200 m gets farther than 704 m from the aim point.
+feature GEOZONE
+# geozone <id> <0 circle> <1 inclusive> <min alt cm, 0 = none> <max alt cm, 0 = none> <0 relative>
+#         <action, 1 = avoid> <vertices>
+geozone 0 0 1 0 0 0 1 2
+# Centre, then the radius in cm.
+geozone vertex 0 0 349130632 -834605710
+geozone vertex 0 1 100000 0

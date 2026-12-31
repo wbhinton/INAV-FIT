@@ -1,0 +1,34 @@
+# INAV pull request 12432 (docs/inav-issues.md, about 20 min): in NAV ALTHOLD a plane ignores its
+# geofence and keeps its heading.
+# Shows the defect: TC-115 FAILs in both ALTHOLD entries and PASSes in NAV CRUISE, which proves
+# that the fence itself works. With the change of the pull request all of them must PASS.
+# Needs a build of INAV with geozones on (D-066): stock INAV has none on this board, so no result
+# of this suite counts for a test case.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + geozone-circle and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12432.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12432"
+run_timeout_s = 600
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0", "--program", "geofence", "--handover-agl", "200"]
+
+[[run]]
+test = "TC-115"
+repeat = 2
+args = ["--fence-mode", "cruise"]
+graders = ["geofence"]
+
+[[run]]
+test = "TC-115"
+repeat = 2
+args = ["--fence-mode", "althold"]
+graders = ["geofence"]
+
+[[run]]
+test = "TC-115"
+repeat = 2
+args = ["--fence-mode", "althold-only"]
+graders = ["geofence"]

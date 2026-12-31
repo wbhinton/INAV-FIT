@@ -128,6 +128,24 @@ def test_safehome_and_fwapproach_read_back() -> None:
     assert no_autoland.exited and not no_autoland.saved
 
 
+def test_a_fence_reads_back_corner_by_corner() -> None:
+    commands = load_cli_file(Path("configs/inav/variants/geozone-circle.txt"))
+    assert len(last_writes(commands)) == 4  # both corners, not just the last
+    fake = FakeCli()
+    fake.tables |= {"geozone": {}, "geozone vertex": {}}
+    cli = session(fake)
+    for cmd in commands:
+        cli.run(cmd)
+    assert check_readback(cli, commands) == []
+    fake.tables["geozone vertex"][0] = "geozone vertex 0 0 0 0"
+    assert len(check_readback(cli, commands)) == 1
+
+    stock = FakeCli()  # INAV on a 512 KB board has no geozones
+    with pytest.raises(CliError):
+        apply_session(session(stock), commands, report=lambda _: None)
+    assert stock.exited and not stock.saved
+
+
 def test_a_variant_overrides_the_baseline_and_still_saves() -> None:
     # The baseline sets nav_rth_allow_landing = NEVER, the variant ALWAYS:
     # only the last write is read back (this failed on the bench, 17 Dec 2026).

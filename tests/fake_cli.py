@@ -6,7 +6,8 @@ the port settings, ``serial <id> ...`` changes one, ``save`` and ``exit``
 reboot (the fake just records which one happened). It also keeps settings
 (``set``/``get``), the ``aux``, ``mmix``, ``smix``, ``safehome`` and
 ``fwapproach`` tables, features and the channel map, and ``defaults
-noreboot`` clears them, for the config tool.
+noreboot`` clears them, for the config tool. A test that adds the tables
+``geozone`` and ``geozone vertex`` gets a build with geozones.
 """
 
 from __future__ import annotations
@@ -103,6 +104,13 @@ class FakeCli:
                 )
             else:
                 self._send("\r\nInvalid name" + PROMPT)
+        elif words[:2] == ["geozone", "vertex"] and "geozone vertex" in self.tables:
+            corners = self.tables["geozone vertex"]
+            if len(words) == 2:
+                self._send("".join(f"\r\n{x}" for x in corners.values()) + PROMPT)
+            else:
+                corners[int(words[2]) * 100 + int(words[3])] = " ".join(words)
+                self._send(PROMPT)
         elif words[0] in self.tables:
             table = self.tables[words[0]]
             if len(words) == 1:

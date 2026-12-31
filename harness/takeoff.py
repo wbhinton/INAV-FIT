@@ -60,6 +60,7 @@ from harness.autotune import (
     set_ff,
     write_gains,
 )
+from harness.geofence import FENCE_MODES, Geofence, GeofenceConfig, read_fence
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import (
     Mission,
@@ -377,18 +378,26 @@ def build_parser() -> argparse.ArgumentParser:
             "mission",
             "modes",
             "autotune",
+            "geofence",
         ),
         default="hold",
         help="step 8: hold the start mode for --test-seconds, E0 slow flight, E0b glide sweep,"
         " TC-101 (RC link cut in cruise; use with --end land), timed RC outages in cruise"
         " (TC-102 to TC-106), fly the --mission in NAV WP (TC-001), or step through every"
-        " flight mode and switch case (TC-108), or swing the sticks in AUTO TUNE (TC-114)",
+        " flight mode and switch case (TC-108), swing the sticks in AUTO TUNE (TC-114), or fly"
+        " straight at a geozone border (TC-115)",
     )
     parser.add_argument(
         "--tune-axes",
         choices=(*AXES, "both"),
         default="both",
         help="autotune: the sticks to swing (TC-114)",
+    )
+    parser.add_argument(
+        "--fence-mode",
+        choices=tuple(FENCE_MODES),
+        default="althold",
+        help="geofence: what is switched on at the border (TC-115)",
     )
     parser.add_argument(
         "--ground-checks",
@@ -723,13 +732,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         axes = AXES if args.tune_axes == "both" else (args.tune_axes,)
         tuning = Autotune(AutotuneConfig(axes=axes))
     tune_log: dict[str, object] = {}
+    fencing = Geofence(GeofenceConfig(mode=args.fence_mode)) if args.program == "geofence" else None
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
     ground = ModeScript(ground_steps()) if args.ground_checks else None
     if ground is not None and args.program != "hold":
         parser.error("--ground-checks ends the run on the runway: leave out --program")
     sequence = RunwaySequence(
         config,
-        program=slow or glide or link_loss or outage or flight or modes or tuning,
+        program=slow or glide or link_loss or outage or flight or modes or tuning or fencing,
         ground=ground,
     )
     mission_problems: list[str] = []
@@ -808,6 +818,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                     return 1
             print("RC link up. Starting the run sequence.")
+            if fencing is not None:
+                fencing.fence = read_fence(link)
+                print(f"The FC's fence: {fencing.fence}")
             gains = read_gains(link) if tuning is not None else b""
             if tuning is not None:
                 write_gains(link, set_ff(gains))
@@ -879,6 +892,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "mission_config": asdict(flight.config) if flight else None,
         "mode_results": [asdict(r) for r in script.results] if script else [],
         "autotune": tune_log or None,
+        "fence": asdict(fencing.fence) if fencing and fencing.fence else None,
+        "fence_mode": args.fence_mode if fencing else None,
         "mode_steps": len(script.steps) if script else 0,
         "mission": (
             {

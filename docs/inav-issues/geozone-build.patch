@@ -1,0 +1,21 @@
+diff --git a/src/main/target/SKYSTARSF722HD/target.h b/src/main/target/SKYSTARSF722HD/target.h
+index d46e2cf16..eaba3cbcb 100644
+--- a/src/main/target/SKYSTARSF722HD/target.h
++++ b/src/main/target/SKYSTARSF722HD/target.h
+@@ -184,3 +184,16 @@
+ #define USE_ESC_SENSOR
+ 
+ #define MAX_PWM_OUTPUT_PORTS    4
++
++// Test build only: geozones on a 512 KB board, with room for a simple fence.
++#define USE_GEOZONE
++#define MAX_GEOZONES_IN_CONFIG 4
++#define MAX_VERTICES_IN_CONFIG 20
++// Room for it: features the bench does not use.
++#undef USE_TELEMETRY_SBUS2
++#undef USE_TELEMETRY_JETIEXBUS
++#undef USE_TELEMETRY_IBUS
++#undef USE_SERIALRX_JETIEXBUS
++#undef USE_TELEMETRY_SRXL
++#undef USE_SERIALRX_FPORT
++#undef USE_VTX_TRAMP

@@ -46,6 +46,7 @@ ABOUT = {
     "TC-112": "Wrong stick or switch values from the radio in cruise",
     "TC-113": "Radio link cut while soaring with the motor stopped: INAV must fly home and land",
     "TC-114": "INAV tuning itself while the sticks swing (AUTO TUNE)",
+    "TC-115": "Flown straight at a geofence: INAV must turn the aircraft back",
     "TC-201": "GPS lost for 30 s in a mission: INAV must return home",
     "TC-202": "GPS position jumps 50 m for 5 s in a mission",
     "TC-203": "GPS position drifts slowly away in a mission",
@@ -143,6 +144,10 @@ def flight_detail(args: Sequence[str]) -> str:
     if last.get("--program") == "autotune":
         axes = last.get("--tune-axes", "both")
         parts.append("roll and pitch together" if axes == "both" else f"{axes} only")
+    if last.get("--program") == "geofence":
+        switched = {"althold": "NAV ALTHOLD with ANGLE", "althold-only": "NAV ALTHOLD alone",
+                    "cruise": "NAV CRUISE"}  # fmt: skip
+        parts.append(switched[last.get("--fence-mode", "althold")])
     if "--mission-stick" in last:
         when, _, us = last["--mission-stick"].partition(":")
         start, _, length = when.partition("+")
