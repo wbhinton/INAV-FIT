@@ -1,10 +1,10 @@
 # INAV issue 12265, fix in pull request 12289 (docs/inav-issues.md, about 10 min): in AUTO TUNE,
 # pitch gets almost no samples while roll is sampling, because all axes share one timer.
-# Shows the defect: the flights with one axis pass, and the flights with both fail on "pitch FF
-# changed by". To prove the fix, fly it again on a build with the pull request: results on such a
+# Shows the defect: count the gain updates in the blackbox log (docs/inav-issues/12265.md). The grade
+# only tells that an axis was tuned at all: both gains reach INAV's maximum, defect or not. To prove the fix, fly it again on a build with the pull request: results on such a
 # build never count for a test case (D-056).
 # The harness sets the starting gains for each flight and puts the old ones back; nothing is saved.
-# FC: baseline + autoland-ge99 + gps-fix-estimation + autotune-switch and the ESP32-S3 receiver.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + autotune-switch + blackbox-log and the ESP32-S3 receiver.
 # X-Plane: GE99 runway 05; leave its window alone during the runs.
 # Run: pixi run suite suites/inav-12265.toml --port COM11 --rx-port COM10
 
