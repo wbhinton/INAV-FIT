@@ -1,0 +1,42 @@
+# Twelve flights of four core tests (about 50 min), to be run several times over: how much the
+# numbers scatter from flight to flight, so that the guessed limits in docs/requirements.md can be
+# replaced with measured ones.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/nominal-flights.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "nominal-flights"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-003"
+repeat = 4
+args = ["--end", "land"]
+graders = ["landing"]
+
+[[run]]
+test = "TC-001"
+repeat = 4
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--end", "land"]
+graders = ["mission"]
+report = ["landing"]
+
+[[run]]
+test = "TC-101"
+repeat = 2
+args = ["--program", "link-loss", "--handover-agl", "60", "--end", "land"]
+graders = ["link-loss"]
+report = ["landing"]
+
+[[run]]
+test = "TC-201"
+repeat = 2
+args = ["--program", "mission", "--mission", "missions/tc001-ge99-box.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@40+30"]
+graders = ["fault"]
+report = ["landing"]

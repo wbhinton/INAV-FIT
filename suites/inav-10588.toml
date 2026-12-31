@@ -1,0 +1,38 @@
+# INAV issue 10588 (docs/inav-issues.md, about 30 min): GPS that comes back for seconds and drops
+# again is said to make the aircraft pitch up and down in RTH and to upset the position estimate.
+# Shows the defect: TC-208 fails on bank, altitude or the way home, or its "pitch swings" in
+# fault-grade.json are well above TC-205's, one long loss at the same place. Developers suspected
+# interference or spoofing in the reporter's flight; the rig can only switch the fix on and off.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-10588.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-10588"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-205"
+repeat = 1
+args = ["--program", "mission", "--mission", "missions/tc205-ge99-far.mission",
+        "--handover-agl", "200", "--end", "land", "--fault", "gps-loss@85+85"]
+graders = ["estimate"]
+report = ["fault", "landing"]
+
+# Six losses of 10 s, 4 s of GPS between them: INAV's failsafe is due 7 s into each.
+[[run]]
+test = "TC-208"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc205-ge99-far.mission",
+        "--fault", "gps-loss@85+10",
+        "--fault", "gps-loss@99+10",
+        "--fault", "gps-loss@113+10",
+        "--fault", "gps-loss@127+10",
+        "--fault", "gps-loss@141+10",
+        "--fault", "gps-loss@155+10",
+        "--handover-agl", "200", "--end", "land"]
+graders = ["fault"]
+report = ["landing"]

@@ -152,6 +152,14 @@ def load_mission(path: Path) -> Mission:
         last = wps[-1]
         wps[-1] = Waypoint(last.number, last.action, last.lat_e7, last.lon_e7, last.alt_cm,
                            last.p1, last.p2, last.p3, FLAG_LAST)  # fmt: skip
+    for w in wps:
+        if w.action == ACTIONS["JUMP"]:
+            before = wps[w.number - 2] if w.number > 1 else None
+            if before is None or not before.is_geo or not 1 <= w.p1 < w.number - 1:
+                raise ValueError(f"{path}: waypoint {w.number}: a JUMP must follow a waypoint with"
+                                 " a position and go back past it")  # fmt: skip
+            if not wps[w.p1 - 1].is_geo:
+                raise ValueError(f"{path}: waypoint {w.number}: JUMP to a record with no position")
     if len(wps) > 15:
         raise ValueError(f"{path}: {len(wps)} waypoints; INAV 10 takes at most 15 by default")
     return Mission(path.stem, tuple(wps))

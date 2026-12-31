@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mission>
+	<!-- TC-009: the TC-001 box flown for six laps: after WP4 a JUMP record (number 5) sends INAV
+	     back to WP1 five times. INAV issue 10275 says it sometimes goes to the waypoint after the
+	     jump's target instead, often only after some laps. -->
+	<version value="2.3-pre8"/>
+	<mwp cx="-83.4593981" cy="34.9144155" home-x="-83.4642865" home-y="34.9093503" zoom="16.025322737570786"/>
+	<missionitem no="1" action="WAYPOINT" lat="34.9096070" lon="-83.4640532" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="2" action="WAYPOINT" lat="34.9113268" lon="-83.4665882" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="3" action="WAYPOINT" lat="34.9196313" lon="-83.4582096" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="4" action="WAYPOINT" lat="34.9179116" lon="-83.4556743" alt="200" parameter1="0" parameter2="0" parameter3="0" flag="0"/>
+	<missionitem no="5" action="JUMP" lat="0" lon="0" alt="0" parameter1="1" parameter2="5" parameter3="0" flag="165"/>
+</mission>

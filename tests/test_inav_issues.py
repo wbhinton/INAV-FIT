@@ -12,13 +12,15 @@ from typing import ClassVar
 import pytest
 
 from bridge import serial_link
+from bridge.faults import FaultSpec
 from bridge.serial_link import reboot_fc
 from harness.autotune import Autotune, AutotuneConfig, ff_of, set_ff
 from harness.autotune import grade as tune_grade
+from harness.fault_grade import merge_losses, swings
 from harness.landing_grade import grade_landed
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import ACTIONS, load_mission
-from harness.mission_grade import Row, Wp, grade
+from harness.mission_grade import Row, Wp, grade, route
 from harness.rc_map import NavMode
 from harness.suite import load_suite
 from harness.suite_text import flight_detail
@@ -184,3 +186,80 @@ def test_autotune_grade_shows_the_defect_only_for_both_axes() -> None:
     assert tune_grade(("roll",), before, after).passed
     both = tune_grade(("roll", "pitch"), before, after)
     assert [c.name for c in both.checks if not c.passed] == ["pitch FF changed by"]
+
+
+LAPS = [Wp(1, 34.900, -83.46, 80.0, True), Wp(2, 34.910, -83.46, 80.0, True),
+        Wp(3, 34.910, -83.45, 80.0, True, jump=(1, 2))]  # fmt: skip
+
+
+def lap_checks(order: list[int], passed_at: dict[int, float] | None = None) -> dict[str, bool]:
+    """Checks of a flight that has each waypoint of ``order`` active for 10 s and gets to it,
+    or stays ``passed_at`` degrees of latitude short of it."""
+    rows = [Row(0.0, "arm", "", 34.9, -83.46, 819.0, 0.0, 0.0, -1, False)]
+    by_number = {w.number: w for w in LAPS}
+    for i, n in enumerate(order):
+        w = by_number[n]
+        short = (passed_at or {}).get(i, 0.0)
+        rows.append(Row(10.0 * i, "test", "mission", w.lat + short, w.lon, 899.0, 80.0, 0.0, n,
+                        False))  # fmt: skip
+        rows.append(replace(rows[-1], t_s=10.0 * i + 5, wp_number=4))  # the JUMP record itself
+    checks, _ = grade(rows, LAPS, {"mission_finished_s": 200.0})
+    return {c.name: c.passed for c in checks}
+
+
+def test_the_laps_mission_is_the_box_with_a_jump() -> None:
+    box = load_mission(Path("missions/tc001-ge99-box.mission"))
+    laps = load_mission(Path("missions/tc009-ge99-laps.mission"))
+    assert laps.waypoints[:4] == box.waypoints[:4]
+    jump = laps.waypoints[4]
+    assert (jump.action, jump.p1, jump.p2, len(laps.waypoints)) == (ACTIONS["JUMP"], 1, 5, 5)
+
+
+def test_route_follows_the_jumps() -> None:
+    assert route(LAPS) == [1, 2, 3] * 3
+    assert route([replace(w, jump=None) for w in LAPS]) == [1, 2, 3]
+    inner = [LAPS[0], replace(LAPS[1], jump=(1, 1)), replace(LAPS[2], jump=(1, 1))]
+    assert route(inner) == [1, 2, 1, 2, 3, 1, 2, 1, 2, 3]
+    with pytest.raises(ValueError):
+        route([replace(LAPS[2], jump=(1, -1))])
+
+
+def test_a_jump_to_the_wrong_waypoint_fails() -> None:
+    order, near = "waypoints flown in order", "farthest any waypoint was passed (m)"
+    good = lap_checks([1, 2, 3] * 3)
+    assert good[order] and good[near]
+    skipped = lap_checks([1, 2, 3, 2, 3, 1, 2, 3])
+    assert not skipped[order]
+    # Waypoint 1 active for a moment only, 1.1 km away: the order alone looks right.
+    dropped = lap_checks([1, 2, 3] * 3, {3: 0.01})
+    assert dropped[order] and not dropped[near]
+
+
+@pytest.mark.parametrize("jump", ['parameter1="4"', 'parameter1="9"', 'parameter1="0"'])
+def test_a_jump_that_makes_no_lap_is_refused(tmp_path: Path, jump: str) -> None:
+    text = Path("missions/tc009-ge99-laps.mission").read_text(encoding="utf-8")
+    head, tail = text.split('action="JUMP"')
+    bad = tmp_path / "bad.mission"
+    bad.write_text(head + 'action="JUMP"' + tail.replace('parameter1="1"', jump), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_mission(bad)
+
+
+def test_short_gps_losses_count_as_one() -> None:
+    six = [FaultSpec("gps-loss", 85.0 + 14 * i, 10.0) for i in range(6)]
+    assert merge_losses(six, 30.0) == [FaultSpec("gps-loss", 85.0, 80.0)]
+    assert merge_losses(six, 4.0) == six
+    other = [FaultSpec("gps-loss", 10.0, 5.0), FaultSpec("gps-timeout", 16.0, 5.0)]
+    assert merge_losses(other, 30.0) == other
+
+
+def test_pitch_swings() -> None:
+    assert swings([], 10.0) == 0
+    assert swings([0, 5, 0, 5, 0], 10.0) == 0
+    assert swings([0, 12, 0, 12, 0], 10.0) == 3
+    assert swings([0, -12, 0, -12, -3], 10.0) == 2
+
+
+def test_repeated_gps_losses_are_described_once() -> None:
+    args = [a for i in range(6) for a in ("--fault", f"gps-loss@{85 + 14 * i}+10")]
+    assert flight_detail(args) == "no GPS fix 6 times for 10 s, 4 s apart"

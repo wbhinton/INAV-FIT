@@ -1,0 +1,22 @@
+# INAV issue 10275 (docs/inav-issues.md, about 40 min): on a mission that repeats, a JUMP sometimes
+# leads to the waypoint after its target. Pilots saw it on 7.1.2 and 8.0, some only after several laps.
+# Shows the defect: TC-009 fails on "waypoints flown in order" or on "farthest any waypoint was
+# passed". It comes and goes, so a clean result only says how many jumps went right: 5 per flight.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-10275.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-10275"
+run_timeout_s = 900
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-009"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc009-ge99-laps.mission",
+        "--mission-start", "aligned", "--handover-agl", "200", "--mission-timeout", "720",
+        "--max-seconds", "880"]
+graders = ["mission"]

@@ -141,6 +141,38 @@ class Row:
     faults: frozenset[str] = frozenset()  # kinds on in the frame sent
 
 
+def merge_losses(faults: Sequence[FaultSpec], gap_s: float) -> list[FaultSpec]:
+    """GPS losses with less than ``gap_s`` between them count as one (TC-208).
+
+    INAV has one answer to them all: it goes home at the first and must stay there."""
+    out: list[FaultSpec] = []
+    for f in sorted(faults, key=lambda f: f.start_s):
+        last = out[-1] if out else None
+        if (
+            last is not None
+            and f.kind == last.kind == "gps-loss"
+            and f.start_s - (last.start_s + last.duration_s) < gap_s
+        ):
+            end = max(last.start_s + last.duration_s, f.start_s + f.duration_s)
+            out[-1] = FaultSpec("gps-loss", last.start_s, end - last.start_s)
+        else:
+            out.append(f)
+    return out
+
+
+def swings(values: Sequence[float], size: float) -> int:
+    """How often the values turned round after moving at least ``size``."""
+    count, direction = 0, 0
+    low = high = values[0] if values else 0.0
+    for v in values:
+        low, high = min(low, v), max(high, v)
+        if direction >= 0 and high - v >= size:
+            count, direction, low = count + (direction > 0), -1, v
+        elif direction <= 0 and v - low >= size:
+            count, direction, high = count + (direction < 0), 1, v
+    return count
+
+
 def _window(rows: Sequence[Row], start: float, end: float) -> list[Row]:
     return [r for r in rows if start <= r.t_s <= end]
 
@@ -203,7 +235,7 @@ def grade(
         loss = max((ref - r.elevation_m for r in span), default=0.0)
         add(f"{j.name}: altitude lost (m)", loss, f"<= {env.jam_alt_loss_m:.0f}",
             loss <= env.jam_alt_loss_m)  # fmt: skip
-    for f in faults:
+    for f in merge_losses(faults, env.after_s):
         start, stop = f.start_s, f.start_s + f.duration_s
         tag = f.name
         if end_t < start:
@@ -244,6 +276,12 @@ def grade(
             drift = max((abs(r.elevation_m - ref) for r in during), default=0.0)
             add(f"{tag}: altitude change with the fault on (m)", drift, f"<= {env.gps_alt_m:.0f}",
                 drift <= env.gps_alt_m)  # fmt: skip
+            facts[f"{tag}: pitch range (deg)"] = max(
+                (r.pitch_deg for r in during), default=0.0
+            ) - min((r.pitch_deg for r in during), default=0.0)
+            facts[f"{tag}: pitch swings of 10 deg or more"] = float(
+                swings([r.pitch_deg for r in during], 10.0)
+            )
             states = sorted({r.nav_state for r in during if r.nav_state >= 0})
             facts[f"{tag}: nav states seen"] = float(len(states))
             facts[f"{tag}: failsafe seen"] = float(any("FAILSAFE" in r.modes for r in during))

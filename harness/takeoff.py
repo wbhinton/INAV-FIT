@@ -303,16 +303,20 @@ def parse_stick(text: str) -> tuple[float, float, float]:
 
 
 def mission_config(
-    start: str, faults: Sequence[FaultSpec], stick: tuple[float, float, float] | None = None
+    start: str,
+    faults: Sequence[FaultSpec],
+    stick: tuple[float, float, float] | None = None,
+    timeout_s: float = 300.0,
 ) -> MissionConfig:
     """The mission program's limits for this fault schedule."""
     if not faults:
-        return MissionConfig(start=start, stick=stick)
+        return MissionConfig(start=start, stick=stick, mission_timeout_s=timeout_s)
     last = max(f.start_s + f.duration_s for f in faults)
     endless = any(f.endless for f in faults)
     return MissionConfig(
-        start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless, stick=stick
-    )
+        start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless, stick=stick,
+        mission_timeout_s=timeout_s,
+    )  # fmt: skip
 
 
 def keep_link(rx: RxLink) -> None:
@@ -419,6 +423,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="now",
         help="start NAV WP at T0 (now), once the loiter heads for waypoint 1 (aligned, TC-001),"
         " or at T0 with waypoint 1 well off the heading, else INVALID (turning, TC-005)",
+    )
+    parser.add_argument(
+        "--mission-timeout",
+        type=float,
+        default=300.0,
+        help="mission: give up this long after its start; a mission with laps needs more (TC-009)",
     )
     parser.add_argument(
         "--mission-stick",
@@ -705,7 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.program == "mission" and mission is not None:
         first = mission.geo()[0]
         flight = MissionFlight(
-            mission_config(args.mission_start, faults, args.mission_stick),
+            mission_config(args.mission_start, faults, args.mission_stick, args.mission_timeout),
             (first.lat_deg, first.lon_deg),
         )
     tuning: Autotune | None = None
@@ -884,6 +894,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "alt_m": w.alt_cm / 100.0,
                         "relative": w.alt_relative,
                         "geo": w.is_geo,
+                        "p1": w.p1,
+                        "p2": w.p2,
                     }
                     for w in mission.waypoints
                 ],

@@ -31,6 +31,7 @@ ABOUT = {
     "TC-006": "The TC-001 mission with a camera command after a corner, no fault",
     "TC-007": "Flight controller restarted with the simulator already waiting, no flight",
     "TC-008": "Automatic landing with a separate height set for circling above home, no fault",
+    "TC-009": "A mission that flies the same four waypoints for six laps, no fault",
     "TC-101": "Radio link cut in cruise and never restored: INAV must fly home and land",
     "TC-102": "Radio link lost for 8 s, then handed back to the pilot",
     "TC-103": "Radio outages of different lengths: failsafe only on the long ones",
@@ -52,6 +53,7 @@ ABOUT = {
     "TC-205": "GPS lost far from home: the way back is flown on INAV's own estimate",
     "TC-206": "GPS lost for good: INAV must fly home and land without it",
     "TC-207": "GPS lost for 30 s in a mission while the pilot moves the roll stick",
+    "TC-208": "GPS dropping out again and again on the way out and home",
     "TC-301": "Airspeed reading frozen in a climb",
     "TC-302": "Airspeed sensor failed for 30 s in a loiter",
     "TC-303": "Airspeed reading drops to zero, as with icing, in a loiter",
@@ -122,8 +124,15 @@ def flight_detail(args: Sequence[str]) -> str:
             parts.append(f"{count} outages of {ms} ms, {gap} ms apart")
         else:
             parts.append(f"{ms} ms outage")
+    losses = [v for o, v in pairwise(args) if o == "--fault" and v.startswith("gps-loss@")]
+    if len(losses) > 1:
+        first, second = parse_fault(losses[0]), parse_fault(losses[1])
+        pause = second.start_s - first.start_s - first.duration_s
+        parts.append(
+            f"no GPS fix {len(losses)} times for {first.duration_s:g} s, {pause:g} s apart"
+        )
     for option, value in pairwise(args):
-        if option == "--fault":
+        if option == "--fault" and not (len(losses) > 1 and value in losses):
             fault = parse_fault(value)
             parts.append(f"{_SENSOR[fault.kind](fault)} "
                          + _timing(fault.start_s, fault.duration_s))  # fmt: skip

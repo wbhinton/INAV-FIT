@@ -22,6 +22,11 @@ a sensor fault on, and ``recovery_s`` after one, are left out too: the fault
 graders judge those (TC-201, TC-202). Relative waypoint altitudes are taken
 above the truth elevation at arming, which is where INAV sets home.
 
+A mission with a JUMP record (TC-009) must visit the waypoints in the order the
+jumps give, lap after lap, and come within ``pass_m`` of each one before INAV
+turns to the next: a waypoint INAV drops at once is a failure even if it was
+the active one for a moment. The leg a jump flies is judged like the others.
+
 Pure functions plus a small CLI: ``pixi run grade-mission runs/takeoff-...``.
 """
 
@@ -40,7 +45,8 @@ from pathlib import Path
 from harness.landing_grade import Check
 from harness.mission import ACTIONS
 
-__all__ = ["Envelope", "Grade", "Row", "Wp", "grade", "grade_run", "load_run", "main"]
+__all__ = ["Envelope", "Grade", "Row", "Wp", "grade", "grade_run", "load_run", "main",
+           "route", "visits"]  # fmt: skip
 
 EARTH_RADIUS_M = 6371000.0
 
@@ -57,6 +63,7 @@ class Envelope:
     overshoot_m: float = 60.0  # past a corner with a camera record (44 m at most without one)
     min_leg_m: float = 400.0  # shorter legs are all turn (150 m radius at each end)
     loiter_join_m: float = 600.0  # INAV leaves the last leg here to join its loiter
+    pass_m: float = 250.0  # TC-009 (guess): INAV turns 185 m before a 90 deg corner
 
 
 CAMERA_ACTIONS = (ACTIONS["SET_POI"], ACTIONS["SET_HEAD"])
@@ -70,6 +77,7 @@ class Wp:
     alt_m: float
     relative: bool
     camera_next: bool = False  # a SET_POI or SET_HEAD record follows (TC-006)
+    jump: tuple[int, int] | None = None  # a JUMP record follows: to waypoint, repeats (TC-009)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +118,39 @@ def along_cross(a: Wp, b: Wp, lat: float, lon: float) -> tuple[float, float]:
     return along, cross
 
 
+def route(wps: Sequence[Wp]) -> list[int]:
+    """The waypoint numbers in the order INAV should fly them, jumps included."""
+    if any(w.jump is not None and w.jump[1] < 0 for w in wps):
+        raise ValueError("a mission that jumps for ever never finishes")
+    index = {w.number: i for i, w in enumerate(wps)}
+    left = {w.number: w.jump[1] for w in wps if w.jump is not None}
+    out: list[int] = []
+    i = 0
+    while i < len(wps):
+        w = wps[i]
+        out.append(w.number)
+        i += 1
+        if w.jump is not None:
+            if left[w.number] > 0:
+                left[w.number] -= 1
+                i = index[w.jump[0]]
+            else:
+                left[w.number] = w.jump[1]  # INAV resets the counter for an outer loop
+    return out
+
+
+def visits(flying: Sequence[Row], numbers: Sequence[int]) -> list[list[Row]]:
+    """The rows split where INAV turns to another waypoint; other records are left out."""
+    out: list[list[Row]] = []
+    for r in flying:
+        if r.wp_number not in numbers:
+            continue
+        if not out or out[-1][-1].wp_number != r.wp_number:
+            out.append([])
+        out[-1].append(r)
+    return out
+
+
 def grade(
     rows: Sequence[Row], wps: Sequence[Wp], metrics: dict[str, float], env: Envelope | None = None
 ) -> tuple[list[Check], dict[str, float]]:
@@ -127,14 +168,25 @@ def grade(
     facts["home_elevation_m"] = home_m
     flying = [r for r in rows if r.phase == "test" and r.stage == "mission"]
 
-    order: list[int] = []
-    for r in flying:
-        if r.wp_number > 0 and (not order or order[-1] != r.wp_number):
-            order.append(r.wp_number)
-    expected = [w.number for w in wps]
-    order = [n for n in order if n in expected]  # INAV also reports SET_POI and SET_HEAD records
+    by_number = {w.number: w for w in wps}
+    # INAV also reports SET_POI, SET_HEAD and JUMP records: visits() leaves them out.
+    flown = visits(flying, list(by_number))
+    order = [v[0].wp_number for v in flown]
+    expected = route(wps)
+    jumps = [(w, by_number[w.jump[0]]) for w in wps if w.jump is not None]
     in_order = order == expected[: len(order)] and len(order) == len(expected)
-    add("waypoints flown in order", float(len(order)), f"{expected}", in_order)
+    limit = f"{len(expected)} in {len(jumps)} jump loop(s)" if jumps else f"{expected}"
+    add("waypoints flown in order", float(len(order)), limit, in_order)
+    if jumps:
+        wrong = next((i for i, (a, b) in enumerate(zip(order, expected, strict=False)) if a != b),
+                     min(len(order), len(expected)))  # fmt: skip
+        facts["waypoints_right"] = float(wrong)
+        closest = [min(_distance(r, by_number[v[0].wp_number]) for r in v) for v in flown]
+        far = max(closest, default=math.inf)
+        add("farthest any waypoint was passed (m)", far, f"<= {env.pass_m:.0f}",
+            far <= env.pass_m)  # fmt: skip
+        for i, d in enumerate(closest, 1):
+            facts[f"visit_{i}_wp{flown[i - 1][0].wp_number}_m"] = d
 
     fault_end = [r.t_s for r in rows if r.faulted]
     last_fault = max(fault_end) if fault_end else -math.inf
@@ -144,9 +196,18 @@ def grade(
 
     worst_cross = 0.0
     worst_alt = 0.0
-    for a, b in pairwise(wps):
+    for a, b in [*pairwise(wps), *jumps]:
         target = b.alt_m + (home_m if b.relative else 0.0)
-        on_leg = [r for r in flying if r.wp_number == b.number and clean(r)]
+        if jumps:  # the same waypoint is reached from more than one side
+            on_leg = [
+                r
+                for before, v in pairwise(flown)
+                if (before[0].wp_number, v[0].wp_number) == (a.number, b.number)
+                for r in v
+                if clean(r)
+            ]
+        else:
+            on_leg = [r for r in flying if r.wp_number == b.number and clean(r)]
         judged = 0
         leg_cross = 0.0
         for r in on_leg:
@@ -188,6 +249,11 @@ def load_run(run: Path) -> tuple[list[Row], list[Wp], dict[str, float]]:
     metrics: dict[str, float] = dict(summary.get("metrics", {}))
     records = (summary.get("mission") or {}).get("waypoints", [])
     before_camera = {int(w["number"]) - 1 for w in records if w.get("action") in CAMERA_ACTIONS}
+    jump_after = {
+        int(w["number"]) - 1: (int(w["p1"]), int(w["p2"]))
+        for w in records
+        if w.get("action") == ACTIONS["JUMP"]
+    }
     wps = [
         Wp(
             int(w["number"]),
@@ -196,6 +262,7 @@ def load_run(run: Path) -> tuple[list[Row], list[Wp], dict[str, float]]:
             float(w["alt_m"]),
             bool(w["relative"]),
             int(w["number"]) in before_camera,
+            jump_after.get(int(w["number"])),
         )
         for w in records
         if w.get("geo", True)

@@ -11,6 +11,8 @@ INAV's open issues and pull requests that fit the rig, each with a suite. Picked
 | [#11117](https://github.com/iNavFlight/inav/issues/11117) | A value in `nav_rth_home_altitude` keeps autoland from landing | `inav-11117` | TC-008 | FAIL on "landed and disarmed by INAV" | `rth-home-altitude` | 30 Dec 2026: [not reproduced](inav-issues/11117.md) |
 | [#12265](https://github.com/iNavFlight/inav/issues/12265), fix in [#12289](https://github.com/iNavFlight/inav/pull/12289) | AUTO TUNE: pitch learns almost nothing while roll is tuning | `inav-12265` | TC-114 | Fewer pitch updates in the blackbox log when both sticks move. The verdict alone cannot show it: gains end at INAV's maximum | `autotune-switch` | 30 Dec 2026: [**confirmed**, milder than described](inav-issues/12265.md); the fix works |
 | [#11751](https://github.com/iNavFlight/inav/issues/11751) | Autoland touches down about 50 m past the landing point, without an airspeed sensor | `inav-11751` | TC-003 | A longer `touchdown past aim point` than with a sensor | `pitot-none` | 30 Dec 2026: [long touchdowns seen](inav-issues/11751.md), sensor makes no difference |
+| [#10275](https://github.com/iNavFlight/inav/issues/10275) | On a mission with laps, a jump sometimes leads to the waypoint after its target | `inav-10275` | TC-009 | FAIL on the order of waypoints or on how near each was passed. It comes and goes: 5 jumps per flight | none | not yet |
+| [#10588](https://github.com/iNavFlight/inav/issues/10588) | GPS that comes and goes makes the aircraft pitch up and down on the way home | `inav-10588` | TC-208, against TC-205 | FAIL on bank, altitude or the way home, or many more pitch swings than with one long loss | none | not yet |
 
 All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`, ESP32-S3 receiver) plus the variant named above. Each suite file says what it compares and how long it takes.
 
@@ -31,3 +33,5 @@ All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`,
 | Crash reports from a single flight | Nothing to repeat |
 | [#12323](https://github.com/iNavFlight/inav/pull/12323) and [#12324](https://github.com/iNavFlight/inav/pull/12324) (drafts) | They speed up the simulator link. Not a defect, but they may lift our limit of about 100 commands per second: look again when they are ready |
 | [#12054](https://github.com/iNavFlight/inav/pull/12054), [#11644](https://github.com/iNavFlight/inav/issues/11644) | Flight detection without GPS, close to PR-007: look again after PR-007 is posted |
+| [#12333](https://github.com/iNavFlight/inav/pull/12333), a fix | Nose stays off level in ANGLE after a throttle change: testable, but needs a new flight program and a build with the fix |
+| [#12391](https://github.com/iNavFlight/inav/pull/12391), [#12394](https://github.com/iNavFlight/inav/pull/12394) | Geozones are not in the Skystars' firmware: INAV leaves them out on boards with 512 KB of flash |
