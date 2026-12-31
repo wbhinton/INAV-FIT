@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Found by someone else: [INAV #12410](https://github.com/iNavFlight/inav/issues/12410). Confirmed here on a real FC, 3 of 3 freezes on rc2. Our fix flown on 30 Dec 2026: 3 of 3 flights without a freeze. Waiting for the owner's review; the fix is not posted |
+| Status | Found by someone else: [INAV #12410](https://github.com/iNavFlight/inav/issues/12410). Confirmed here on a real FC, 3 of 3 freezes on rc2. Our fix flown on 30 Dec 2026: 3 of 3 flights without a freeze. Someone else opened a fix at INAV on 31 Dec, [#12428](https://github.com/iNavFlight/inav/pull/12428); it passes the same five flights (below). Recommended: do not post ours. The owner decides |
 | Firmware | Defect: INAV 10.0.0-rc2 (`f1cd5c6f`). Fix: one commit on `maintenance-10.x` at `2ab7f3ec6` |
 | Needs | `inav_allow_gps_fix_estimation = ON` (off by default), a waypoint mission, a healthy RC link |
 | Tests | TC-207, against TC-201 |
@@ -47,6 +47,42 @@ In the last flight the failsafe let go at 12.0 s, but INAV stayed in an ordinary
 These runs are on a patched build, so they do not count for TC-207 (D-056).
 
 **Unit tests:** six new ones in `flight_failsafe_gps_estimation_unittest.cc`. Without the fix three fail, with it all pass. 590 tests pass in all; the CAN and DroneCAN test programs do not compile on this PC. SKYSTARSF722HDPRO and NEXUSX build without warnings.
+
+## The fix open at INAV: #12428
+
+[#12428](https://github.com/iNavFlight/inav/pull/12428), by the INAV contributor XinyiLiu577086410, a draft on 31 Dec 2026. It has the same condition as ours, no RTH while the pilot moves the sticks, and adds the two things we left out: the 7 s timer restarts after a pilot takeover, and a lost RC link or the FAILSAFE switch goes before the GPS check. It has seven unit tests, which pass here. With `failsafe_stick_threshold = 0` it behaves like ours: no freeze, and no RTH on GPS loss while the RC link is good (from its source and one of its unit tests).
+
+Flown on 31 Dec 2026: build `22a95569c`, the head of the pull request, on INAV `21ef277`; settings `configs/applied/2026-12-31-skystarsf722hdpro-10.txt`; harness commit `b4d4f02`; suite `inav-12410-pr12428-20261231-074800`; calm air. The same five flights as above.
+
+| Run | Sticks | Failsafe RTH starts | Frames unanswered | Outcome |
+| --- | --- | --- | --- | --- |
+| `takeoff-20261231-075021` | roll +150 us from 5 to 15 s | 15.1 s | 0 of 6602 | PASS |
+| `takeoff-20261231-075242` | the same | 15.1 s | 0 of 6522 | PASS |
+| `takeoff-20261231-075502` | the same | 15.1 s | 0 of 6521 | PASS |
+| `takeoff-20261231-075707` | centred | 7.3 s | 0 of 5720 | PASS |
+| `takeoff-20261231-075915` | roll +150 us from 12 to 15 s, after the RTH has started | 7.3 s, ended at 12.1 s by the stick, again at 19.1 s | 0 of 5922 | PASS |
+
+Not flown: its new order of RC loss before GPS loss. These runs do not count for TC-207 either (D-056).
+
+### Comment for #12428
+
+Status: draft, not posted (D-055).
+
+> I flew this on real hardware: SKYSTARSF722HDPRO (STM32F722), your commit `22a95569c`, fixed wing, simulated sensors over `MSP_SIMULATOR` from X-Plane 12, RC over CRSF. **No freeze in five flights**, and the FC answered every simulator frame.
+>
+> The same waypoint mission each time, `inav_allow_gps_fix_estimation = ON`, GPS lost for 30 s, RC link healthy, `failsafe_stick_threshold` at its default of 50:
+>
+> | Sticks | Flights | Result |
+> |---|---|---|
+> | Roll held 150 us off centre from 5 to 15 s into the loss | 3 | Keeps running, failsafe RTH starts at 15.1 s, when the stick is released |
+> | Centred | 1 | Failsafe RTH at 7.3 s |
+> | Roll moved at 12 s, after the RTH has started | 1 | Failsafe ends at once, starts again at 19.1 s, 7 s later |
+>
+> On stock 10.0.0-rc2 the first case froze the same board 3 times out of 3 (my comment in #12410).
+>
+> In the last flight INAV stayed in an ordinary RTH after the takeover, because the NAV WP switch was still on.
+>
+> Your unit tests pass here too, 7 of 7. Not flown: RC loss or the FAILSAFE switch during the GPS loss, `failsafe_stick_threshold = 0`, and your base commit without the change.
 
 ## Limits
 

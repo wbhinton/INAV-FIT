@@ -1,5 +1,7 @@
 # Pull request for INAV: draft, not posted
 
+**31 Dec 2026: probably not needed.** Someone else opened [#12428](https://github.com/iNavFlight/inav/pull/12428) for the same bug, and it passes our flights. The comment for it is in [PR-008](PR-008-gps-failsafe-freezes-fc.md#comment-for-12428).
+
 For [PR-008](PR-008-gps-failsafe-freezes-fc.md). Nothing goes to INAV or to the owner's fork before the owner has reviewed it ([walkthrough](PR-008-walkthrough.md)). One commit, `20310d27a`, on `maintenance-10.x` at `2ab7f3ec6`.
 
 **Title:** Failsafe: don't start the GPS estimation RTH while the sticks move

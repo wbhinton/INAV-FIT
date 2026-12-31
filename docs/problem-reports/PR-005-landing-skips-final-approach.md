@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open in INAV. Our fix works in the 7 flights that needed it (26 Dec 2026, below); reviewed by the owner on 30 Dec 2026 and open at INAV as [#12416](https://github.com/iNavFlight/inav/pull/12416) since then (D-055). Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
+| Status | Open in INAV. Our fix works in the 7 flights that needed it (26 Dec 2026, below); reviewed by the owner on 30 Dec 2026 and open at INAV as [#12416](https://github.com/iNavFlight/inav/pull/12416) since then (D-055). Flown again on 31 Dec, on rc2: 4 of 4 landings fly the base leg (below). Cause found by reading the source and replaying it over logged flights; shown without any fault on 24 Dec 2026. Two ways to skip the point: the defect INAV fixed in #12176, and a second one, described below, that is still there in a build with that fix (nightly 20261223.554, `9af67f8`). With that build, `nav_fw_wp_turn_max_lead_time` 4000 cured it in 3 of 3 landings and 6000 missed in 3 of 3 |
 | Found | 23 and 24 Dec 2026, TC-205 and TC-206 (`takeoff-20261223-194313`, `takeoff-20261224-065126`, `takeoff-20261223-175444`) |
 | Where | INAV 10.0.0-rc2 (`f1cd5c6f`, the firmware on the FC): `navigation.c` (`NAV_STATE_FW_LANDING_APPROACH`, `isWaypointReached`, `setLandWaypoint`), `navigation_fixedwing.c` (`calculateVirtualPositionTarget_FW`) |
 | Effect | INAV lands by itself 50 to 155 m beside the runway, with a good position and no warning |
@@ -218,6 +218,17 @@ INAV nightly 20261223.554 (`9af67f8`, contains #12176), same configuration and w
 
   In both 4000 repeats INAV disarmed just before the harness counted the aircraft as stopped, so `grade-landing` failed them on the stop alone (harness fault, not INAV's).
 - The nightly is about 300 commits newer than rc2 and differs in other ways too (more bank against wind in turns and loiters, airspeed-based PID scaling on by default), so the loiter exits are not the same as on rc2.
+
+## Flown on rc2 with only this change, 31 Dec 2026
+
+TC-101 in calm air on rc2 plus the commit of #12416 (build `aefd0988e`; it applies without conflicts). INAV's log shows the base leg flown for 7.7 s in 4 of 4 landings.
+
+| | Landings | Touchdown past the landing point | Beside the centreline |
+| --- | --- | --- | --- |
+| rc2, night of 30 Dec | 8 | 266 to 272 m | 8.5 to 10.1 m |
+| rc2 with #12416 | 4 | 122 to 127 m | 11.2 to 11.8 m |
+
+The landings are shorter, but not nearer to the centreline: that steady offset is a separate open question. The eight landings of the night have no INAV log, so their skipped base leg is inferred from the logged long landing in [inav-issues/11751.md](../inav-issues/11751.md). These runs are on a patched build and do not count for TC-101 (D-056).
 
 ## Limits
 

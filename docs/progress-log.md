@@ -2,6 +2,15 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-31: INAV's fix for the freeze and our #12416, flown
+
+- **[#12428](https://github.com/iNavFlight/inav/pull/12428), someone else's fix for #12410: 5 of 5 flights without a freeze** on its own build, the same behaviour as our PR-008. Recommended: do not open PR-008, post the result there instead ([comment](problem-reports/PR-008-gps-failsafe-freezes-fc.md#comment-for-12428)).
+- **[#12416](https://github.com/iNavFlight/inav/pull/12416) on rc2: 4 of 4 radio-loss landings fly the base leg and touch down at 122 to 127 m**, against 266 to 272 m in all eight of the night. They are still 11 to 12 m beside the centreline. [PR-005](problem-reports/PR-005-landing-skips-final-approach.md), [#11751](inav-issues/11751.md).
+- **PR-009 repeated on the idle bench:** 55 to 492 telemetry frames per second at 07:43, 71.6 min after the restart.
+- The FC is back on its own rc2 and settings, from a full copy of its flash; only gyro calibration values differ.
+
+Next: owner posts the #12428 and #11751 comments, decides on PR-008 and the proposed limits; look for the steady offset from the centreline; build and test a fix for PR-009.
+
 ## 2026-12-31: a night of 167 flights
 
 Unattended from 21:36 to 06:31 on stock rc2, with settings changed per group: **137 PASS, 27 FAIL, 3 INVALID**. One stop of two minutes at 00:26, when a health check of ours got no reply from the ESP32-S3; cause below.
@@ -14,8 +23,6 @@ Unattended from 21:36 to 06:31 on stock rc2, with settings changed per group: **
 - **New: [PR-009](problem-reports/PR-009-crsf-telemetry-floods.md)**, CRSF telemetry at 500 frames per second from 71.6 min after power-up.
 - **Measured scatter of 48 nominal flights, with proposed limits:** [spike](spikes/2026-12-31-nominal-scatter.md). Waiting for the owner; no limit has changed.
 - The FC is on its plain test setup; only gyro calibration values differ from the evening's copy.
-
-Next: owner reviews PR-008 and the proposed limits; fly TC-101 on a build with #12416 (the long landings should go away); look for the steady offset from the centreline.
 
 ## 2026-12-30: PR-004 confirmed on a second board
 
