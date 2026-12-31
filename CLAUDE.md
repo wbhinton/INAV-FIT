@@ -138,4 +138,5 @@ Flown 25 Dec 2026 on the test setup above: TC-107, TC-108, TC-501, TC-204 and TC
 G1 met (21 Dec 2026): TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each passed 5 of 5 unattended on the current FC configuration (suites `g1` and `g1-refly`). TC-101's bank check ends at the failsafe hold above home (D-042). Landing tuning is paused. Reflown on the current baseline on 27 Dec (suite `g1-regression`): TC-000, TC-001 and TC-002 5 of 5, TC-202 3 of 3; TC-201 4 of 5 as graded that day, 5 of 5 with the bank check ending at the hold (D-058).
 
 Open items:
-- Replace the guessed envelope numbers in `docs/requirements.md` with values from nominal flights.
+- Replace the guessed envelope numbers in `docs/requirements.md`: measured on 31 Dec, limits proposed in `docs/spikes/2026-12-31-nominal-scatter.md`, waiting for the owner.
+- Restart the FC at least once an hour in long runs: its CRSF telemetry floods after 71.6 min (PR-009), and the ESP32-S3 then loses replies. Restart it after TC-401 too.

@@ -2,6 +2,21 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2026-12-31: a night of 167 flights
+
+Unattended from 21:36 to 06:31 on stock rc2, with settings changed per group: **137 PASS, 27 FAIL, 3 INVALID**. One stop of two minutes at 00:26, when a health check of ours got no reply from the ESP32-S3; cause below.
+
+- **Failures, all known:** TC-113 4 of 4 (INAV #12329, fixed after rc2), TC-203 3 of 3 (bank 55 deg, PR-002), TC-206 3 of 3 (no disarm, PR-007), TC-401 1 of 1 valid (13 deg), TC-003 16 of 16 (6.0 to 10.7 m off the centreline, limit 5).
+- **Invalid:** TC-401 once and TC-402 twice, bank over 30 deg after liftoff, all right after the gyro drift flight. Probably the FC still carried an error from it: not checked. The suite `imu` needs a restart of the FC after TC-401. TC-402 has no result from this night.
+- **The whole fault catalogue passes otherwise on the current baseline:** 61 of 61 radio tests (TC-102 to TC-106, TC-109 to TC-112), TC-004, TC-107, TC-108, TC-204, TC-205, TC-302, TC-303 on both pitot setups, TC-501, TC-601.
+- **INAV issues:** [#10275](inav-issues/10275.md) (15 jumps) and [#10588](inav-issues/10588.md) not reproduced; #11117 not reproduced in five flights now; #12329 real in five of five on rc2.
+- **#11751 explained, for our setup:** the final's target line starts at the aircraft's real height, and in the long landings INAV skips the base leg (PR-005, #12416). The landings fall into two exact groups. [Page](inav-issues/11751.md).
+- **New: [PR-009](problem-reports/PR-009-crsf-telemetry-floods.md)**, CRSF telemetry at 500 frames per second from 71.6 min after power-up.
+- **Measured scatter of 48 nominal flights, with proposed limits:** [spike](spikes/2026-12-31-nominal-scatter.md). Waiting for the owner; no limit has changed.
+- The FC is on its plain test setup; only gyro calibration values differ from the evening's copy.
+
+Next: owner reviews PR-008 and the proposed limits; fly TC-101 on a build with #12416 (the long landings should go away); look for the steady offset from the centreline.
+
 ## 2026-12-30: PR-004 confirmed on a second board
 
 - **RadioMaster Nexus-XR (NEXUSX): 40 of 40 uploads wrong on rc2, 0 of 40 with the fix**, in the same pattern as on the Skystars. Table in [PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md); the pull request draft now names both boards.
