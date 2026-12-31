@@ -323,11 +323,32 @@ As E9 at 30 deg (rc2 with #12416, build `aefd0988e`), with only the pattern chan
 | Heading off the runway at touchdown | 3.5 to 3.7 deg | 3.5 deg |
 
 1. **From the pattern, changes sides with it:** INAV passes the aim point about 4 m off the line, on the far side of the last turn. It has not finished settling onto the line.
-2. **From the aircraft model or its trim, always to the right:** 3 to 4 m in the glide and about 3 m on the ground, with the heading going 3.5 deg to the right. In the glide INAV holds left roll (about -20 of its command units) for wings that are nearly level, in both patterns, so the model wants to roll right. Why it does is not known.
+2. **From the aircraft model or its trim, always to the right:** 3 to 4 m in the glide and about 3 m on the ground, with the heading going 3.5 deg to the right. In the glide INAV holds left roll (about -20 of its command units) for wings that are nearly level, in both patterns, so the model wants to roll right. Two candidates are left (below).
 
 - In the right-hand pattern the two cancel, and **all four landings are inside both centreline limits**, which only 20 of the 364 graded landings so far are, these four included. That is luck, not accuracy, so the pattern stays as it is.
 - So about 6 to 7 of the 10.5 m at the stop belong to our simulated aircraft, not to INAV.
 - Configuration `2026-12-31-skystarsf722hdpro-15.txt`; suite `tc101-pr12416-right30-20261231-114028`; log `runs/blackbox/20261231-115956.bbl` (not in git).
+
+#### Why the model pulls right: what its file says (31 Dec 2026)
+
+Read from `NK_FPVSW.acf` (the installed INAV version of the Surfwing; nothing changed). Lengths in the file are feet.
+
+- **Symmetric, so not the cause:** the wing panels (every value the same or mirrored), centre of gravity, fuel tank, trim, wheel positions, and the control surfaces as measured (D-030).
+- **Candidate 1, a crooked body part:** `_part/58`, a 9 cm long body near the nose, is mounted 3.4 cm right of the centre, turned 90 deg on its side and tilted 8 deg, so it points sideways. It has no partner on the left. The 2018 original has it too.
+- **Candidate 2, the propeller:** one propeller, turning one way (`_prop_dir` 1). Its twist and its wash on the fin change with throttle.
+- Only the left main wheel has a brake (`_gear/2`). The harness releases the parking brake on arming and does not brake after landing, so this should not matter.
+
+What the flights show (12 calm TC-101 flights of 31 Dec, straight and nearly level, medians):
+
+| Throttle command | Airspeed | INAV's roll command | Track minus heading |
+| --- | --- | --- | --- |
+| 50 to 100 (cruise) | 31.9 m/s | -10.4 | -0.3 deg |
+| -100 to 50 | 32.5 m/s | -11.0 | -0.6 deg |
+| -500 (motor stopped) | 25.9 m/s | -17.6 | -1.0 deg |
+
+So the aircraft always needs some left roll and flies with its nose a little right of its track, most of all in the glide. Speed and throttle change together in these flights, so they cannot tell the two candidates apart. A copy of the model with part 58 straightened, and one with the propeller reversed, would.
+
+The 3 m added on the ground need no pull of their own: the aircraft touches down moving 2 to 3 deg to the right, rolls about 130 to 250 m, and its heading comes back to the runway's meanwhile.
 
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 
