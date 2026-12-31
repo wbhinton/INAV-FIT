@@ -287,6 +287,27 @@ Four landings with `nav_fw_wp_tracking_max_angle = 45`, everything else as in E7
 - So `autoland-ge99` stays at 60. The angle alone does not bring these landings onto the runway.
 - Configurations `2026-12-26-skystarsf722hdpro-26.txt` and `-27.txt`; logs `runs/blackbox/2026-12-26-angle45-*.bbl` (not in git).
 
+### E9, 30 deg again, with the skipped base leg fixed (31 Dec 2026)
+
+E6 went back to 60 because at 30 INAV could skip the base leg and miss the runway (PR-005). With the fix of [#12416](https://github.com/iNavFlight/inav/pull/12416) on rc2 (build `aefd0988e`) that reason is gone, so TC-101 was flown four times at each angle on that build, in calm air. Everything else is the same. Patched build: not test results (D-056).
+
+| Offset from the centreline, + = right | 60 deg (4) | 30 deg (4) |
+| --- | --- | --- |
+| 200 m before the aim point | -17.1 to -17.4 m | -3.7 to -4.9 m |
+| 100 m before | -4.7 to -5.1 m | -0.8 to 0.2 m |
+| At the aim point | 4.1 to 5.0 m | 3.2 to 3.8 m |
+| Touchdown (limit 5.0) | 11.2 to 11.9 m | **6.9 to 7.3 m** |
+| Stop (limit 7.6) | 13.8 to 14.8 m | **10.4 to 10.5 m** |
+| Heading off the runway at touchdown | 4.3 to 4.4 deg | 3.5 to 3.7 deg |
+| Touchdown past the aim point | 122 to 127 m | 122 to 125 m |
+| Base leg flown | 4 of 4, 7.7 s | 4 of 4, 8.2 to 8.3 s |
+
+- **The S-turn is mostly gone and the landings are 4 to 5 m nearer the centreline, but both limits are still missed.**
+- **What is left is a steady drift to the right that begins on the powered final:** on the line 100 m before the aim point, 3 to 4 m right at the aim point, 7 m right at touchdown, heading 3.5 deg right. E4 and E5 saw the same. The cause is not proven: a right-turning tendency of the X-Plane model, or something left over from the left-hand pattern.
+- A mirrored pattern (right-hand, same runway direction) would tell the two apart: if the drift stays to the right, it is the aircraft model or its trim.
+- `autoland-ge99` stays at 60: stock rc2 does not have the fix, and at 30 it can miss the runway by more than 100 m.
+- Configurations `2026-12-31-skystarsf722hdpro-11.txt` (60) and `-14.txt` (30); suites `tc101-pr12416-20261231-080405` and `tc101-pr12416-angle30-20261231-105027`; log `runs/blackbox/20261231-110918.bbl` (not in git).
+
 Next experiments: the position controller's I gain (`nav_fw_pos_xy_i`) for the steady offset, the cause of the two approach heights, then glide pitch, all with X-Plane's wind fixed.
 
 ## Before more landings
