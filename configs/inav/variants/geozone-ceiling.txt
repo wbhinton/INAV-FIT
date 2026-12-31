@@ -1,0 +1,12 @@
+# Variant: a geofence with a ceiling 230 m above home, action AVOID, for INAV pull request 12391
+# (TC-117, D-066). Needs an INAV build with geozones, as geozone-circle does; use one or the other.
+# The circle of 5000 m only has to be out of the way: these flights stay within 2300 m.
+# Loiter before T0 is at 200 m, 20 m below the height at which INAV starts to act
+# (geozone_safe_altitude_distance, 10 m by default).
+feature GEOZONE
+# geozone <id> <0 circle> <1 inclusive> <min alt cm, 0 = none> <max alt cm> <0 relative to home>
+#         <action, 1 = avoid> <vertices>
+geozone 0 0 1 0 23000 0 1 2
+# Centre, then the radius in cm.
+geozone vertex 0 0 349130632 -834605710
+geozone vertex 0 1 500000 0

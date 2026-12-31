@@ -53,6 +53,7 @@ from typing import Protocol
 
 from harness import (
     autotune,
+    ceiling,
     estimate_grade,
     fault_grade,
     geofence,
@@ -87,6 +88,7 @@ GRADERS: dict[str, Callable[[Path], _Grade | None]] = {
     "rig": rig_grade.grade_run,
     "autotune": autotune.grade_run,
     "geofence": geofence.grade_run,
+    "ceiling": ceiling.grade_run,
 }
 LOGS_LINE = re.compile(r"^Logs: (.+)$", re.MULTILINE)
 # harness.takeoff exit codes

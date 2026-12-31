@@ -62,6 +62,7 @@ class Fence:
     lat_deg: float
     lon_deg: float
     radius_m: float
+    ceiling_m: float = 0.0  # above home; 0 for none
 
     def outside_m(self, lat_deg: float, lon_deg: float) -> float:
         """Distance beyond the border; negative inside."""
@@ -184,21 +185,26 @@ def decode_fence(zone: bytes, vertex: bytes) -> Fence:
     """The FC's zone 0; ``ValueError`` unless it is the kind of fence this test needs."""
     if len(zone) < 14 or len(vertex) < 14:
         raise ValueError("the FC has no geozone 0")
-    _, kind, shape, low, high, _, action, _ = struct.unpack_from("<BBBiiBBB", zone)
-    if (kind, shape, action) != (INCLUSIVE, CIRCULAR, AVOID) or low or high:
-        raise ValueError("geozone 0 is not an inclusive circle of any height with action AVOID")
+    _, kind, shape, low, high, amsl, action, _ = struct.unpack_from("<BBBiiBBB", zone)
+    if (kind, shape, action) != (INCLUSIVE, CIRCULAR, AVOID) or low or high < 0 or amsl:
+        raise ValueError("geozone 0 is not an inclusive circle from the ground with action AVOID")
     _, _, lat, lon, radius_cm = struct.unpack_from("<BBiiI", vertex)
-    return Fence(lat / 1e7, lon / 1e7, radius_cm / 100.0)
+    return Fence(lat / 1e7, lon / 1e7, radius_cm / 100.0, high / 100.0)
 
 
-def read_fence(link: MspSerialLink) -> Fence:
+def read_fence(link: MspSerialLink, ceiling: bool = False) -> Fence:
+    """``ceiling``: whether the test needs one, or needs a fence without."""
     zone = link.request(MSP2_GEOZONE, bytes([0]), timeout_s=1.0)
     vertex = link.request(MSP2_GEOZONE_VERTEX, bytes([0, 0]), timeout_s=1.0)
     try:
-        return decode_fence(zone.payload if zone else b"", vertex.payload if vertex else b"")
+        fence = decode_fence(zone.payload if zone else b"", vertex.payload if vertex else b"")
+        if bool(fence.ceiling_m) is not ceiling:
+            raise ValueError(f"geozone 0 has {'no' if ceiling else 'a'} ceiling")
+        return fence
     except ValueError as exc:
         raise RuntimeError(
-            f"{exc}: this needs a build with geozones and the geozone-circle variant"
+            f"{exc}: this needs a build with geozones and the"
+            f" {'geozone-ceiling' if ceiling else 'geozone-circle'} variant"
         ) from exc
 
 

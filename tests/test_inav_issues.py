@@ -17,6 +17,8 @@ from bridge.faults import FaultSpec
 from bridge.serial_link import reboot_fc
 from harness.autotune import Autotune, AutotuneConfig, ff_of, set_ff
 from harness.autotune import grade as tune_grade
+from harness.ceiling import Ceiling, CeilingConfig
+from harness.ceiling import grade as ceiling_grade
 from harness.fault_grade import merge_losses, swings
 from harness.geofence import (
     Fence,
@@ -281,10 +283,61 @@ def test_a_switch_is_flipped_outside_the_fence_and_timed(switch: str, obeys: boo
     assert grade_switch(program.metrics.get("switch_answered_s"), 20.0).passed is obeys
 
 
+def fly_over_ceiling(
+    mode: str, target_m: float, climbs: bool = True
+) -> tuple[Ceiling, list[float]]:
+    """Home at 500 m, ceiling at 230 m; INAV goes to ``target_m`` at 5 m/s once the mode is on."""
+    program = Ceiling(CeilingConfig(mode=mode))
+    program.fence, program.home_elevation_m = replace(FENCE, ceiling_m=230.0), 500.0
+    height, heading, over = 200.0, 90.0, []
+    for i in range(600):
+        t = i * 0.25
+        o = replace(obs(t, heading=heading, agl=height), elevation_m=500.0 + height)
+        cmd = program.step(o, t)
+        if cmd is None:
+            return program, over
+        if program.stage == "turn":
+            heading = max(40.0, heading - 5.0)
+        elif program.stage == "climb":
+            assert (cmd.nav, cmd.mode) == (NavMode.ALTHOLD, FlightMode.ACRO)
+            assert cmd.pitch < 1500  # nose up
+            height += 0.75 if climbs else 0.0
+        elif program.stage == "release":
+            assert cmd.nav is None and cmd.mode is FlightMode.ACRO
+        elif program.stage == "above":
+            assert cmd.nav is (None if mode == "angle" else NavMode.CRUISE)
+            assert cmd.mode is (FlightMode.ACRO if mode == "cruise-only" else FlightMode.ANGLE)
+            assert cmd.pitch == 1500
+            over.append(height - 230.0)
+            height = max(target_m, height - 1.25)
+    raise AssertionError("the program never ended")
+
+
+@pytest.mark.parametrize("mode", ["cruise-only", "angle", "angle-cruise"])
+def test_the_ceiling_flight_tells_a_small_descent_from_a_dive(mode: str) -> None:
+    program, back = fly_over_ceiling(mode, 215.0)
+    assert not program.invalid_reason and 2.0 <= back[0] <= 8.0
+    assert ceiling_grade(back).passed
+    program, dive = fly_over_ceiling(mode, 0.0)
+    assert not program.invalid_reason and min(dive) > -85.0  # stopped in time
+    assert not ceiling_grade(dive).passed
+    _, stays = fly_over_ceiling(mode, 236.0)
+    assert not ceiling_grade(stays).passed
+
+
+def test_the_ceiling_flight_needs_a_ceiling_and_a_climb() -> None:
+    no_ceiling = Ceiling()
+    no_ceiling.fence, no_ceiling.home_elevation_m = FENCE, 500.0
+    assert no_ceiling.step(obs(0.0, agl=200.0), 0.0) is None and no_ceiling.invalid_reason
+    assert "above the ceiling" in fly_over_ceiling("angle", 0.0, climbs=False)[0].invalid_reason
+
+
 def test_the_fence_is_read_from_the_fc() -> None:
     zone = struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 1, 2)
     vertex = struct.pack("<BBiiI", 0, 0, 349130632, -834605710, 100000)
     assert decode_fence(zone, vertex) == FENCE
+    capped = struct.pack("<BBBiiBBB", 0, 1, 0, 0, 23000, 0, 1, 2)
+    assert decode_fence(capped, vertex) == replace(FENCE, ceiling_m=230.0)
     with pytest.raises(ValueError, match="no geozone"):
         decode_fence(b"", b"")  # stock INAV on this board
     with pytest.raises(ValueError, match="AVOID"):

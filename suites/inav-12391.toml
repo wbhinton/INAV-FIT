@@ -1,0 +1,35 @@
+# INAV pull request 12391 (docs/inav-issues.md, about 10 min): with ANGLE on, an aircraft less than
+# 10 m above the ceiling of its geofence is sent down toward 0 m.
+# Shows the defect: TC-117 FAILs in the two entries with ANGLE on and PASSes in NAV CRUISE alone,
+# where INAV aims for 15 m under the ceiling. With the change all of them must PASS.
+# The program stops 80 m under the ceiling, about 150 m above the runway.
+# Needs a build of INAV with geozones on (D-066): stock INAV has none on this board, so no result
+# of this suite counts for a test case.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + geozone-ceiling (not geozone-circle) and the
+# ESP32-S3 receiver. X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12391.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12391"
+run_timeout_s = 600
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0", "--program", "ceiling", "--handover-agl", "200"]
+
+[[run]]
+test = "TC-117"
+repeat = 2
+args = ["--ceiling-mode", "cruise-only"]
+graders = ["ceiling"]
+
+[[run]]
+test = "TC-117"
+repeat = 2
+args = ["--ceiling-mode", "angle"]
+graders = ["ceiling"]
+
+[[run]]
+test = "TC-117"
+repeat = 2
+args = ["--ceiling-mode", "angle-cruise"]
+graders = ["ceiling"]

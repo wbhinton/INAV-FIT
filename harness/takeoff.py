@@ -60,6 +60,7 @@ from harness.autotune import (
     set_ff,
     write_gains,
 )
+from harness.ceiling import CEILING_MODES, Ceiling, CeilingConfig
 from harness.geofence import FENCE_MODES, FENCE_SWITCHES, Geofence, GeofenceConfig, read_fence
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import (
@@ -379,19 +380,26 @@ def build_parser() -> argparse.ArgumentParser:
             "modes",
             "autotune",
             "geofence",
+            "ceiling",
         ),
         default="hold",
         help="step 8: hold the start mode for --test-seconds, E0 slow flight, E0b glide sweep,"
         " TC-101 (RC link cut in cruise; use with --end land), timed RC outages in cruise"
         " (TC-102 to TC-106), fly the --mission in NAV WP (TC-001), or step through every"
         " flight mode and switch case (TC-108), swing the sticks in AUTO TUNE (TC-114), or fly"
-        " straight at a geozone border (TC-115)",
+        " straight at a geozone border (TC-115), or go just above its ceiling (TC-117)",
     )
     parser.add_argument(
         "--tune-axes",
         choices=(*AXES, "both"),
         default="both",
         help="autotune: the sticks to swing (TC-114)",
+    )
+    parser.add_argument(
+        "--ceiling-mode",
+        choices=tuple(CEILING_MODES),
+        default="angle",
+        help="ceiling: what is switched on above the ceiling (TC-117)",
     )
     parser.add_argument(
         "--fence-mode",
@@ -738,6 +746,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         axes = AXES if args.tune_axes == "both" else (args.tune_axes,)
         tuning = Autotune(AutotuneConfig(axes=axes))
     tune_log: dict[str, object] = {}
+    ceiling = Ceiling(CeilingConfig(mode=args.ceiling_mode)) if args.program == "ceiling" else None
     fencing = (
         Geofence(GeofenceConfig(mode=args.fence_mode, switch=args.fence_switch))
         if args.program == "geofence"
@@ -749,7 +758,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--ground-checks ends the run on the runway: leave out --program")
     sequence = RunwaySequence(
         config,
-        program=slow or glide or link_loss or outage or flight or modes or tuning or fencing,
+        program=slow
+        or glide
+        or link_loss
+        or outage
+        or flight
+        or modes
+        or tuning
+        or fencing
+        or ceiling,
         ground=ground,
     )
     mission_problems: list[str] = []
@@ -828,6 +845,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print("ESP32-S3 receiver model did not connect.", file=sys.stderr)
                     return 1
             print("RC link up. Starting the run sequence.")
+            if ceiling is not None:
+                ceiling.fence = read_fence(link, ceiling=True)
+                ceiling.home_elevation_m = start.rpos.elevation_m
+                print(f"The FC's fence: {ceiling.fence}")
             if fencing is not None:
                 fencing.fence = read_fence(link)
                 print(f"The FC's fence: {fencing.fence}")
@@ -883,6 +904,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     script = ground or modes
     sequence.metrics["mode_poll_s"] = mode_poll_s
     applied = last_applied_config()
+    zoned = ceiling or fencing
+    fence = zoned.fence if zoned is not None else None
     summary = {
         "note": args.note,
         "harness_commit": harness_commit(),
@@ -902,7 +925,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "mission_config": asdict(flight.config) if flight else None,
         "mode_results": [asdict(r) for r in script.results] if script else [],
         "autotune": tune_log or None,
-        "fence": asdict(fencing.fence) if fencing and fencing.fence else None,
+        "fence": asdict(fence) if fence is not None else None,
+        "ceiling_mode": args.ceiling_mode if ceiling else None,
+        "home_elevation_m": ceiling.home_elevation_m if ceiling else None,
         "fence_mode": args.fence_mode if fencing else None,
         "fence_switch": args.fence_switch if fencing else "none",
         "mode_steps": len(script.steps) if script else 0,
