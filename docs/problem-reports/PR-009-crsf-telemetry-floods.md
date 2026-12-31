@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Open. Seen twice: in the overnight flights, and again on the bench with nothing flying (31 Dec). **Our one-line fix works**: 88 min of uptime and four flights at the normal rate (31 Dec). Reviewed by the owner on 31 Dec, who opens the pull request ([text](PR-009-inav-pr-draft.md)). No report found at INAV in a wider search on 31 Dec (open and closed). |
+| Status | Open. Seen twice: in the overnight flights, and again on the bench with nothing flying (31 Dec). **Our one-line fix works**: 88 min of uptime and four flights at the normal rate (31 Dec). Reviewed by the owner on 31 Dec and open at INAV as [#12433](https://github.com/iNavFlight/inav/pull/12433) ([text](PR-009-inav-pr-draft.md)). No report found at INAV in a wider search on 31 Dec (open and closed). |
 | Found | 30 Dec 2026, in the overnight run: the harness lost a reply of the ESP32-S3 and stopped |
 | Where | `src/main/telemetry/crsf.c`, `handleCrsfTelemetry()`, in 10.0.0-rc2 (`f1cd5c6f`) and in `maintenance-10.x` at `2ab7f3ec6` |
 | Effect | From 71.6 min after power-up the FC sends about 500 telemetry frames per second instead of 55, until it is restarted. Effect on a real receiver not known |

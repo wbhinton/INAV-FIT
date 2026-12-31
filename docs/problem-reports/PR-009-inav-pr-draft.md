@@ -1,6 +1,6 @@
 # Pull request for INAV
 
-For [PR-009](PR-009-crsf-telemetry-floods.md). Reviewed by the owner on 31 Dec 2026, who opens it (D-055). One commit, `3d8223a49`, on `maintenance-10.x` at `21ef277`, branch `fix-crsf-telemetry-rate-after-71-min` of the owner's fork.
+For [PR-009](PR-009-crsf-telemetry-floods.md). Reviewed and opened by the owner on 31 Dec 2026 as [#12433](https://github.com/iNavFlight/inav/pull/12433) (D-055). One commit, `3d8223a49`, on `maintenance-10.x` at `21ef277`, branch `fix-crsf-telemetry-rate-after-71-min` of the owner's fork.
 
 **Title:** CRSF telemetry: fix the frame rate after 71.6 minutes of uptime
 
@@ -32,7 +32,7 @@ On a flight controller (SKYSTARSF722HDPRO, simulated sensors over `MSP_SIMULATOR
 
 I also saw it on rc2 in 47 simulated flights in a row, 71.6 minutes after a restart. They all flew normally.
 
-- The flights include two 8 s losses of the RC link and one complete one, with failsafe and landing as usual.
+- The four flights include two 8 s losses of the RC link and one complete one, with failsafe and landing as usual.
 - On this branch I built SKYSTARSF722HDPRO and NEXUSX without warnings and ran the unit tests (five CAN and DroneCAN programs do not compile with my MinGW setup). I did not run this branch on a flight controller; the changed line is the same.
 
 **Not known:** what the extra frames do to a real ELRS or Crossfire link. My receiver is an ESP32-S3 that emulates one.

@@ -9,7 +9,7 @@ Verification asks whether the rig meets its requirements; the test suites answer
 | ID | Claim | Need | Evidence that counts | Status |
 | --- | --- | --- | --- | --- |
 | VAL-1 | A stranger can rebuild the rig | STK-007, gate G3 | Someone else flies [`first-green`](first-green-run.md) to PASS on their own hardware and reports it | Open. Guide written, not tried by anyone |
-| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | Open. PR-004's fix is open at INAV as [#12415](https://github.com/iNavFlight/inav/pull/12415), PR-005's as [#12416](https://github.com/iNavFlight/inav/pull/12416), neither merged |
+| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | Open. PR-004's fix is open at INAV as [#12415](https://github.com/iNavFlight/inav/pull/12415), PR-005's as [#12416](https://github.com/iNavFlight/inav/pull/12416), PR-009's as [#12433](https://github.com/iNavFlight/inav/pull/12433), none merged |
 
 One piece of evidence closes a claim. A failed attempt is evidence too: it is recorded below, and what stopped it becomes an issue.
 

@@ -10,13 +10,13 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **Eight guessed limits replaced (D-065)**, after comparing them with every saved flight: no stock rc2 verdict changes. A 40 deg bank limit is used for TC-001 only; TC-101 and the GPS fault tests keep 45. [Spike](spikes/2026-12-31-nominal-scatter.md#regraded-against-every-saved-flight).
 - Comments posted by the owner: [#12428](https://github.com/iNavFlight/inav/pull/12428#issuecomment-8255853985), [#12341](https://github.com/iNavFlight/inav/issues/12341#issuecomment-8255797876), [#11751](https://github.com/iNavFlight/inav/issues/11751#issuecomment-8255721412), [#11117](https://github.com/iNavFlight/inav/issues/11117#issuecomment-8256221097), [#12317](https://github.com/iNavFlight/inav/pull/12317#issuecomment-8256390348), [#12329](https://github.com/iNavFlight/inav/pull/12329#issuecomment-8256337638), [#12289](https://github.com/iNavFlight/inav/pull/12289#issuecomment-8256527512).
 - Also posted: the second comment on [#12317](https://github.com/iNavFlight/inav/pull/12317#issuecomment-8262558679) (its build works) and the one on [#12427](https://github.com/iNavFlight/inav/issues/12427#issuecomment-8262609079).
-- **PR-009 reviewed by the owner.** Branch `fix-crsf-telemetry-rate-after-71-min` (`3d8223a49`, on `21ef277`) pushed to their INAV fork; the owner opens the pull request with [the draft](problem-reports/PR-009-inav-pr-draft.md).
+- **PR-009 reviewed by the owner.** Branch `fix-crsf-telemetry-rate-after-71-min` (`3d8223a49`, on `21ef277`) pushed to their INAV fork, and the owner opened [#12433](https://github.com/iNavFlight/inav/pull/12433).
 - **New issue [#12427](inav-issues/12427.md) (AUTOTUNE's `& 25`): confirmed**, first in the logs of 30 Dec: updates come in bursts of four. Flown with `% 25`: one every 500 ms, and tuning takes 2 to 4 times as long.
 - **#12317's build fixes the endless calibration**, 3 of 3 starts, against 0 of 3 on rc2 ([page](inav-issues/12317.md)).
 - **Offset from the centreline:** most of it comes from the glide, 3 m from the ground roll. At 30 deg instead of 60, with #12416, touchdown is 7 m off instead of 11 to 12: better, still over the limit ([autoland.md](autoland.md), E9). Mirrored (E10), touchdown is 0.2 to 1.3 m off: about 4 m come from INAV's turn onto final and change sides with it; the glide and the ground roll each add 3 to 4 m to the right, whatever the pattern, so that part is the aircraft model.
 - The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
-Next: owner reviews PR-009's fix; why the Surfwing model pulls to the right in the glide and on the ground.
+Next: reactions to #12415, #12416 and #12433, then PR-007; why the Surfwing model pulls to the right in the glide and on the ground.
 
 ## 2026-12-31: a night of 167 flights
 
