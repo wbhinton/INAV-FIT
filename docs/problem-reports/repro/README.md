@@ -10,6 +10,7 @@ What an INAV developer needs to see a defect and check its fix without our test 
 | `pr004-output-rc2-8rounds.txt`, `pr004-output-f3544db2f.txt` | Our FC on 30 Dec 2026 with round 8 added (a waypoint sent too early): rc2, and `f3544db2f`, the last commit of [#12415](https://github.com/iNavFlight/inav/pull/12415) |
 | `pr004-fix.patch` | Our fix, against INAV `maintenance-10.x` at `3b49f08` |
 | `pr008-fix.patch` | Fix for [PR-008](../PR-008-gps-failsafe-freezes-fc.md) (INAV #12410), on `2ab7f3ec6`, flown 30 Dec 2026: 3 of 3 flights without a freeze, against 0 of 3 on rc2 |
+| `pr009-fix.patch` | Fix for [PR-009](../PR-009-crsf-telemetry-floods.md), on `21ef277`; the same line on rc2 ran for 88 min and four flights at the normal telemetry rate, 31 Dec 2026 |
 | `pr007-fix.patch` | Candidate fix for [PR-007](../PR-007-disarm-on-frozen-wind.md), same base, flown 28 Dec 2026: 3 of 3 landings without GPS disarmed after the stop, against 0 of 3 on rc2 the same day |
 | `pr007_replay.py`, `pr007-replay-output.txt` | Its landing rule replayed over our logged flights (needs our run logs, not in git) |
 | `pr005-fix.patch` | Fix for [PR-005](../PR-005-landing-skips-final-approach.md), same base, flown 26 Dec 2026: 7 of 7 landings that needed it. There is no bench script: it takes a landing in HITL |
