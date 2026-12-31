@@ -325,7 +325,7 @@ As E9 at 30 deg (rc2 with #12416, build `aefd0988e`), with only the pattern chan
 1. **From the pattern, changes sides with it:** INAV passes the aim point about 4 m off the line, on the far side of the last turn. It has not finished settling onto the line.
 2. **From the aircraft model or its trim, always to the right:** 3 to 4 m in the glide and about 3 m on the ground, with the heading going 3.5 deg to the right. In the glide INAV holds left roll (about -20 of its command units) for wings that are nearly level, in both patterns, so the model wants to roll right. Why it does is not known.
 
-- In the right-hand pattern the two cancel, and **these are the first landings inside both centreline limits.** That is luck, not accuracy, so the pattern stays as it is.
+- In the right-hand pattern the two cancel, and **all four landings are inside both centreline limits**, which only 20 of the 364 graded landings so far are, these four included. That is luck, not accuracy, so the pattern stays as it is.
 - So about 6 to 7 of the 10.5 m at the stop belong to our simulated aircraft, not to INAV.
 - Configuration `2026-12-31-skystarsf722hdpro-15.txt`; suite `tc101-pr12416-right30-20261231-114028`; log `runs/blackbox/20261231-115956.bbl` (not in git).
 
