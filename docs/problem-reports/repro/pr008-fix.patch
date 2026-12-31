@@ -1,0 +1,292 @@
+diff --git a/src/main/flight/failsafe.c b/src/main/flight/failsafe.c
+index b53abc1b6..3470487a2 100644
+--- a/src/main/flight/failsafe.c
++++ b/src/main/flight/failsafe.c
+@@ -376,13 +376,15 @@ static failsafeProcedure_e failsafeChooseFailsafeProcedure(void)
+ }
+ 
+ #ifdef USE_GPS_FIX_ESTIMATION
+-bool checkGPSFixFailsafe(void)
++static bool checkGPSFixFailsafe(bool pilotInControl)
+ {
+     if (STATE(GPS_ESTIMATED_FIX) && (FLIGHT_MODE(NAV_WP_MODE) || isWaypointMissionRTHActive()) && (failsafeConfig()->failsafe_gps_fix_estimation_delay >= 0)) {
+         if (!failsafeState.wpModeGPSFixEstimationDelayedFailsafeStart) {
+             failsafeState.wpModeGPSFixEstimationDelayedFailsafeStart = millis();
+         } else if ((millis() - failsafeState.wpModeGPSFixEstimationDelayedFailsafeStart) > (MILLIS_PER_SECOND * (uint16_t)MAX(failsafeConfig()->failsafe_gps_fix_estimation_delay,7))) {
+-            if ( !posControl.flags.forcedRTHActivated ) {
++            // FAILSAFE_RETURN_TO_HOME hands back to a pilot who is in control. Starting it anyway would never end:
++            // failsafeUpdateState() reprocesses its state until nothing changes. So wait until the sticks are released.
++            if (!posControl.flags.forcedRTHActivated && !pilotInControl) {
+                 failsafeSetActiveProcedure(FAILSAFE_PROCEDURE_RTH);
+                 failsafeActivate(FAILSAFE_RETURN_TO_HOME);
+                 activateForcedRTH();
+@@ -406,6 +408,9 @@ void failsafeUpdateState(void)
+     const bool receivingRxDataAndNotFailsafeMode = failsafeIsReceivingRxData() && !IS_RC_MODE_ACTIVE(BOXFAILSAFE);
+     const bool armed = ARMING_FLAG(ARMED);
+     const bool sticksAreMoving = failsafeCheckStickMotion();
++#ifdef USE_GPS_FIX_ESTIMATION
++    const bool pilotInControl = receivingRxDataAndNotFailsafeMode && sticksAreMoving;
++#endif
+     beeperMode_e beeperMode = BEEPER_SILENCE;
+ 
+     // Beep RX lost only if we are not seeing data and we have been armed earlier
+@@ -427,7 +432,7 @@ void failsafeUpdateState(void)
+                     }
+ 
+ #ifdef USE_GPS_FIX_ESTIMATION
+-                    if ( checkGPSFixFailsafe() ) {
++                    if ( checkGPSFixFailsafe(pilotInControl) ) {
+                         reprocessState = true;
+                     } else
+ #endif
+@@ -503,7 +508,7 @@ void failsafeUpdateState(void)
+                 }
+ #ifdef USE_GPS_FIX_ESTIMATION
+                 else {
+-                    if ( checkGPSFixFailsafe() ) {
++                    if ( checkGPSFixFailsafe(pilotInControl) ) {
+                         reprocessState = true;
+                     }
+                 }
+diff --git a/src/test/unit/CMakeLists.txt b/src/test/unit/CMakeLists.txt
+index 0eb6638e1..0d0be65d4 100644
+--- a/src/test/unit/CMakeLists.txt
++++ b/src/test/unit/CMakeLists.txt
+@@ -192,6 +192,10 @@ set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPER
+     "flight/mixer.c" "sensors/battery.c" "common/maths.c" "common/filter.c" "common/lulu.c")
+ set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPERTY definitions USE_ADC)
+ 
++set_property(SOURCE flight_failsafe_gps_estimation_unittest.cc PROPERTY depends
++    "flight/failsafe.c")
++set_property(SOURCE flight_failsafe_gps_estimation_unittest.cc PROPERTY definitions USE_GPS_FIX_ESTIMATION)
++
+ set_property(SOURCE flight_failsafe_motor_stop_unittest.cc PROPERTY depends
+     "flight/failsafe.c")
+ 
+diff --git a/src/test/unit/flight_failsafe_gps_estimation_unittest.cc b/src/test/unit/flight_failsafe_gps_estimation_unittest.cc
+new file mode 100644
+index 000000000..ee21517f0
+--- /dev/null
++++ b/src/test/unit/flight_failsafe_gps_estimation_unittest.cc
+@@ -0,0 +1,221 @@
++/*
++ * This file is part of INAV.
++ *
++ * INAV is free software: you can redistribute it and/or modify this software
++ * under the terms of the GNU General Public License as published by the Free
++ * Software Foundation, either version 3 of the License, or (at your option) any
++ * later version.
++ *
++ * INAV is distributed in the hope that it will be useful, but WITHOUT ANY
++ * WARRANTY; without even the implied warranty of FITNESS FOR A PARTICULAR
++ * PURPOSE. See the GNU General Public License for more details.
++ */
++
++// GPS fix estimation: a mission flown on an estimated position switches to a
++// failsafe RTH after failsafe_gps_fix_estimation_delay, with the RC link up.
++// FAILSAFE_RETURN_TO_HOME hands back to a pilot who moves the sticks. If they
++// already move when the delay runs out, both happened in the same call to
++// failsafeUpdateState(), over and over, and it never returned.
++//
++// This links the real flight/failsafe.c and stubs what it touches.
++
++#include "gtest/gtest.h"
++
++extern "C" {
++    #include <stdbool.h>
++    #include <stdint.h>
++    #include <string.h>
++
++    #include "platform.h"
++
++    #include "build/debug.h"
++    #include "common/utils.h"
++    #include "config/feature.h"
++    #include "config/parameter_group.h"
++    #include "config/parameter_group_ids.h"
++    #include "fc/config.h"
++    #include "fc/fc_core.h"
++    #include "fc/rc_controls.h"
++    #include "fc/rc_modes.h"
++    #include "fc/runtime_config.h"
++    #include "flight/failsafe.h"
++    #include "flight/mixer.h"
++    #include "io/beeper.h"
++    #include "navigation/navigation.h"
++    // navigation_private.h uses the C11 _Static_assert keyword.
++    #define _Static_assert static_assert
++    #include "navigation/navigation_private.h"
++    #undef _Static_assert
++    #include "rx/rx.h"
++}
++
++extern "C" {
++    uint32_t stateFlags = 0;
++    uint32_t flightModeFlags = 0;
++    uint32_t armingFlags = 0;
++    int16_t rcCommand[4];
++    navigationPosControl_t posControl;
++
++    static uint32_t fakeMillis = 0;
++    static int16_t fakeRoll = 1500;
++    static int forcedRthCalls = 0;
++    static bool missionRth = false;         // the RTH that the NAV WP switch falls back to after a mission was interrupted
++    static const int ENDLESS = 10;  // RTH starts in one test that only an endless loop reaches
++
++    uint32_t millis(void) { return fakeMillis; }
++
++    void disarm(disarmReason_e reason) { UNUSED(reason); DISABLE_ARMING_FLAG(ARMED); }
++    void activateForcedRTH(void)
++    {
++        posControl.flags.forcedRTHActivated = true;
++        if (++forcedRthCalls >= ENDLESS) {
++            DISABLE_STATE(GPS_ESTIMATED_FIX);   // lets the loop end, so that the test fails instead of hanging
++        }
++    }
++    void abortForcedRTH(void) { posControl.flags.forcedRTHActivated = false; }
++    rthState_e getStateOfForcedRTH(void) { return RTH_IN_PROGRESS; }
++    void activateForcedEmergLanding(void) {}
++    void abortForcedEmergLanding(void) {}
++    emergLandState_e getStateOfForcedEmergLanding(void) { return EMERG_LAND_IN_PROGRESS; }
++    bool isWaypointMissionRTHActive(void) { return missionRth; }
++    uint32_t calculateDistanceToDestination(const fpVector3_t *destinationPos) { UNUSED(destinationPos); return 0; }
++
++    throttleStatus_e calculateThrottleStatus(throttleStatusType_e type) { UNUSED(type); return THROTTLE_HIGH; }
++    bool throttleStickIsLow(void) { return false; }
++    int getThrottleIdleValue(void) { return 1000; }
++    bool feature(uint32_t mask) { UNUSED(mask); return false; }
++    bool sensors(uint32_t mask) { UNUSED(mask); return false; }
++    bool IS_RC_MODE_ACTIVE(boxId_e boxId) { UNUSED(boxId); return false; }
++    int16_t rxGetChannelValue(unsigned channel) { return channel == ROLL ? fakeRoll : 1500; }
++    void beeper(beeperMode_e mode) { UNUSED(mode); }
++}
++
++// One call every 100 ms, for the given time. Navigation changes its flight modes between two calls, as on the FC:
++// a forced RTH ends the mission, and after it the NAV WP switch, still on, gives a normal RTH.
++static void run(uint32_t ms)
++{
++    for (uint32_t t = 0; t < ms; t += 100) {
++        fakeMillis += 100;
++        failsafeUpdateState();
++        if (posControl.flags.forcedRTHActivated) {
++            DISABLE_FLIGHT_MODE(NAV_WP_MODE);
++        }
++        missionRth = STATE(GPS_ESTIMATED_FIX) && !posControl.flags.forcedRTHActivated && !FLIGHT_MODE(NAV_WP_MODE);
++    }
++}
++
++class FailsafeGpsEstimationTest : public ::testing::Test {
++protected:
++    // Armed, on a mission, RC link up, GPS just lost.
++    void SetUp() override
++    {
++        memset(failsafeConfigMutable(), 0, sizeof(failsafeConfig_t));
++        failsafeConfigMutable()->failsafe_procedure = FAILSAFE_PROCEDURE_RTH;
++        failsafeConfigMutable()->failsafe_stick_motion_threshold = 50;
++        failsafeConfigMutable()->failsafe_gps_fix_estimation_delay = 7;
++
++        memset(&posControl, 0, sizeof(posControl));
++        flightModeFlags = 0;
++        armingFlags = 0;
++        stateFlags = 0;
++        fakeMillis += 60000;
++
++        // failsafeState is file-static: let the pilot take over from the test before
++        fakeRoll = 2000;
++        failsafeInit();
++        failsafeStartMonitoring();
++        failsafeOnRxResume();
++        ENABLE_ARMING_FLAG(ARMED);
++        run(200);
++        ASSERT_EQ(FAILSAFE_IDLE, failsafePhase());
++
++        fakeRoll = 1500;
++        forcedRthCalls = 0;
++        ENABLE_FLIGHT_MODE(NAV_WP_MODE);
++        ENABLE_STATE(GPS_ESTIMATED_FIX);
++    }
++};
++
++TEST_F(FailsafeGpsEstimationTest, SticksCentredStartsRthAfterDelay)
++{
++    run(7000);
++    EXPECT_EQ(0, forcedRthCalls);
++
++    run(500);
++    EXPECT_EQ(1, forcedRthCalls);
++    EXPECT_EQ(FAILSAFE_RETURN_TO_HOME, failsafePhase());
++}
++
++TEST_F(FailsafeGpsEstimationTest, SticksMovingWhenDelayRunsOutLeavesPilotInControl)
++{
++    fakeRoll = 1650;
++    run(10000);
++
++    EXPECT_EQ(0, forcedRthCalls);
++    EXPECT_EQ(FAILSAFE_IDLE, failsafePhase());
++    EXPECT_FALSE(failsafeIsActive());
++
++    // still on an estimated position when the sticks are released
++    fakeRoll = 1500;
++    run(100);
++    EXPECT_EQ(1, forcedRthCalls);
++    EXPECT_EQ(FAILSAFE_RETURN_TO_HOME, failsafePhase());
++}
++
++TEST_F(FailsafeGpsEstimationTest, PilotTakesOverFromRthForTheFullDelay)
++{
++    run(8000);
++    ASSERT_EQ(FAILSAFE_RETURN_TO_HOME, failsafePhase());
++
++    fakeRoll = 1650;
++    run(100);
++    EXPECT_EQ(FAILSAFE_IDLE, failsafePhase());
++    EXPECT_FALSE(posControl.flags.forcedRTHActivated);
++    EXPECT_EQ(1, forcedRthCalls);
++
++    fakeRoll = 1500;
++    run(6900);
++    EXPECT_EQ(1, forcedRthCalls);
++    run(500);
++    EXPECT_EQ(2, forcedRthCalls);
++}
++
++// With a threshold of 0 a healthy link alone counts as the pilot being in control.
++TEST_F(FailsafeGpsEstimationTest, ZeroStickThresholdReturns)
++{
++    failsafeConfigMutable()->failsafe_stick_motion_threshold = 0;
++    run(10000);
++
++    EXPECT_EQ(0, forcedRthCalls);
++    EXPECT_EQ(FAILSAFE_IDLE, failsafePhase());
++}
++
++// GPS back while the sticks move: a second loss gets the full delay again.
++TEST_F(FailsafeGpsEstimationTest, GpsBackWithSticksMovingRestartsDelay)
++{
++    fakeRoll = 1650;
++    run(8000);
++    DISABLE_STATE(GPS_ESTIMATED_FIX);
++    run(1000);
++    ENABLE_STATE(GPS_ESTIMATED_FIX);
++    fakeRoll = 1500;
++
++    run(7000);
++    EXPECT_EQ(0, forcedRthCalls);
++    run(500);
++    EXPECT_EQ(1, forcedRthCalls);
++}
++
++// Nobody is in control without a link, whatever the last stick positions were.
++TEST_F(FailsafeGpsEstimationTest, RxLossStillStartsRthWithSticksOffCentre)
++{
++    fakeRoll = 1650;
++    failsafeConfigMutable()->failsafe_mission_delay = -1;   // the mission goes on without a link
++    run(3000);
++    fakeMillis += 1000;
++    failsafeOnValidDataFailed();
++    run(5000);
++
++    EXPECT_EQ(1, forcedRthCalls);
++    EXPECT_EQ(FAILSAFE_RETURN_TO_HOME, failsafePhase());
++}
