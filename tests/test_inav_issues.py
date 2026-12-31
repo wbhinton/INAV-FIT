@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import struct
 from dataclasses import replace
@@ -289,27 +290,31 @@ def fly_over_ceiling(
     """Home at 500 m, ceiling at 230 m; INAV goes to ``target_m`` at 5 m/s once the mode is on."""
     program = Ceiling(CeilingConfig(mode=mode))
     program.fence, program.home_elevation_m = replace(FENCE, ceiling_m=230.0), 500.0
-    height, heading, over = 200.0, 90.0, []
-    for i in range(600):
-        t = i * 0.25
-        o = replace(obs(t, heading=heading, agl=height), elevation_m=500.0 + height)
+    height, heading, pitch, roll, vs = 200.0, 90.0, 0.0, 8.0, 0.0
+    over: list[float] = []
+    for i in range(6000):
+        t = i * 0.02
+        bank = 0.0 if program.stage == "turn" else roll
+        o = replace(obs(t, heading=heading, agl=height), elevation_m=500.0 + height,
+                    pitch_deg=pitch, roll_deg=bank, vs_ms=vs)  # fmt: skip
         cmd = program.step(o, t)
         if cmd is None:
             return program, over
         if program.stage == "turn":
-            heading = max(40.0, heading - 5.0)
+            heading = max(40.0, heading - 0.4)
         elif program.stage == "climb":
-            assert (cmd.nav, cmd.mode) == (NavMode.ALTHOLD, FlightMode.ACRO)
-            assert cmd.pitch < 1500  # nose up
-            height += 0.75 if climbs else 0.0
-        elif program.stage == "release":
-            assert cmd.nav is None and cmd.mode is FlightMode.ACRO
+            assert cmd.nav is None and cmd.mode is FlightMode.ACRO  # INAV must not hold it back
+            pitch += (1500 - cmd.pitch) * 0.056 * 0.02  # ACRO: the stick is a rate
+            roll += (cmd.roll - 1500) * 0.07 * 0.02
+            vs += (32.0 * math.sin(math.radians(pitch)) - vs) * 0.04 if climbs else 0.0
+            height += vs * 0.02
         elif program.stage == "above":
             assert cmd.nav is (None if mode == "angle" else NavMode.CRUISE)
             assert cmd.mode is (FlightMode.ACRO if mode == "cruise-only" else FlightMode.ANGLE)
-            assert cmd.pitch == 1500
+            assert cmd.pitch == cmd.roll == 1500
+            assert abs(roll) < 1.0 or over
             over.append(height - 230.0)
-            height = max(target_m, height - 1.25)
+            height = max(target_m, height - 0.1)
     raise AssertionError("the program never ended")
 
 

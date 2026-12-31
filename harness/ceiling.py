@@ -1,10 +1,10 @@
 """TC-117: a few metres above the ceiling of an INAV geozone (INAV pull request 12391).
 
 A test program for step 8 of the standard run sequence (``--program ceiling``). After T0 it turns to
-the runway heading below the ceiling, switches ANGLE off and climbs through the ceiling in NAV
-ALTHOLD, a combination in which INAV 10 lets geozones do nothing. A few metres above it, it lets go
-of the sticks and switches to the mode under test: INAV must bring the aircraft back just under the
-ceiling, not send it to the ground.
+the runway heading below the ceiling and climbs through it in ACRO, flying the sticks itself: with
+a nav mode or ANGLE on, INAV stops a climb 10 m below the ceiling (seen on 31 Dec 2026). Level a few
+metres above it, the program centres the sticks and switches to the mode under test: INAV must
+bring the aircraft back just under the ceiling, not send it to the ground.
 
 Needs a build with geozones (D-066) and the ``geozone-ceiling`` variant.
 """
@@ -41,11 +41,15 @@ class CeilingConfig:
     max_roll_angle_deg: float = 55.0  # the baseline's max_angle_inclination_rll
     above_m: float = 5.0  # INAV's mistake needs less than 10 m, its safe altitude distance
     above_tolerance_m: float = 3.0
-    climb_stick_us: float = 400.0  # nose up is below 1500
+    climb_pitch_deg: float = 10.0
+    pitch_per_m: float = 1.0  # deg of climb angle per metre to go
+    pitch_per_ms: float = 1.5  # and against the climb rate, to stop at the height
+    us_per_deg: float = 30.0  # about 2 deg/s per degree at the baseline's rates
+    max_stick_us: float = 300.0
+    climb_throttle_us: float = 1750.0
+    level_vs_ms: float = 1.0
+    level_s: float = 1.0
     climb_timeout_s: float = 40.0
-    settle_s: float = 4.0
-    # Every switch off first: with ANGLE on, INAV may stay in NAV ALTHOLD (pull request 12394).
-    release_s: float = 0.5
     after_s: float = 15.0  # flown on once the aircraft is under the ceiling
     watch_s: float = 30.0
     dive_m: float = 80.0  # this far under the ceiling the answer is clear: stop
@@ -65,6 +69,7 @@ class Ceiling:
         self.metrics: dict[str, float] = {}
         self.invalid_reason = ""
         self._since = 0.0
+        self._level_since: float | None = None
         self._under: float | None = None
 
     def _stop(self, reason: str) -> RcCommand | None:
@@ -74,6 +79,22 @@ class Ceiling:
     def _goto(self, stage: str, t: float, obs: Observation, what: str) -> None:
         self.stage, self._since = stage, t
         self.events.append((obs.t_s, what))
+
+    def _climb(self, obs: Observation, over: float) -> RcCommand:
+        """The sticks in ACRO: wings level, and a pitch angle that ends at ``above_m``."""
+        c = self.config
+        to_go = c.above_m - over
+        angle = c.pitch_per_m * to_go - c.pitch_per_ms * obs.vs_ms
+        angle = max(-c.climb_pitch_deg, min(c.climb_pitch_deg, angle))
+        nose_up = max(-c.max_stick_us, min(c.max_stick_us, c.us_per_deg * (angle - obs.pitch_deg)))
+        right = max(-c.max_stick_us, min(c.max_stick_us, -c.us_per_deg * obs.roll_deg))
+        return RcCommand(
+            arm=True,
+            throttle=c.climb_throttle_us if to_go > c.above_tolerance_m else c.throttle_us,
+            mode=FlightMode.ACRO,
+            pitch=MID - nose_up,
+            roll=MID + right,
+        )
 
     def step(self, obs: Observation, t: float) -> RcCommand | None:
         c = self.config
@@ -92,34 +113,19 @@ class Ceiling:
                 bank = max(-c.bank_deg, min(c.bank_deg, error))
                 stick = MID + stick_for_angle(bank, c.max_roll_angle_deg)
                 return RcCommand(arm=True, throttle=c.throttle_us, nav=NavMode.ALTHOLD, roll=stick)
-            self._goto("climb", t, obs, f"ANGLE off, climbing from {-over:.0f} m below the ceiling")
+            self._goto("climb", t, obs, f"ACRO, climbing from {-over:.0f} m below the ceiling")
         since = t - self._since
         if self.stage == "climb":
-            if over < c.above_m - 1.0:
+            level = abs(over - c.above_m) <= c.above_tolerance_m and abs(obs.vs_ms) <= c.level_vs_ms
+            if not level:
+                self._level_since = None
+            elif self._level_since is None:
+                self._level_since = t
+            if self._level_since is None or t - self._level_since < c.level_s:
                 if since > c.climb_timeout_s:
-                    return self._stop("did not get above the ceiling")
-                return RcCommand(
-                    arm=True,
-                    throttle=c.throttle_us,
-                    nav=NavMode.ALTHOLD,
-                    mode=FlightMode.ACRO,
-                    pitch=MID - c.climb_stick_us,
-                )
-            self._goto("settle", t, obs, "sticks centred above the ceiling")
-            since = 0.0
-        if self.stage == "settle":
-            if since < c.settle_s:
-                return RcCommand(
-                    arm=True, throttle=c.throttle_us, nav=NavMode.ALTHOLD, mode=FlightMode.ACRO
-                )
-            if abs(over - c.above_m) > c.above_tolerance_m:
-                return self._stop(f"{over:.1f} m above the ceiling, not {c.above_m:.0f}")
-            self._goto("release", t, obs, f"{over:.1f} m above the ceiling")
-            since = 0.0
-        if self.stage == "release":
-            if since < c.release_s:
-                return RcCommand(arm=True, throttle=c.throttle_us, mode=FlightMode.ACRO)
-            self._goto("above", t, obs, f"{c.mode} switched on")
+                    return self._stop(f"not level above the ceiling, but {over:+.0f} m from it")
+                return self._climb(obs, over)
+            self._goto("above", t, obs, f"{over:.1f} m above the ceiling: {c.mode} switched on")
             since = 0.0
         if over < 0 and self._under is None:
             self._under = t
