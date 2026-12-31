@@ -1,0 +1,34 @@
+# INAV pull request 12394 (docs/inav-issues.md, about 10 min): with ANGLE on, a geofence action that
+# NAV ALTHOLD cannot fly keeps the FC from reading the mode switches, NAV RTH included.
+# Shows the defect: TC-116 FAILs in the two entries with ANGLE on (--fence-mode althold) and
+# PASSes with ANGLE off (althold-only), where geozones do not act. With the change all must PASS.
+# Needs a build of INAV with geozones on (D-066): stock INAV has none on this board, so no result
+# of this suite counts for a test case. The build with the fix also has #12391, which it needs.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + geozone-circle and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12394.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12394"
+run_timeout_s = 600
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0", "--program", "geofence", "--handover-agl", "200"]
+
+[[run]]
+test = "TC-116"
+repeat = 2
+args = ["--fence-mode", "althold-only", "--fence-switch", "rth"]
+graders = ["geofence"]
+
+[[run]]
+test = "TC-116"
+repeat = 2
+args = ["--fence-mode", "althold", "--fence-switch", "rth"]
+graders = ["geofence"]
+
+[[run]]
+test = "TC-116"
+repeat = 2
+args = ["--fence-mode", "althold", "--fence-switch", "off"]
+graders = ["geofence"]

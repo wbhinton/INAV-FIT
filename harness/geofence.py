@@ -1,4 +1,4 @@
-"""TC-115: a flight straight at an INAV geozone border (INAV pull request 12432).
+"""TC-115 and TC-116: a flight straight at an INAV geozone border (INAV pulls 12432 and 12394).
 
 A test program for step 8 of the standard run sequence (``--program geofence``). After T0 it turns
 to ``heading_deg`` in NAV ALTHOLD, lets go of the sticks and flies at the border of a circular
@@ -7,6 +7,9 @@ inclusive zone whose action is AVOID. It never touches the sticks again: a turn 
 ``--fence-mode`` picks what the pilot has switched on when the aircraft meets the border: NAV
 ALTHOLD with the ANGLE switch on, NAV ALTHOLD alone (the mode switch in its ACRO position), or
 NAV CRUISE, in which INAV is known to act.
+
+With ``--fence-switch`` (TC-116) the pilot flips a switch 100 m outside: NAV RTH on, or NAV ALTHOLD
+off. The FC must take it, whatever the geozone is doing.
 
 INAV leaves geozones out of boards with 512 KB of flash: this needs a build with them (D-066) and
 the ``geozone-circle`` variant. ``read_fence`` reads the zone back before the flight.
@@ -30,6 +33,7 @@ from harness.runway import Observation
 
 __all__ = [
     "FENCE_MODES",
+    "FENCE_SWITCHES",
     "Fence",
     "Geofence",
     "GeofenceConfig",
@@ -37,6 +41,7 @@ __all__ = [
     "decode_fence",
     "grade",
     "grade_run",
+    "grade_switch",
     "read_fence",
 ]
 
@@ -47,6 +52,8 @@ FENCE_MODES = {
     "althold-only": (NavMode.ALTHOLD, FlightMode.ACRO),
     "cruise": (NavMode.CRUISE, FlightMode.ANGLE),
 }
+FENCE_SWITCHES = ("none", "rth", "off")
+MAX_ANSWER_S = 2.0  # guess: the modes are polled every 0.5 s
 MAX_OUTSIDE_M = 200.0  # guess: INAV starts to turn 75 m before the border, and a turn takes ~130 m
 
 
@@ -77,6 +84,9 @@ class GeofenceConfig:
     near_m: float = 150.0  # this close counts as having met the border
     through_m: float = 400.0  # this far outside, INAV has let the aircraft go
     back_m: float = 200.0  # this far inside again, INAV has turned it back
+    switch: str = "none"
+    switch_at_m: float = 100.0  # outside the border
+    switch_watch_s: float = 20.0  # then the flight ends, 750 m outside if nothing happened
     floor_agl_m: float = 100.0
     throttle_us: float = MID
 
@@ -95,6 +105,7 @@ class Geofence:
         self._leg_start: float | None = None
         self._met = False
         self._active = False
+        self._flipped: float | None = None
 
     def _stop(self, reason: str) -> RcCommand | None:
         self.invalid_reason = reason
@@ -133,6 +144,9 @@ class Geofence:
             if outside > -c.near_m:
                 self._met = True
                 self.events.append((obs.t_s, f"{c.near_m:.0f} m from the fence"))
+        elif c.switch != "none":
+            if self._flipped is not None or outside > c.switch_at_m:
+                return self._after_the_switch(obs, t)
         elif outside > c.through_m or outside < -c.back_m:
             self.events.append((obs.t_s, "through the fence" if outside > 0 else "turned back"))
             return None
@@ -141,6 +155,29 @@ class Geofence:
                 return None  # neither through nor back: the grade says how far out it got
             return self._stop("never met the fence")
         return RcCommand(arm=True, throttle=c.throttle_us, nav=nav, mode=switch)
+
+    def _after_the_switch(self, obs: Observation, t: float) -> RcCommand | None:
+        """NAV RTH goes on on top of the mode switch, as a pilot would; "off" leaves ANGLE."""
+        c = self.config
+        nav, mode = FENCE_MODES[c.mode]
+        if self._flipped is None:
+            self._flipped = t
+            self.stage = "switched"
+            what = "NAV RTH on" if c.switch == "rth" else f"NAV {nav.name} off"
+            self.events.append((obs.t_s, f"{what}, {c.switch_at_m:.0f} m outside the fence"))
+        since = t - self._flipped
+        if since > c.switch_watch_s:
+            return None
+        active = obs.active_modes or frozenset()
+        answered = NavMode.RTH.value in active if c.switch == "rth" else nav.value not in active
+        if answered and since > 0 and "switch_answered_s" not in self.metrics:
+            self.metrics["switch_answered_s"] = since
+            self.events.append((obs.t_s, f"the FC took the switch after {since:.1f} s"))
+        if c.switch == "rth":
+            return RcCommand(
+                arm=True, throttle=c.throttle_us, nav=nav, mode=mode, extra_nav=(NavMode.RTH,)
+            )
+        return RcCommand(arm=True, throttle=c.throttle_us, mode=mode)
 
 
 def decode_fence(zone: bytes, vertex: bytes) -> Fence:
@@ -189,20 +226,43 @@ def grade(fence: Fence, track: Iterable[tuple[float, float, float]]) -> Grade:
     return Grade(all(c.passed for c in checks), checks, facts)
 
 
+def grade_switch(answered_s: float | None, watched_s: float) -> Grade:
+    """``answered_s``: None if the FC never took the switch while it was watched."""
+    took = watched_s if answered_s is None else answered_s
+    ok = answered_s is not None and answered_s <= MAX_ANSWER_S
+    checks = [Check("the FC took the mode switch after (s)", took, f"<= {MAX_ANSWER_S:g}", ok)]
+    return Grade(ok, checks, {"answered": float(answered_s is not None)})
+
+
 def grade_run(run: Path) -> Grade | None:
-    """Whether INAV kept the aircraft in; None if it never flew at the fence."""
+    """Whether INAV kept the aircraft in, or took the switch; None if it never got there."""
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     if not summary.get("fence"):
         return None
     with (run / "frames.csv").open(encoding="utf-8", newline="") as f:
-        track = [
-            (int(r["t_sched_ns"]) / 1e9, float(r["lat_deg"]), float(r["lon_deg"]))
+        rows = [
+            (
+                r["program_stage"],
+                int(r["t_sched_ns"]) / 1e9,
+                float(r["lat_deg"]),
+                float(r["lon_deg"]),
+            )
             for r in csv.DictReader(f)
-            if r["program_stage"] == "fence" and r["lat_deg"]
+            if r["program_stage"] in ("fence", "switched") and r["lat_deg"]
         ]
-    if not track:
+    fence = Fence(**summary["fence"])
+    if summary.get("fence_switch", "none") != "none":
+        after = [r for r in rows if r[0] == "switched"]
+        if not after:
+            return None
+        result = grade_switch(
+            summary["metrics"].get("switch_answered_s"), after[-1][1] - after[0][1]
+        )
+        result.facts["end_outside_m"] = fence.outside_m(after[-1][2], after[-1][3])
+    elif rows:
+        result = grade(fence, [r[1:] for r in rows])
+    else:
         return None
-    result = grade(Fence(**summary["fence"]), track)
     out = {
         "verdict": "PASS" if result.passed else "FAIL",
         "checks": [asdict(c) for c in result.checks],

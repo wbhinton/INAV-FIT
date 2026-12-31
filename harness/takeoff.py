@@ -60,7 +60,7 @@ from harness.autotune import (
     set_ff,
     write_gains,
 )
-from harness.geofence import FENCE_MODES, Geofence, GeofenceConfig, read_fence
+from harness.geofence import FENCE_MODES, FENCE_SWITCHES, Geofence, GeofenceConfig, read_fence
 from harness.link_loss import SOARING_BOX, LinkLoss, LinkLossConfig
 from harness.mission import (
     Mission,
@@ -400,6 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="geofence: what is switched on at the border (TC-115)",
     )
     parser.add_argument(
+        "--fence-switch",
+        choices=FENCE_SWITCHES,
+        default="none",
+        help="geofence: flip this 100 m outside, NAV RTH on or the nav mode off (TC-116)",
+    )
+    parser.add_argument(
         "--ground-checks",
         action="store_true",
         help="TC-107: arming checks on the runway (throttle high, ARM switch, nav mode,"
@@ -732,7 +738,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         axes = AXES if args.tune_axes == "both" else (args.tune_axes,)
         tuning = Autotune(AutotuneConfig(axes=axes))
     tune_log: dict[str, object] = {}
-    fencing = Geofence(GeofenceConfig(mode=args.fence_mode)) if args.program == "geofence" else None
+    fencing = (
+        Geofence(GeofenceConfig(mode=args.fence_mode, switch=args.fence_switch))
+        if args.program == "geofence"
+        else None
+    )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
     ground = ModeScript(ground_steps()) if args.ground_checks else None
     if ground is not None and args.program != "hold":
@@ -894,6 +904,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "autotune": tune_log or None,
         "fence": asdict(fencing.fence) if fencing and fencing.fence else None,
         "fence_mode": args.fence_mode if fencing else None,
+        "fence_switch": args.fence_switch if fencing else "none",
         "mode_steps": len(script.steps) if script else 0,
         "mission": (
             {

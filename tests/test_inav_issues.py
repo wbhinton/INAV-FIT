@@ -23,6 +23,7 @@ from harness.geofence import (
     Geofence,
     GeofenceConfig,
     decode_fence,
+    grade_switch,
 )
 from harness.geofence import grade as fence_grade
 from harness.landing_grade import grade_landed
@@ -251,6 +252,33 @@ def test_the_fence_grade_allows_an_overshoot_but_not_a_flight_through() -> None:
     through = fence_grade(FENCE, track([500, 1100, 1401]))
     assert [c.passed for c in through.checks] == [False, False]
     assert through.facts["crossed_after_s"] == 1.0
+
+
+@pytest.mark.parametrize("switch", ["rth", "off"])
+@pytest.mark.parametrize("obeys", [True, False])
+def test_a_switch_is_flipped_outside_the_fence_and_timed(switch: str, obeys: bool) -> None:
+    program = Geofence(GeofenceConfig(heading_deg=0.0, switch=switch), FENCE)
+    north, flipped_at = 0.0, None
+    for i in range(400):
+        t = i * 0.5
+        north += 15.0
+        taken = obeys and flipped_at is not None and t - flipped_at >= 1.0
+        modes = {3} if not taken else {10} if switch == "rth" else set()
+        o = replace(obs(t, heading=0.0, modes=modes, agl=200.0),
+                    lat_deg=FENCE.lat_deg + north / 111195.0, lon_deg=FENCE.lon_deg)  # fmt: skip
+        cmd = program.step(o, t)
+        if cmd is None:
+            break
+        if program.stage == "switched":
+            if flipped_at is None:
+                flipped_at = t
+                assert 1100 < north <= 1115
+            assert cmd.mode is FlightMode.ANGLE
+            assert (NavMode.RTH in cmd.extra_nav) == (switch == "rth")
+            assert (cmd.nav is None) == (switch == "off")
+    assert flipped_at is not None and not program.invalid_reason
+    assert program.metrics.get("switch_answered_s") == (1.0 if obeys else None)
+    assert grade_switch(program.metrics.get("switch_answered_s"), 20.0).passed is obeys
 
 
 def test_the_fence_is_read_from_the_fc() -> None:
