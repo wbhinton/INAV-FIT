@@ -53,11 +53,11 @@ EARTH_RADIUS_M = 6371000.0
 
 @dataclass(frozen=True, slots=True)
 class Envelope:
-    cross_track_m: float = 15.0  # TC-001 (guess)
-    alt_m: float = 10.0  # TC-001 (guess)
+    cross_track_m: float = 12.0  # TC-001, D-065
+    alt_m: float = 5.0  # TC-001, D-065
     leg_from: float = 0.3
     leg_to: float = 0.9
-    bank_deg: float = 45.0
+    bank_deg: float = 40.0  # nav_fw_bank_angle 35 + margin, D-065
     floor_agl_m: float = 30.0
     recovery_s: float = 15.0
     overshoot_m: float = 60.0  # past a corner with a camera record (44 m at most without one)

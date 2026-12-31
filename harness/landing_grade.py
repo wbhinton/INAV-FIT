@@ -77,15 +77,15 @@ GE99 = Runway(
 @dataclass(frozen=True, slots=True)
 class Envelope:
     approach_m: float = 200.0
-    approach_heading_deg: float = 15.0
+    approach_heading_deg: float = 10.0  # D-065
     before_aim_m: float = 100.0
     past_aim_m: float = 300.0
     centreline_m: float = 5.0
     sink_ms: float = 2.0
-    bank_deg: float = 10.0
+    bank_deg: float = 5.0  # D-065
     heading_deg: float = 10.0
     bounce_m: float = 1.0
-    disarm_s: float = 15.0
+    disarm_s: float = 6.0  # D-065
 
 
 @dataclass(frozen=True, slots=True)

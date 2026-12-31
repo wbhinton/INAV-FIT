@@ -66,7 +66,7 @@ Not flown: its new order of RC loss before GPS loss. These runs do not count for
 
 ### Comment for #12428
 
-Status: draft, not posted (D-055).
+Status: [posted by the owner on 31 Dec 2026](https://github.com/iNavFlight/inav/pull/12428#issuecomment-8255853985).
 
 > I flew this on real hardware: SKYSTARSF722HDPRO (STM32F722), your commit `22a95569c`, fixed wing, simulated sensors over `MSP_SIMULATOR` from X-Plane 12, RC over CRSF. **No freeze in five flights**, and the FC answered every simulator frame.
 >

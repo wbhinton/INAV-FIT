@@ -71,17 +71,17 @@ set nav_fw_wp_tracking_max_angle = 60      # INAV's default; 30 from 17 to 26 De
 | 9c. Touchdown | Holds; logs the first sample below 0.5 m AGL: position, speeds, sink, attitude; then the highest bounce | |
 | 9d. Rollout | Holds; ARM stays on so that INAV's landing detection does the disarm; logs where it stops | FC disarms within 420 s of RTH (guess); otherwise the harness disarms, the run is COMPLETE and the grader fails it |
 
-Grading from truth (`grade-landing`; all guesses until more landings):
+Grading from truth (`grade-landing`; approach direction, bank and disarm measured, D-065; the rest are guesses):
 
 | Measure | Pass |
 | --- | --- |
-| Final approach direction | Within 15 deg of 39.6 or 219.6 deg over the last 200 m; matches the wind rule |
+| Final approach direction | Within 10 deg of 39.6 or 219.6 deg over the last 200 m; matches the wind rule |
 | Touchdown point, along the runway | Between 100 m before and 300 m past the aim point |
 | Touchdown point, across the runway | Within 5 m of the centreline (runway is 15 m wide) |
-| At touchdown | Sink rate under 2 m/s, bank under 10 deg, heading within 10 deg of the runway |
+| At touchdown | Sink rate under 2 m/s, bank under 5 deg, heading within 10 deg of the runway |
 | Bounce | No rise above 1 m AGL after touchdown |
 | Rollout | Stops on the runway surface |
-| Disarm | By INAV's landing detection, not by the harness |
+| Disarm | By INAV's landing detection within 6 s of stopping, not by the harness |
 
 ## Requirements and test cases
 

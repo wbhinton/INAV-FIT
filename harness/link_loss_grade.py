@@ -60,7 +60,7 @@ class Envelope:
     # The turn home is timed against the turn INAV may fly, not a fixed time:
     # the first TC-101 flight (runs/takeoff-20261217-154401) needed a 140 deg
     # turn, 11.4 s at nav_fw_bank_angle = 35 deg and 32 m/s, and took 13.7 s.
-    turn_start_s: float = 2.0
+    turn_start_s: float = 1.0  # D-065
     turn_bank_deg: float = 20.0
     nav_bank_deg: float = 35.0  # nav_fw_bank_angle (10-nav-default.txt)
     turn_margin_s: float = 5.0

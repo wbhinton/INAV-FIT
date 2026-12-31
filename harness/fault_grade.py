@@ -95,10 +95,10 @@ class Envelope:
     vne_ms: float = 45.0  # (guess)
     recover_s: float = 2.0
     turn_bank_deg: float = 15.0  # TC-303: the loiter flies 17 to 41 deg
-    drain_alt_m: float = 20.0  # TC-303, as TC-201 (guess)
+    drain_alt_m: float = 20.0  # TC-303 (guess)
     pitot_reject_s: float = 3.0  # TC-303: INAV needs 0.2 s, the polls up to 1 s (guess)
     bank_deg: float = 45.0  # TC-201
-    gps_alt_m: float = 20.0  # TC-201
+    gps_alt_m: float = 5.0  # TC-201, D-065
     rth_s: float = 15.0  # TC-201
     home_s: float = 45.0  # TC-201 (guess): 850 m away at 32 m/s is 27 s plus a turn
     home_radius_m: float = 200.0  # TC-201: the loiter there is up to 172 m out

@@ -301,7 +301,7 @@ def test_fault_grade_gps_loss_expects_the_return_home(kind: str) -> None:
         return [c.name.removeprefix(f"{tag}: ") for c in fault_grade(rows, f)[0] if not c.passed]
 
     lost = [frow(t) for t in range(0, 25)]
-    lost += [frow(t, modes=(), state=14, elev=899.0 - (t - 25) * 0.5) for t in range(25, 56)]
+    lost += [frow(t, modes=(), state=14, elev=899.0 - (t - 25) * 0.1) for t in range(25, 56)]
     flying_home = [frow(t, modes=rth, state=2) for t in range(56, 85)]
     good = lost + flying_home + [at_home(t) for t in range(85, 100)]
     assert failed(good) == []
@@ -340,6 +340,9 @@ def test_fault_grade_gps_loss_expects_the_return_home(kind: str) -> None:
     # The height loss still counts on its own.
     sunk = [replace(r, elevation_m=r.elevation_m - 85.0) if r.t_s == 54 else r for r in good]
     assert failed(sunk) == ["altitude change with the fault on (m)"]
+    # 5 m since D-065: 9 m below the start fails, which the old 20 m let pass.
+    slight = [replace(r, elevation_m=r.elevation_m - 6.0) if r.t_s == 54 else r for r in good]
+    assert failed(slight) == ["altitude change with the fault on (m)"]
 
 
 def test_fault_grade_reports_a_fault_the_test_never_reached() -> None:

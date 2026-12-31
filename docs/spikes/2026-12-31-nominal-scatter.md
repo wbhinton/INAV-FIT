@@ -1,6 +1,6 @@
 # Nominal flights: scatter, and proposed limits
 
-48 flights in the night of 30 to 31 Dec 2026, to replace guessed limits in [requirements.md](../requirements.md). **The limits below are proposals. Nothing in the requirements or the graders has changed; the owner decides.**
+48 flights in the night of 30 to 31 Dec 2026, to replace guessed limits in [requirements.md](../requirements.md). **The owner approved them on 31 Dec 2026; they are in the graders and the requirements (D-065), except the 40 deg bank limit for TC-101 and TC-201, see [Regraded](#regraded-against-every-saved-flight).**
 
 Setup: Skystars F722 HD Pro, stock INAV 10.0.0-rc2 (`f1cd5c6f`), plain test setup (`configs/applied/2026-12-31-skystarsf722hdpro-5.txt` to `-8.txt`), X-Plane 12, calm air, harness `74797bd`. Suite `nominal-flights`, four rounds. The FC was restarted before each round. No flight was invalid.
 
@@ -27,6 +27,21 @@ Setup: Skystars F722 HD Pro, stock INAV 10.0.0-rc2 (`f1cd5c6f`), plain test setu
 The proposals leave clear room above the worst flight, because these flights are one aircraft, one setup and calm air. Limits this tight would fail TC-001 on newer INAV builds with `apa_pow = 115` (13 to 20 m of cross-track): that is a real difference, so it should show.
 
 Not covered: wind, faults other than TC-101 and TC-201, IMU mode.
+
+## Regraded against every saved flight
+
+The measured values of all saved graded flights (stock and patched builds, X-Plane 11 and 12) were compared with the proposed limits, 31 Dec 2026. Flights that passed and would now fail on the grader that decides the test:
+
+| Test | Limit | Flights | What they are |
+| --- | --- | --- | --- |
+| TC-001 | cross-track 12 m | 13 | Suites `mission-accuracy` and `landing-fix`, on builds of newer INAV: 12.2 to 15.0 m. Expected |
+| TC-101 | bank 40 deg | 4 | X-Plane 11, a different aircraft: 42 to 45 deg |
+| TC-201, TC-203, TC-204 | bank 40 deg | 22 | 9 in X-Plane 11. The other 13 are older flights graded before D-058, when the check still ran into the hold above home |
+| TC-207 | bank 40 deg | 2 | Stick held off centre: 40.2 and 40.7 deg |
+
+So 40 deg is used for TC-001 only. In X-Plane 12, no TC-101 or TC-201 flight passes 40 deg under today's check, but the limit is shared with the tests above.
+
+Reported, not counted: landings without GPS (TC-206) reach 14.9 deg of approach track error and 7.4 s to the disarm, so their landing report will now note them. TC-206 has its own envelope and its verdicts do not change.
 
 ## The two centreline limits should stay
 

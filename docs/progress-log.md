@@ -7,9 +7,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **[#12428](https://github.com/iNavFlight/inav/pull/12428), someone else's fix for #12410: 5 of 5 flights without a freeze** on its own build, the same behaviour as our PR-008. Recommended: do not open PR-008, post the result there instead ([comment](problem-reports/PR-008-gps-failsafe-freezes-fc.md#comment-for-12428)).
 - **[#12416](https://github.com/iNavFlight/inav/pull/12416) on rc2: 4 of 4 radio-loss landings fly the base leg and touch down at 122 to 127 m**, against 266 to 272 m in all eight of the night. They are still 11 to 12 m beside the centreline. [PR-005](problem-reports/PR-005-landing-skips-final-approach.md), [#11751](inav-issues/11751.md).
 - **PR-009 repeated on the idle bench:** 55 to 492 telemetry frames per second at 07:43, 71.6 min after the restart.
-- The FC is back on its own rc2 and settings, from a full copy of its flash; only gyro calibration values differ.
+- **Eight guessed limits replaced (D-065)**, after comparing them with every saved flight: no stock rc2 verdict changes. A 40 deg bank limit is used for TC-001 only; TC-101 and the GPS fault tests keep 45. [Spike](spikes/2026-12-31-nominal-scatter.md#regraded-against-every-saved-flight).
+- Comments posted by the owner: [#12428](https://github.com/iNavFlight/inav/pull/12428#issuecomment-8255853985), [#12341](https://github.com/iNavFlight/inav/issues/12341#issuecomment-8255797876), [#11751](https://github.com/iNavFlight/inav/issues/11751#issuecomment-8255721412).
+- The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
-Next: owner posts the #12428 and #11751 comments, decides on PR-008 and the proposed limits; look for the steady offset from the centreline; build and test a fix for PR-009.
+Next: owner decides on PR-008; look for the steady offset from the centreline; build and test a fix for PR-009.
 
 ## 2026-12-31: a night of 167 flights
 
