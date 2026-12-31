@@ -45,7 +45,16 @@ Reported, not counted: landings without GPS (TC-206) reach 14.9 deg of approach 
 
 ## The two centreline limits should stay
 
-All 48 landings miss them, always to the same side. 7.6 m is half the runway's width, so every one of these aircraft stops beside the runway. A higher limit would hide that. An error this steady points at an offset in the approach or the setup, which can be looked for.
+All 48 landings miss them, always to the same side. 7.6 m is half the runway's width, so every one of these aircraft stops beside the runway. A higher limit would hide that. The cause is mostly known ([autoland.md](../autoland.md), E6 and E7): the turn onto final overshoots, and the aircraft is still moving to the right when the motor stops.
+
+Where the offset builds up, means from X-Plane's true position (+ = right of the centreline; the 48 flights and the four with #12416 of 31 Dec):
+
+| | At the aim point | Touchdown | Stop | Added on the ground | Heading off the runway at touchdown |
+| --- | --- | --- | --- | --- | --- |
+| Short landings (28) | 1.7 m | 8.6 m | 11.6 m | 3.0 m (1.0 to 4.2) | 4.2 deg |
+| Long landings (24) | 2.9 m | 7.6 m | 10.6 m | 3.0 m (2.3 to 3.8) | 3.5 deg |
+
+So about 5 to 7 m come from the glide and 3 m from the ground roll of about 135 m.
 
 ## Touchdown distance falls into two groups
 

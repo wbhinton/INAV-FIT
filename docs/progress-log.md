@@ -13,7 +13,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **#12317's build fixes the endless calibration**, 3 of 3 starts, against 0 of 3 on rc2 ([page](inav-issues/12317.md)).
 - The FC was back on its own rc2 and settings after these flights, from a full copy of its flash; only gyro calibration values differ.
 
-Next: look for the steady offset from the centreline; build and test a fix for PR-009.
+Next: owner reviews PR-009's fix; landings at 30 deg with #12416 against the offset from the centreline (most of it comes from the glide, 3 m from the ground roll).
 
 ## 2026-12-31: a night of 167 flights
 
