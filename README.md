@@ -4,7 +4,7 @@ An automated hardware-in-the-loop test rig that flies a real INAV flight control
 
 ## Why this exists
 
-In late 2026 one of my INAV fixed wings stopped responding in flight. I got it back, but never established the cause: the blackbox was already full before that flight. I no longer trusted the setup, and flying more and hoping was not going to change that. So I built a way to put a real flight controller through the failures I worry about, over and over, where a crash costs nothing.
+In late 2026 one of my INAV fixed wings stopped answering the sticks in a turn and crashed. I never established the cause: the blackbox was already full before that flight. I no longer trusted the setup, and flying more and hoping was not going to change that. So I built a way to put a real flight controller through the failures I worry about, over and over, where a crash costs nothing.
 
 Field-testing failsafes on a real aircraft is slow and risky. This rig tests the real firmware on real hardware against faults that are hard to create safely outdoors: GPS loss and jumps, pitot failure, gyro drift, RC link loss and a jammed control surface.
 
