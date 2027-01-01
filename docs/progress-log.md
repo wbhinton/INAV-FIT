@@ -13,6 +13,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - [#12432](https://github.com/iNavFlight/inav/pull/12432): @MartinovEm confirmed the bug and the fix in SITL, and found that without #12391 it makes the dive above a ceiling start at once instead of after 30 s.
 - **New fault: a stuck barometer** (`baro-freeze`, F-BAR-01, TC-304, D-067), written but not flown. It came from a Discord talk with @error414, who tests INAV's I2C drivers on a simulator and found that INAV calls a sensor on a stuck line healthy ([#12328](https://github.com/iNavFlight/inav/pull/12328)). A model of INAV's height estimator gives 6.5 m of error at the default setting and about 100 m with `inav_default_alt_sensor = BARO`.
 - **`pixi run blackbox check`** (D-068), from a look through the INAV maintainer's [inav-claude](https://github.com/sensei-hacker/inav-claude): 24 of our 77 saved logs hold a flight that stops before INAV's end mark, always the last one in a full flash. No log named in a problem report or an issue page is among them.
+- **`pixi run sitl-check`** (D-069): a reproduction script on two SITL builds, without and with a fix. PR-004 shows in all eight rounds on INAV's nightly 594 and in none on 596, the merge of our #12415 ([output](problem-reports/repro/pr004-output-sitl.txt)).
 
 Next: fly `baro-freeze` on both settings; reactions to #12416 and #12433, then PR-007.
 

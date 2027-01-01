@@ -1,0 +1,145 @@
+=== WITHOUT the fix: inav_SITL.exe of nightly v10.0.0-20270101.594
+Firmware built: Jan  1 202706:02:133b334ccf
+Round 1: one mission, waypoints 1 and 2 only
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 ..#######   WRONG
+  2         ########                 ...######   WRONG
+  3         ########                 ....#####   WRONG
+  4         ########                 .....####   WRONG
+  5         ########                 ......###   WRONG
+  6         ########                 .......##   WRONG
+  7         ########                 ........#   WRONG
+  8         ########                 .........   WRONG
+  9         ........                 .........   WRONG
+  10        ........                 .........   WRONG
+Round 2: the same again
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 ..#######   WRONG
+  2         ########                 ...######   WRONG
+  3         ########                 ....#####   WRONG
+  4         ########                 .....####   WRONG
+  5         ########                 ......###   WRONG
+  6         ########                 .......##   WRONG
+  7         ########                 ........#   WRONG
+  8         ########                 .........   WRONG
+  9         ........                 .........   WRONG
+  10        ........                 .........   WRONG
+Round 3: waypoint 0 sent before each upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 ..#######   WRONG
+  2         ########                 ..#######   WRONG
+  3         ########                 ..#######   WRONG
+  4         ########                 ..#######   WRONG
+  5         ########                 ..#######   WRONG
+  6         ########                 ..#######   WRONG
+  7         ########                 ..#######   WRONG
+  8         ########                 ..#######   WRONG
+  9         ########                 ..#######   WRONG
+  10        ########                 ..#######   WRONG
+Round 4: three missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 ....#####   WRONG
+  2         ########                 .......##   WRONG
+  3         ........                 .........   WRONG
+Round 5: nine missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .........
+  1         ........                 .........   WRONG
+Round 6: one mission, last waypoint sent twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 ...######   WRONG
+  2         ########                 .....####   WRONG
+  3         ########                 .......##   WRONG
+Round 7: three missions, each last twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 .......##   WRONG
+  2         ........                 .........   WRONG
+  3         ........                 .........   WRONG
+Round 8: two missions, waypoint 3 also before 2
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ..#######
+  1         ########                 ...######   WRONG
+  2         ########                 .....####   WRONG
+  3         ########                 .......##   WRONG
+Stored approaches back after the last reboot: yes
+exit code 1
+
+=== WITH the fix: inav_SITL.exe of nightly v10.0.0-20270101.596
+Firmware built: Jan  1 202707:14:13c52e730b
+Round 1: one mission, waypoints 1 and 2 only
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 2: the same again
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 3: waypoint 0 sent before each upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+  4         ########                 .########
+  5         ########                 .########
+  6         ########                 .########
+  7         ########                 .########
+  8         ########                 .########
+  9         ########                 .########
+  10        ########                 .########
+Round 4: three missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 ...######
+  2         ########                 ...######
+  3         ########                 ...######
+Round 5: nine missions in one upload
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .........
+  1         ########                 .........
+Round 6: one mission, last waypoint sent twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 .########
+  1         ########                 .########
+  2         ########                 .########
+  3         ########                 .########
+Round 7: three missions, each last twice
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ...######
+  1         ########                 ...######
+  2         ########                 ...######
+  3         ########                 ...######
+Round 8: two missions, waypoint 3 also before 2
+  upload    records 0-7 (safehomes)  8-16 (missions)   # kept, . cleared
+  expected  ########                 ..#######
+  1         ########                 ..#######
+  2         ########                 ..#######
+  3         ########                 ..#######
+Stored approaches back after the last reboot: yes
+exit code 0
+
+Result: the defect shows without the fix and is gone with it

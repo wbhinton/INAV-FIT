@@ -5,6 +5,8 @@ simulator and none of the INAV-FIT code.
 
     python pr004_approach_wipe.py COM11
 
+INAV's SITL works too: give socket://127.0.0.1:5760 in place of the port.
+
 Each round reboots the FC, writes a marker into all 17 approach records, uploads
 and prints which records are still there. Rounds 1 to 3 upload the same
 two-waypoint mission ten times, rounds 4 and 5 several missions at once, rounds
@@ -44,7 +46,7 @@ def crc8(data: bytes) -> int:
 class Fc:
     def __init__(self, port: str) -> None:
         self.port = port
-        self.ser = serial.Serial(port, 115200, timeout=1.0)
+        self.ser = serial.serial_for_url(port, 115200, timeout=1.0)
 
     def request(self, cmd: int, payload: bytes = b"") -> bytes:
         body = struct.pack("<BHH", 0, cmd, len(payload)) + payload
@@ -68,7 +70,7 @@ class Fc:
         deadline = time.monotonic() + 20.0
         while True:
             try:
-                self.ser = serial.Serial(self.port, 115200, timeout=1.0)
+                self.ser = serial.serial_for_url(self.port, 115200, timeout=1.0)
                 self.request(MSP_BUILD_INFO)
                 return
             except (serial.SerialException, RuntimeError):
