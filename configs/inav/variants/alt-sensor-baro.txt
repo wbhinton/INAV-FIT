@@ -1,0 +1,4 @@
+# Variant: barometer before GPS as INAV's height source (TC-304, D-067). INAV's default is GPS.
+# When the two differ by more than 4 x inav_baro_epv (4 m) INAV follows the barometer alone, so a
+# frozen one is believed. Only for showing that.
+set inav_default_alt_sensor = BARO

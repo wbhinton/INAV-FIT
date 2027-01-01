@@ -15,6 +15,7 @@ from bridge.fc_status import (
     MSP2_INAV_AIR_SPEED,
     MSP2_INAV_ANALOG,
     MSP2_INAV_STATUS,
+    MSP_ALTITUDE,
     MSP_BOXIDS,
     MSP_NAV_STATUS,
     MSP_SENSOR_STATUS,
@@ -88,6 +89,8 @@ class FakeFc:
                 self._reply(MSP_SENSOR_STATUS, self.sensors)
             elif frame.cmd == MSP2_INAV_AIR_SPEED:
                 self._reply(MSP2_INAV_AIR_SPEED, self.air_speed_cms.to_bytes(4, "little"))
+            elif frame.cmd == MSP_ALTITUDE:
+                self._reply(MSP_ALTITUDE, struct.pack("<ihi", -250, 0, 9310))
             elif frame.cmd == MSP2_INAV_ANALOG:
                 self.analog_requests += 1
                 self._reply(MSP2_INAV_ANALOG, self.analog)

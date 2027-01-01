@@ -516,3 +516,54 @@ def test_the_pilot_touches_the_roll_stick_only_when_asked() -> None:
 def test_a_bad_stick_is_refused(text: str) -> None:
     with pytest.raises(ValueError):
         parse_stick(text)
+
+
+def _baro_rows(stuck: bool = True, off_by: float = 0.0) -> list[FRow]:
+    """Level, a climb from 10 s, and a landing; INAV's height is 800 m under truth."""
+    from dataclasses import replace
+
+    rows = []
+    for t in range(0, 120):
+        true = 880.0 + 2.0 * min(max(t - 10, 0), 40)
+        baro = 100.0 if stuck and t >= 20 else true - 780.0
+        wrong = off_by if 30 <= t < 35 else 0.0
+        rows.append(replace(frow(t, elev=true), landing=t >= 90, fc_baro_alt_m=baro,
+                            fc_alt_m=true - 800.0 + wrong + 0.01 * (t % 2)))  # fmt: skip
+    return rows
+
+
+def test_fault_grade_baro_freeze_judges_inavs_height() -> None:
+    from dataclasses import replace
+
+    f = [FaultSpec("baro-freeze", 20.0, math.inf)]
+
+    def failed(rows: list[FRow]) -> list[str]:
+        return [c.name.split(": ")[1] for c in fault_grade(rows, f)[0] if not c.passed]
+
+    height = "INAV's height off the true one (m)"
+    still = "change of INAV's barometer height (m)"
+    assert failed(_baro_rows()) == []
+    assert failed(_baro_rows(off_by=-9.0)) == []
+    assert failed(_baro_rows(off_by=-11.0)) == [height]
+    assert failed(_baro_rows(stuck=False)) == [still]  # the fault never reached INAV
+    level = [replace(r, elevation_m=880.0, fc_alt_m=80.0 + 0.01 * (r.t_s % 2))
+             for r in _baro_rows()]  # fmt: skip
+    assert failed(level) == ["change of true height (m)"]  # nothing was tested
+    # The landing counts too, until the FC is disarmed.
+    late = [replace(r, fc_alt_m=r.fc_alt_m + 20.0) if r.t_s >= 100 else r for r in _baro_rows()]
+    assert failed(late) == [height]
+    assert failed([replace(r, armed=r.t_s < 100) for r in late]) == []
+    # Never polled: fails, it does not pass by default.
+    assert height in failed([replace(r, fc_alt_m=math.nan) for r in _baro_rows()])
+    # A stale reply is not compared with truth that has moved on.
+    held = {r.t_s: r.fc_alt_m for r in _baro_rows()}
+    slow = [replace(r, fc_alt_m=held[r.t_s - r.t_s % 8]) for r in _baro_rows()]
+    assert failed(slow) == []
+
+
+def test_only_an_endless_gps_loss_changes_how_the_flight_ends() -> None:
+    from harness.takeoff import mission_config
+
+    assert mission_config("aligned", [FaultSpec("gps-loss", 40.0, math.inf)]).fault_endless
+    baro = mission_config("aligned", [FaultSpec("baro-freeze", 20.0, math.inf)])
+    assert not baro.fault_endless and math.isfinite(baro.earliest_rth_end_s)

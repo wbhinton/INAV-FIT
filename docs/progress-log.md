@@ -11,8 +11,9 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - The README says why the project exists.
 - Comments posted by the owner: [#12391](https://github.com/iNavFlight/inav/pull/12391#issuecomment-8281442382) and [#12394](https://github.com/iNavFlight/inav/pull/12394#issuecomment-8281468001). #12416 has its new description and the merge commit.
 - [#12432](https://github.com/iNavFlight/inav/pull/12432): @MartinovEm confirmed the bug and the fix in SITL, and found that without #12391 it makes the dive above a ceiling start at once instead of after 30 s.
+- **New fault: a stuck barometer** (`baro-freeze`, F-BAR-01, TC-304, D-067), written but not flown. It came from a Discord talk with @error414, who tests INAV's I2C drivers on a simulator and found that INAV calls a sensor on a stuck line healthy ([#12328](https://github.com/iNavFlight/inav/pull/12328)). A model of INAV's height estimator gives 6.5 m of error at the default setting and about 100 m with `inav_default_alt_sensor = BARO`.
 
-Next: reactions to #12416 and #12433, then PR-007.
+Next: fly `baro-freeze` on both settings; reactions to #12416 and #12433, then PR-007.
 
 ## 2026-12-31: INAV's fix for the freeze and our #12416, flown
 

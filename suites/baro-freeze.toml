@@ -1,0 +1,28 @@
+# Barometer stuck from the climb to the end of the flight (TC-304, D-067), about 20 min.
+# The reading freezes, INAV is not told, and the GPS goes on. Fly it on two FC setups:
+# - the test setup (inav_default_alt_sensor = GPS, INAV's default): a model of INAV's
+#   height estimator gives an error of about 6.5 m, then INAV ignores the barometer;
+# - with the alt-sensor-baro variant on top: INAV should believe the frozen reading. The
+#   model is 100 m wrong after the climb, so expect a FAIL, a climb that does not stop,
+#   or a landing that goes wrong.
+#   pixi run apply-config --port COM11 --rx esp32 --variant autoland-ge99
+#   --variant gps-fix-estimation --variant alt-sensor-baro (it asks before saving).
+# X-Plane's ground is flat under missions/tc301-ge99-climb.mission: 80 m clear or more.
+# Run: pixi run suite suites/baro-freeze.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "baro-freeze"
+run_timeout_s = 900
+max_rig_errors = 2
+# Calm air (D-050): the loaded flight's own wind turns the parked aircraft off the runway.
+args = ["--wind", "0"]
+
+# TC-304: frozen from 20 s after T0, inside the climb from 80 to 160 m (about 14 to
+# 49 s after T0, estimated).
+[[run]]
+test = "TC-304"
+repeat = 3
+args = ["--program", "mission", "--mission", "missions/tc301-ge99-climb.mission",
+        "--handover-agl", "60", "--end", "land", "--fault", "baro-freeze@20+end"]
+graders = ["fault"]
+report = ["mission", "landing"]

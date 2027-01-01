@@ -95,6 +95,7 @@ Reply, 19 bytes and then OSD data, which we ignore:
 | `MSP_NAV_STATUS` (121) | Nav mode, state and error. Its desired heading is stale in fixed-wing RTH: not used |
 | `MSP_SENSOR_STATUS` (151) | Sensor health, in fault runs |
 | `MSP2_INAV_AIR_SPEED` (0x2009), `MSP2_INAV_ANALOG` (0x2002) | Airspeed INAV flies on, battery state |
+| `MSP_ALTITUDE` (109) | INAV's estimated height and its barometer's, in barometer fault runs |
 | `MSP_SET_WP` (209), `MSP_WP` (118), `MSP_WP_GETINFO` (20) | Mission upload and read-back, disarmed only |
 | `MSP2_INAV_FW_APPROACH` (0x204A) | Checks that an upload left the landing approaches alone ([PR-004](problem-reports/PR-004-mission-uploads-wipe-autoland.md)) |
 

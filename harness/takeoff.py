@@ -34,7 +34,14 @@ from pathlib import Path
 from typing import Protocol
 
 from bridge.controls import ControlRatios
-from bridge.faults import IMU_KINDS, FaultingEncoder, FaultInjector, FaultSpec, parse_fault
+from bridge.faults import (
+    IMU_KINDS,
+    KINDS,
+    FaultingEncoder,
+    FaultInjector,
+    FaultSpec,
+    parse_fault,
+)
 from bridge.fc_status import (
     MSP2_INAV_STATUS,
     MSP_BOXIDS,
@@ -313,8 +320,10 @@ def mission_config(
     """The mission program's limits for this fault schedule."""
     if not faults:
         return MissionConfig(start=start, stick=stick, mission_timeout_s=timeout_s)
-    last = max(f.start_s + f.duration_s for f in faults)
-    endless = any(f.endless for f in faults)
+    # Only a GPS loss that never ends changes how the flight ends (TC-206). With
+    # another endless fault the mission and the landing go as usual (TC-304).
+    endless = any(f.endless and KINDS[f.kind].startswith("F-GPS") for f in faults)
+    last = max(f.start_s + (0.0 if f.endless and not endless else f.duration_s) for f in faults)
     return MissionConfig(
         start=start, earliest_rth_end_s=last + AFTER_FAULT_S, fault_endless=endless, stick=stick,
         mission_timeout_s=timeout_s,
@@ -661,6 +670,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Not for pitot-fail: it would halve the sensor-health polls TC-302 is timed by.
     if any(f.kind in ("pitot-drain", "pitot-freeze") for f in faults):
         bridge_cfg = replace(bridge_cfg, airspeed_poll=True)
+    if any(f.kind == "baro-freeze" for f in faults):
+        bridge_cfg = replace(bridge_cfg, altitude_poll=True)
     if args.battery_v:
         bridge_cfg = replace(bridge_cfg, analog_poll=True)
     sensor_cfg = SensorConfig(use_imu=args.use_imu, battery_dv=round(args.battery_v * 10))

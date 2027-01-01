@@ -55,6 +55,7 @@ from bridge.fc_status import (
     MSP2_INAV_AIR_SPEED,
     MSP2_INAV_ANALOG,
     MSP2_INAV_STATUS,
+    MSP_ALTITUDE,
     MSP_BOXIDS,
     MSP_NAV_STATUS,
     MSP_SENSOR_STATUS,
@@ -64,6 +65,7 @@ from bridge.fc_status import (
     SensorStatus,
     arming_blockers,
     decode_air_speed,
+    decode_altitude,
     decode_analog,
     decode_box_ids,
     decode_inav_status,
@@ -172,10 +174,12 @@ class BridgeConfig:
     fc_poll_hz: float = 4.0
     nav_poll_every: int = 2
     # Sensor-fault runs: half the nav slots read MSP_SENSOR_STATUS instead,
-    # battery runs MSP2_INAV_ANALOG and pitot runs MSP2_INAV_AIR_SPEED (they take turns).
+    # battery runs MSP2_INAV_ANALOG and pitot runs MSP2_INAV_AIR_SPEED,
+    # barometer runs MSP_ALTITUDE (they take turns).
     sensor_status_poll: bool = False
     analog_poll: bool = False
     airspeed_poll: bool = False
+    altitude_poll: bool = False
     # Default False: end without the HITL stop frame, leaving the FC in HITL
     # mode. After full sensor frames the stop frame hangs the FC until a USB
     # replug (problem report PR-001).
@@ -226,9 +230,11 @@ def run_bridge(
     sensor_status: SensorStatus | None = None
     battery: BatteryStatus | None = None
     fc_airspeed_cms = -1
+    fc_altitude: tuple[int, int] | None = None
     extra_polls = [cmd for cmd, on in ((MSP_SENSOR_STATUS, config.sensor_status_poll),
                                        (MSP2_INAV_ANALOG, config.analog_poll),
-                                       (MSP2_INAV_AIR_SPEED, config.airspeed_poll))
+                                       (MSP2_INAV_AIR_SPEED, config.airspeed_poll),
+                                       (MSP_ALTITUDE, config.altitude_poll))
                    if on]  # fmt: skip
     # Without USE_IMU the FC copies the attitude we send into its reply,
     # which tells a reply to this frame from a late reply to an earlier one.
@@ -250,7 +256,7 @@ def run_bridge(
             print(stamp, flush=True)
 
     def take_status(frame: MspFrame) -> None:
-        nonlocal fc_status, nav_status, sensor_status, battery, fc_airspeed_cms
+        nonlocal fc_status, nav_status, sensor_status, battery, fc_airspeed_cms, fc_altitude
         if frame.direction is not MspDirection.REPLY:
             return
         try:
@@ -262,6 +268,9 @@ def run_bridge(
                 return
             if frame.cmd == MSP2_INAV_AIR_SPEED:
                 fc_airspeed_cms = decode_air_speed(frame.payload)
+                return
+            if frame.cmd == MSP_ALTITUDE:
+                fc_altitude = decode_altitude(frame.payload)
                 return
             if frame.cmd == MSP_SENSOR_STATUS:
                 hw = decode_sensor_status(frame.payload)
@@ -420,6 +429,9 @@ def run_bridge(
                         "hw_gps": sensor_status.gps if sensor_status else -1,
                         "hw_pitot": sensor_status.pitot if sensor_status else -1,
                         "fc_airspeed_cms": fc_airspeed_cms,
+                        # Empty until polled: heights may be negative.
+                        "fc_alt_cm": fc_altitude[0] if fc_altitude else "",
+                        "fc_baro_alt_cm": fc_altitude[1] if fc_altitude else "",
                         "bat_state": battery.state if battery else -1,
                         "bat_cv": battery.voltage_cv if battery else -1,
                         "nav_desired_heading_cdeg": (

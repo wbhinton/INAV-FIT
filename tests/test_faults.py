@@ -4,11 +4,12 @@ bridge's sensor-health polling."""
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
 from bridge.faults import FaultingEncoder, FaultInjector, FaultSpec, apply_faults, parse_fault
-from bridge.fc_status import decode_sensor_status
+from bridge.fc_status import decode_altitude, decode_sensor_status
 from bridge.msp_simulator import SimFlag, SimulatorInput
 from bridge.run import BridgeConfig, run_bridge
 from bridge.sensors import SensorEncoder
@@ -225,4 +226,31 @@ def test_inav_airspeed_is_polled_and_logged() -> None:
     run_bridge(MspSerialLink(FakeFc()), TruthReader(xp), xp, ("127.0.0.1", 49000),
                SensorEncoder(), config, rows, log=False)  # fmt: skip
     assert rows[0]["fc_airspeed_cms"] == -1 and rows[-1]["fc_airspeed_cms"] == 3150
+    assert rows[-1]["hw_pitot"] == 1
+
+
+def test_baro_freeze_holds_the_pressure_and_nothing_else() -> None:
+    inj = FaultInjector(schedule=(parse_fault("baro-freeze@20+5"),))
+    inj.set_time(20.0)
+    first = replace(FRAME, baro_pa=92_000)
+    assert inj.apply(first) == first
+    later = replace(FRAME, baro_pa=91_000, alt_cm=90_000)
+    assert inj.apply(later) == replace(later, baro_pa=92_000)  # GPS height goes on
+    inj.set_time(25.0)
+    assert inj.apply(later) == later  # over: nominal at once (SYS-FLT-004)
+    inj.set_time(20.5)  # a second window freezes the new value
+    assert inj.apply(later).baro_pa == 91_000
+
+
+def test_inav_heights_are_polled_and_logged() -> None:
+    with pytest.raises(ValueError):
+        decode_altitude(bytes(9))
+    rows: list[dict[str, int | float | str]] = []
+    xp = StreamingXPlane()
+    config = BridgeConfig(rate_hz=100, duration_s=0.8, status_every_s=100, fc_poll_hz=40,
+                          sensor_status_poll=True, altitude_poll=True)  # fmt: skip
+    run_bridge(MspSerialLink(FakeFc()), TruthReader(xp), xp, ("127.0.0.1", 49000),
+               SensorEncoder(), config, rows, log=False)  # fmt: skip
+    assert rows[0]["fc_alt_cm"] == "" and rows[0]["fc_baro_alt_cm"] == ""
+    assert rows[-1]["fc_alt_cm"] == -250 and rows[-1]["fc_baro_alt_cm"] == 9310
     assert rows[-1]["hw_pitot"] == 1

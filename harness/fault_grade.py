@@ -1,4 +1,4 @@
-"""Grade a sensor-fault run (TC-201 to TC-204, TC-301 to TC-303, TC-401, TC-402,
+"""Grade a sensor-fault run (TC-201 to TC-204, TC-301 to TC-304, TC-401, TC-402,
 TC-601) from truth and the FC's reports.
 
 Reads a run directory written by ``pixi run takeoff --fault ...`` (the fault
@@ -38,6 +38,11 @@ row) and checks each fault in the schedule against its test case:
 | | reported | battery WARNING, then CRITICAL, by ``battery_report_s`` |
 | | | after the ramp ends |
 | | no reaction | armed, and the same nav mode, from the start to the end |
+| ``baro-freeze`` (TC-304) | tested | INAV's barometer height stands still (``baro_still_m``) |
+| | | while the aircraft's true height changes by ``baro_moved_m`` or more |
+| | height | INAV's height within ``baro_alt_err_m`` of truth, landing included; the |
+| | | difference before the fault (INAV's zero point) is taken off |
+| | bank | under ``bank_deg`` in the test and ``after_s`` past the end |
 | ``gyro-drift``, ``acc-bias`` (TC-401, TC-402) | attitude | FC roll and pitch within |
 | | | ``attitude_err_deg`` of truth while the fault is on |
 | ``jam`` actuator fault (TC-501) | held | X-Plane reports the surface within ``jam_tol_deg`` |
@@ -67,6 +72,7 @@ import math
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 from bridge.faults import FaultSpec
@@ -84,6 +90,7 @@ BAT_OK, BAT_WARNING, BAT_CRITICAL = (BATTERY_STATES.index(s) for s in ("OK", "WA
 RTH_ENROUTE = 2  # navSystemStatus_State_e
 PITOT_MIN_RATIO = 0.3  # isPitotReadingPlausible, pitotmeter.c: rejects less than this
 ON_ESTIMATE_RATIO = 0.5  # INAV's airspeed over the true one: clearly not the drained pitot's
+BARO_REF_S = 10.0  # TC-304: INAV's height against truth is compared with this long before
 CLIMB_ENDS = 0.9  # INAV reaches the waypoint altitude with 10 % of the leg to go
 
 
@@ -107,6 +114,9 @@ class Envelope:
     after_s: float = 30.0
     floor_agl_m: float = 30.0
     battery_report_s: float = 5.0  # TC-601 (guess)
+    baro_still_m: float = 0.5  # TC-304: as read back from INAV
+    baro_moved_m: float = 20.0  # TC-304: where INAV drops the other height source
+    baro_alt_err_m: float = 10.0  # TC-304 (guess): a model of INAV's estimator gives 6.5
     attitude_err_deg: float = 5.0  # TC-401, TC-402
     jam_bank_deg: float = 60.0  # TC-501
     jam_alt_loss_m: float = 50.0  # TC-501
@@ -134,6 +144,8 @@ class Row:
     fc_pitch_deg: float = math.nan  # nose up, like truth
     sent_airspeed_ms: float = math.nan  # what the pitot reads
     fc_airspeed_ms: float = math.nan  # what INAV flies on (MSP2_INAV_AIR_SPEED)
+    fc_alt_m: float = math.nan  # INAV's estimated height (MSP_ALTITUDE), own zero point
+    fc_baro_alt_m: float = math.nan  # and its barometer's
     bat_state: int = -1  # BATTERY_STATES index (MSP2_INAV_ANALOG)
     armed: bool = True
     surface_deg: Mapping[int, float] = field(default_factory=dict)  # read back from X-Plane
@@ -324,6 +336,10 @@ def grade(
             # How far the drift led the aircraft off its leg: recorded, not judged.
             facts[f"{tag}: max true cross-track (m)"] = _max_cross(span, wps)
             facts[f"{tag}: drift at the end (m)"] = f.args[0] * f.duration_s
+        elif f.kind == "baro-freeze":
+            _baro_checks(add, facts, tag, f, flight, env)
+            bank = max_bank(start, min(stop, end_t))
+            add(f"{tag}: max bank (deg)", bank, f"<= {env.bank_deg:.0f}", bank <= env.bank_deg)
         elif f.kind == "bat-sag":
             ramp_end = min(stop, start + f.args[1])
             by = ramp_end + env.battery_report_s
@@ -401,6 +417,36 @@ def _drain_checks(add: Callable[[str, float, str, bool], None], facts: dict[str,
             f"<= {env.pitot_reject_s:.0f}", on_estimate <= env.pitot_reject_s)  # fmt: skip
     else:
         facts[f"{tag}: INAV used its own estimate"] = float(math.isfinite(on_estimate))
+
+
+def _baro_checks(add: Callable[[str, float, str, bool], None], facts: dict[str, float],
+                 tag: str, f: FaultSpec, flight: Sequence[Row], env: Envelope) -> None:  # fmt: skip
+    """TC-304. Only rows with a new reply count: in between, truth moves on."""
+    start, stop = f.start_s, f.start_s + f.duration_s
+    polled = [b for a, b in pairwise(flight)
+              if b.armed and not math.isnan(b.fc_alt_m) and b.fc_alt_m != a.fc_alt_m]  # fmt: skip
+    before = [r.fc_alt_m - r.elevation_m for r in polled if start - BARO_REF_S <= r.t_s < start]
+    # From 1 s after the start: a reply on its way still has the last good reading.
+    span = [r for r in polled if start + 1.0 <= r.t_s < stop]
+    baro = [r.fc_baro_alt_m for r in span]
+    still = max(baro) - min(baro) if baro else math.inf
+    add(f"{tag}: change of INAV's barometer height (m)", still, f"<= {env.baro_still_m:.1f}",
+        still <= env.baro_still_m)  # fmt: skip
+    true = [r.elevation_m for r in span]
+    moved = max(true) - min(true) if true else 0.0
+    add(f"{tag}: change of true height (m)", moved, f">= {env.baro_moved_m:.0f}",
+        moved >= env.baro_moved_m)  # fmt: skip
+    worst = math.inf
+    if before and span:
+        zero = sum(before) / len(before)
+        errors = [(r.fc_alt_m - r.elevation_m - zero, r.t_s) for r in span]
+        error, at = max(errors, key=lambda e: abs(e[0]))
+        worst = abs(error)
+        facts[f"{tag}: largest height error, INAV minus true (m)"] = error
+        facts[f"{tag}: seen (s after the start)"] = at - start
+        facts[f"{tag}: height error at the end (m)"] = errors[-1][0]
+    add(f"{tag}: INAV's height off the true one (m)", worst, f"<= {env.baro_alt_err_m:.0f}",
+        worst <= env.baro_alt_err_m)  # fmt: skip
 
 
 def _nav_modes(modes: frozenset[str]) -> frozenset[str]:
@@ -523,6 +569,8 @@ def load_run(run: Path) -> tuple[list[Row], list[FaultSpec], list[Wp]]:
                         fc_pitch_deg=-float(row.get("fc_pitch_ddeg") or "nan") / 10.0,
                         sent_airspeed_ms=float(row.get("sent_airspeed_cms") or "nan") / 100.0,
                         fc_airspeed_ms=_cms(row.get("fc_airspeed_cms")),
+                        fc_alt_m=float(row.get("fc_alt_cm") or "nan") / 100.0,
+                        fc_baro_alt_m=float(row.get("fc_baro_alt_cm") or "nan") / 100.0,
                         bat_state=int(row.get("bat_state") or -1),
                         armed=row.get("fc_armed", "1") != "0",
                         landing=row["phase"] == "land",

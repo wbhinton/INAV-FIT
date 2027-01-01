@@ -16,6 +16,7 @@ aircraft established (SYS-SCN-006), and one of these kinds:
 | ``gps-drift`` | F-GPS-03 | position walks away at ``speed_ms`` towards ``bearing_deg``; the |
 |  |  | NED velocity carries the same drift, as a consistent spoofer's would |
 | ``gps-sats`` | F-GPS-04 | ``sats`` satellites, fix kept (INAV needs ``gps_min_sats``, 6) |
+| ``baro-freeze`` | F-BAR-01 | the air pressure held at its value when the fault starts |
 | ``bat-sag`` | F-PWR-01 | battery ramps to ``volts`` over ``ramp_s`` (needs ``battery_dv``) |
 | ``gyro-drift`` | F-IMU-01 | gyro bias growing ``x,y,z`` deg/s per minute (``HITL_USE_IMU``) |
 | ``acc-bias`` | F-IMU-02 | accelerometer offset ``x,y,z`` milli-g (``HITL_USE_IMU``) |
@@ -36,7 +37,7 @@ UNHEALTHY in ``MSP_SENSOR_STATUS`` 500 ms later.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, field, replace
 
 from bridge.msp_simulator import SimFlag, SimulatorInput
@@ -63,6 +64,7 @@ KINDS = {
     "pitot-drain": "F-PIT-02",
     "gps-drift": "F-GPS-03",
     "gps-sats": "F-GPS-04",
+    "baro-freeze": "F-BAR-01",
     "bat-sag": "F-PWR-01",
     "gyro-drift": "F-IMU-01",
     "acc-bias": "F-IMU-02",
@@ -134,6 +136,14 @@ def parse_fault(text: str) -> FaultSpec:
 @dataclass
 class _State:
     frozen_airspeed_cms: int | None = None
+    frozen_baro_pa: int | None = None
+
+    def release(self, kinds: Set[str]) -> None:
+        """Forget the values of freezes that are over: the next one takes a fresh value."""
+        if "pitot-freeze" not in kinds:
+            self.frozen_airspeed_cms = None
+        if "baro-freeze" not in kinds:
+            self.frozen_baro_pa = None
 
 
 def _offset(lat_e7: int, lon_e7: int, north_m: float, east_m: float) -> tuple[int, int]:
@@ -155,12 +165,10 @@ def apply_faults(
 ) -> SimulatorInput:
     """The frame the FC receives with ``active`` faults applied at ``t_s``
     seconds after T0 (None: at each fault's start). Pure but for ``state``,
-    which holds a frozen airspeed between calls."""
+    which holds frozen readings between calls."""
     state = state if state is not None else _State()
     out = frame
-    kinds = {f.kind for f in active}
-    if "pitot-freeze" not in kinds:
-        state.frozen_airspeed_cms = None
+    state.release({f.kind for f in active})
     for f in active:
         if f.kind == "gps-loss":
             out = replace(out, gps_fix=0, gps_sats=0)
@@ -176,6 +184,10 @@ def apply_faults(
             if state.frozen_airspeed_cms is None:
                 state.frozen_airspeed_cms = frame.airspeed_cms
             out = replace(out, airspeed_cms=state.frozen_airspeed_cms)
+        elif f.kind == "baro-freeze":
+            if state.frozen_baro_pa is None:
+                state.frozen_baro_pa = frame.baro_pa
+            out = replace(out, baro_pa=state.frozen_baro_pa)
         else:
             out = _ramped(out, f, max(0.0, (t_s if t_s is not None else f.start_s) - f.start_s))
     return out
@@ -231,8 +243,7 @@ class FaultInjector:
         )
         changes = [f"fault on: {f.name} ({KINDS[f.kind]})" for f in now if f not in self.active]
         changes += [f"fault off: {f.name}" for f in self.active if f not in now]
-        if not any(f.kind == "pitot-freeze" for f in now):
-            self._state.frozen_airspeed_cms = None  # the next freeze takes a fresh value
+        self._state.release({f.kind for f in now})
         self.active = now
         self.t_s = t_from_t0_s
         return changes

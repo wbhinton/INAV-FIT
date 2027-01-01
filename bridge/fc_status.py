@@ -26,6 +26,7 @@ __all__ = [
     "MSP2_INAV_AIR_SPEED",
     "MSP2_INAV_ANALOG",
     "MSP2_INAV_STATUS",
+    "MSP_ALTITUDE",
     "MSP_BOXIDS",
     "MSP_NAV_STATUS",
     "MSP_SENSOR_STATUS",
@@ -38,6 +39,7 @@ __all__ = [
     "SensorStatus",
     "arming_blockers",
     "decode_air_speed",
+    "decode_altitude",
     "decode_analog",
     "decode_box_ids",
     "decode_inav_status",
@@ -270,6 +272,18 @@ def decode_air_speed(payload: bytes) -> int:
     if len(payload) < 4:
         raise ValueError(f"MSP2_INAV_AIR_SPEED payload too short: {len(payload)} bytes")
     return int.from_bytes(payload[:4], "little")
+
+
+MSP_ALTITUDE = 109
+
+
+def decode_altitude(payload: bytes) -> tuple[int, int]:
+    """``MSP_ALTITUDE``: INAV's estimated height and its barometer's, both cm (i32).
+    They have different zero points, and the climb rate between them is not used."""
+    if len(payload) < 10:
+        raise ValueError(f"MSP_ALTITUDE payload too short: {len(payload)} bytes")
+    estimate, _, baro = struct.unpack_from("<ihi", payload)
+    return estimate, baro
 
 
 MSP2_INAV_ANALOG = 0x2002
