@@ -2,6 +2,14 @@
 
 An automated hardware-in-the-loop test rig that flies a real INAV flight controller inside X-Plane 12, injects scripted sensor and link faults, and grades the autopilot's failsafe response against written safety envelopes. Every result traces back to a requirement.
 
+## Why this exists
+
+In late 2026 one of my INAV fixed wings stopped responding in flight. I got it back, but never established the cause: the blackbox was already full before that flight. I no longer trusted the setup, and flying more and hoping was not going to change that. So I built a way to put a real flight controller through the failures I worry about, over and over, where a crash costs nothing.
+
+It is also where I practise systems engineering: requirements, traceable tests, and evidence instead of impressions. Problems it finds go back to INAV with a way to reproduce them and, where I can, a fix.
+
+## Status
+
 **Status (26 Dec 2026):** Phase 2, working towards gate G2 (see the [roadmap](docs/requirements.md#features-and-phased-roadmap)).
 
 - **The rig runs unattended.** Our own 50 Hz bridge flies INAV 10 in X-Plane 12 with no missed frames, and the ESP32-S3 receiver arms the aircraft and switches modes. Gate G1 was met on 21 Dec 2026: TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each passed 5 of 5 with nobody at the PC.
