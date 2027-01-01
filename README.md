@@ -8,7 +8,7 @@ In late 2026 one of my INAV fixed wings stopped answering the sticks in a turn a
 
 Field-testing failsafes on a real aircraft is slow and risky. This rig tests the real firmware on real hardware against faults that are hard to create safely outdoors: GPS loss and jumps, pitot failure, gyro drift, RC link loss and a jammed control surface.
 
-It is also where I practise systems engineering: requirements, traceable tests, and evidence instead of impressions. Problems it finds go back to INAV with a way to reproduce them and, where I can, a fix.
+It is also where I practice systems engineering: requirements, traceable tests, and evidence instead of impressions. Problems it finds go back to INAV with a way to reproduce them and, where I can, a fix.
 
 ## Status
 
