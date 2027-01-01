@@ -88,6 +88,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run apply-config --port COM11 --rx esp32` | Wipe the FC and apply the baseline files in one CLI session; reads back before `save`, stores `diff all` in `configs/applied/` |
 | `pixi run blackbox read --port COM11` | Copy the FC's blackbox log to `runs/blackbox/`; `info` shows how full the flash is, `check FILE...` says which flights in saved logs were cut short by a full flash (`read` does too), `erase` clears the logs (asks first; `--yes` needs the owner's word, like any FC write) |
 | `pixi run sitl-check OLD.exe NEW.exe SCRIPT.py` | Run a reproduction script from `docs/problem-reports/repro/` on two SITL builds of INAV, without and with a fix; no board needed, evidence only (D-069) |
+| `pixi run inav-watch` | List new INAV issues and pull requests the rig could test, sorted by words only; then follow "Finding new ones" in `docs/inav-issues.md` (D-070) |
 | `pixi run takeoff --port COM11 --rx-port COM10` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b; `--program link-loss` flies TC-101 |
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |

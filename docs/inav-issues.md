@@ -29,6 +29,14 @@ All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`,
 - Nothing is posted to INAV without the owner's go-ahead (D-055).
 - A confirmed issue gets a problem report in [problem-reports/](problem-reports/), with the INAV number in its title.
 
+## Finding new ones
+
+1. `pixi run inav-watch` asks GitHub for the open issues and pull requests that changed in the last 14 days (`--days N`), and lists the new ones whose words fit the rig, best first. The list goes to `runs/inav-watch/`. Each one is listed once; `--all` lists them again.
+2. Read each listed one on GitHub, with its comments and, for a pull request, its code. Ask: can the defect show on one fixed wing, with simulated sensors, no motor and an F722? Would the result tell INAV's developers something they do not know?
+3. Yes: propose a suite to the owner, and add it to the table above once agreed (D-064). No: add it to the table below with the reason, so that nobody reads it again.
+
+With Claude Code: "check INAV for new issues we could test".
+
 ## Looked at and left out
 
 | What | Why |
@@ -38,3 +46,7 @@ All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`,
 | [#12323](https://github.com/iNavFlight/inav/pull/12323) and [#12324](https://github.com/iNavFlight/inav/pull/12324) (drafts) | They speed up the simulator link. Not a defect, but they may lift our limit of about 100 commands per second: look again when they are ready |
 | [#12054](https://github.com/iNavFlight/inav/pull/12054), [#11644](https://github.com/iNavFlight/inav/issues/11644) | Flight detection without GPS, close to PR-007: look again after PR-007 is posted |
 | [#12333](https://github.com/iNavFlight/inav/pull/12333), a fix | Nose stays off level in ANGLE after a throttle change: testable, but needs a new flight program and a build with the fix |
+| [#12325](https://github.com/iNavFlight/inav/pull/12325) and [#12326](https://github.com/iNavFlight/inav/pull/12326) (drafts) | Parts 3 and 4 of the simulator link series of #12323. Look again together |
+| [#12286](https://github.com/iNavFlight/inav/pull/12286), a fix | Terrain hold without GPS: INAV's terrain code needs an SD card and more than 256 KB of RAM, which the F722 board does not have |
+| [#12179](https://github.com/iNavFlight/inav/pull/12179) (draft) | A new landing circuit and flare, meant for INAV 11. Would suit the landing grader: look again when it is ready |
+| [#12159](https://github.com/iNavFlight/inav/pull/12159) | Heading without a compass, a new feature that builds on #12142: look again when that is merged |
