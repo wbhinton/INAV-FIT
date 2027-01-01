@@ -6,21 +6,19 @@ An automated hardware-in-the-loop test rig that flies a real INAV flight control
 
 In late 2026 one of my INAV fixed wings stopped responding in flight. I got it back, but never established the cause: the blackbox was already full before that flight. I no longer trusted the setup, and flying more and hoping was not going to change that. So I built a way to put a real flight controller through the failures I worry about, over and over, where a crash costs nothing.
 
+Field-testing failsafes on a real aircraft is slow and risky. This rig tests the real firmware on real hardware against faults that are hard to create safely outdoors: GPS loss and jumps, pitot failure, gyro drift, RC link loss and a jammed control surface.
+
 It is also where I practise systems engineering: requirements, traceable tests, and evidence instead of impressions. Problems it finds go back to INAV with a way to reproduce them and, where I can, a fix.
 
 ## Status
 
-**Status (26 Dec 2026):** Phase 2, working towards gate G2 (see the [roadmap](docs/requirements.md#features-and-phased-roadmap)).
+**1 Jan 2027:** Phase 2, working towards gate G2 (see the [roadmap](docs/requirements.md#features-and-phased-roadmap)).
 
 - **The rig runs unattended.** Our own 50 Hz bridge flies INAV 10 in X-Plane 12 with no missed frames, and the ESP32-S3 receiver arms the aircraft and switches modes. Gate G1 was met on 21 Dec 2026: TC-000, TC-001, TC-002, TC-101, TC-201 and TC-302 each passed 5 of 5 with nobody at the PC.
 - **Faults flown so far:** RC link loss, packet loss, bad CRCs and wrong channel values; GPS loss, drift, jumps and too few satellites; pitot failure; gyro drift; a jammed aileron; battery sag. 74 runs on 25 Dec alone, with no rig errors.
 - **Seven [problem reports](docs/problem-reports/)** against INAV 10.0.0-rc2, each with evidence from logged flights and the INAV source. PR-002 (bank overshoot when a mission starts from a loiter) is a defect INAV fixed after rc2 in [#12271](https://github.com/iNavFlight/inav/pull/12271); its fix was flown here and passed 6 of 6. PR-004 (mission uploads over MSP wipe the autoland approaches) is reproduced on two boards, and INAV merged our fix in [#12415](https://github.com/iNavFlight/inav/pull/12415). PR-005 (autoland skips the base leg and lands beside the runway) is fixed in the simulator, offered in [#12416](https://github.com/iNavFlight/inav/pull/12416).
 
 Session notes are in the [progress log](docs/progress-log.md).
-
-## Why
-
-Field-testing failsafes on a real aircraft is slow and risky. This rig tests the real firmware on real hardware against faults that are hard to create safely outdoors: GPS loss and jumps, pitot failure, gyro drift, RC link loss and a jammed control surface.
 
 ## How it fits together
 
