@@ -9,6 +9,7 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - The merge of #12415 gave #12416 a conflict: both add code at the end of `navigation_waypoint_logic.h` and of its unit test. Resolved by merging `maintenance-10.x` into the branch (`88d46b353`), not by a force push.
 - **[Setup guide for Claude Code](getting-started-with-claude-code.md)** rewritten for people who build their own rig. The Surfwing's source is recorded: [RomanLut/INAV-X-Plane-HITL](https://github.com/RomanLut/INAV-X-Plane-HITL), same files as installed here.
 - The README says why the project exists.
+- Comments posted by the owner: [#12391](https://github.com/iNavFlight/inav/pull/12391#issuecomment-8281442382) and [#12394](https://github.com/iNavFlight/inav/pull/12394#issuecomment-8281468001). #12416 has its new description and the merge commit.
 - [#12432](https://github.com/iNavFlight/inav/pull/12432): @MartinovEm confirmed the bug and the fix in SITL, and found that without #12391 it makes the dive above a ceiling start at once instead of after 30 s.
 
 Next: reactions to #12416 and #12433, then PR-007.
