@@ -17,6 +17,7 @@ INAV's open issues and pull requests that fit the rig, each with a suite. Picked
 | [#11751](https://github.com/iNavFlight/inav/issues/11751) | Autoland touches down about 50 m past the landing point, without an airspeed sensor | `inav-11751` | TC-003 | A longer `touchdown past aim point` than with a sensor | `pitot-none` | 30 Dec 2026: [long touchdowns seen](inav-issues/11751.md), sensor makes no difference; the longest come from a skipped base leg; none with #12416 (31 Dec, 4 flights) |
 | [#10275](https://github.com/iNavFlight/inav/issues/10275) | On a mission with laps, a jump sometimes leads to the waypoint after its target | `inav-10275` | TC-009 | FAIL on the order of waypoints or on how near each was passed. It comes and goes: 5 jumps per flight | none | 30 Dec 2026: [not reproduced](inav-issues/10275.md), 15 jumps |
 | [#10588](https://github.com/iNavFlight/inav/issues/10588) | GPS that comes and goes makes the aircraft pitch up and down on the way home | `inav-10588` | TC-208, against TC-205 | FAIL on bank, altitude or the way home, or many more pitch swings than with one long loss | none | 30 Dec 2026: [not reproduced](inav-issues/10588.md) |
+| [#12262](https://github.com/iNavFlight/inav/issues/12262) | Arming takes several tries at ELRS 333 Hz and never works at 100 Hz | `inav-12262` | TC-118 | FAIL on "attempt N: arms" at 333F or 100F, PASS at 150 | none | not flown. Reported on 9.1 and an F405; the reporter's own mode ranges (CH13 to CH16) are not copied yet |
 
 All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`, ESP32-S3 receiver) plus the variant named above. Each suite file says what it compares and how long it takes.
 
@@ -36,6 +37,31 @@ All suites need the test setup (baseline, `autoland-ge99`, `gps-fix-estimation`,
 3. Yes: propose a suite to the owner, and add it to the table above once agreed (D-064). No: add it to the table below with the reason, so that nobody reads it again.
 
 With Claude Code: "check INAV for new issues we could test".
+
+On the owner's PC a Windows task, "INAV-FIT inav-watch", runs step 1 every Monday at 08:00, or at the next chance if the PC was off. It opens the list only if there is something new on it (`--open`). Remove it with `Unregister-ScheduledTask -TaskName "INAV-FIT inav-watch"`.
+
+## Before writing a fix
+
+INAV's maintainers have about 200 open pull requests to read. A second one for the same defect costs them time, so look first (D-071):
+
+1. As soon as the cause is known, and before any code, run `pixi run pr-check` with the words of the symptom and of the cause, the files the fix would change, and the functions or variables in them:
+   `pixi run pr-check --words "crsf telemetry rate" --file src/main/telemetry/crsf.c --code handleCrsfTelemetry`
+   It reads GitHub's issues and pull requests, the code of every open pull request, and the last year of commits on INAV's branches. The list goes to `runs/pr-check/`.
+2. Read every hit that could be the same defect, with its comments and its code. In the issue itself, look for somebody who says that they are working on it.
+3. Then:
+
+| Found | Do |
+| --- | --- |
+| An open pull request for the same defect | Do not write one. Fly theirs, with and without, and offer the result there |
+| An open pull request that changes the same code for another reason | A fix is fine. Name the other one in ours, and say whether they conflict |
+| Merged already | Fly the newest nightly build. If the defect is gone, done |
+| Closed without a merge | Read why. Ask the owner before trying the same again |
+| An issue, and somebody is working on it | Offer our logs there, no pull request |
+| Nothing | Try other words once, then write the fix (D-055) |
+
+4. Run it again just before the pull request is opened, and put the date and the result in our draft.
+
+Nothing is posted without the owner's go-ahead, comments included (D-055).
 
 ## Looked at and left out
 

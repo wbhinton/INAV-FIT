@@ -49,6 +49,7 @@ ABOUT = {
     "TC-115": "Flown straight at a geofence: INAV must turn the aircraft back",
     "TC-116": "Mode switch flipped outside a geofence: INAV must take it at once",
     "TC-117": "Just above a geofence's ceiling: INAV must descend a little, not dive",
+    "TC-118": "Armed and disarmed again and again on the runway: INAV must arm at the first try",
     "TC-201": "GPS lost for 30 s in a mission: INAV must return home",
     "TC-202": "GPS position jumps 50 m for 5 s in a mission",
     "TC-203": "GPS position drifts slowly away in a mission",
@@ -162,6 +163,8 @@ def flight_detail(args: Sequence[str]) -> str:
         when, _, us = last["--mission-stick"].partition(":")
         start, _, length = when.partition("+")
         parts.append(f"roll stick at {us} us from {start} s for {length} s")
+    if "--arm-cycles" in last:
+        parts.append(f"{last['--arm-cycles']} attempts")
     if "--elrs-rate" in last:
         parts.append(f"packet rate {last['--elrs-rate']}")
     if "--elrs-tlm" in last:

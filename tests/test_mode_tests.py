@@ -8,11 +8,18 @@ the bench run is what checks the rules.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from harness.link_loss import FAILSAFE_BOX
 from harness.mode_grade import grade
-from harness.mode_tests import MANUAL_BOX, ModeScript, flight_steps, ground_steps
+from harness.mode_tests import (
+    BLOCKER_BIT,
+    MANUAL_BOX,
+    ModeScript,
+    arm_cycles,
+    flight_steps,
+    ground_steps,
+)
 from harness.rc_map import FlightMode, NavMode, RcCommand
 from harness.runway import (
     ARMING_BLOCKERS,
@@ -166,8 +173,6 @@ def test_sequence_runs_ground_checks_then_ends() -> None:
 
 
 def test_switch_chatter_is_judged_after_it_stops() -> None:
-    from dataclasses import replace
-
     step = next(s for s in flight_steps() if s.catalog == "RX-C5")
     base = InavModel(flying=True, armed=True).update(RcCommand(arm=True, throttle=1500), True, 0.0)
     cruise, poshold = NavMode.CRUISE.value, NavMode.POSHOLD.value
@@ -198,3 +203,31 @@ def test_flight_steps_never_make_the_emergency_landing_gesture() -> None:
             for cmd in (step.command(i / 50) for i in range(int(step.hold_s * 50)))
         ]
         assert sum(b and not a for a, b in zip([False, *on], on, strict=False)) <= 1, step.name
+
+
+def test_every_arming_attempt_passes_against_the_inav_rules() -> None:
+    script = ModeScript(arm_cycles(15))
+    run(script, InavModel())
+    assert len(script.results) == 30 and all(r.passed for r in script.results)
+
+
+def test_a_refused_attempt_fails_and_names_the_blocker() -> None:
+    class Refuses(InavModel):
+        """Every second flip of the ARM switch meets a blocker that was not there before."""
+
+        flips, was_on = 0, False
+
+        def update(self, cmd: RcCommand, link: bool, t: float) -> Observation:
+            self.flips += cmd.arm and not self.was_on
+            self.was_on = cmd.arm
+            if cmd.arm and self.flips % 2 == 0:
+                o = super().update(RcCommand(), link, t)
+                flags = 1 << BLOCKER_BIT["NAV"] | 1 << BLOCKER_BIT["ARMSW"]
+                return replace(o, arming_flags=flags)
+            return super().update(cmd, link, t)
+
+    script = ModeScript(arm_cycles(4))
+    run(script, Refuses())
+    failed = [r for r in script.results if not r.passed]
+    assert [r.name for r in failed] == ["attempt 2: arms", "attempt 4: arms"]
+    assert all("NAV" in r.note and "ARMSW" in r.note for r in failed)

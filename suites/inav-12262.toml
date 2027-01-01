@@ -1,0 +1,36 @@
+# INAV issue 12262 (docs/inav-issues.md, about 20 min, no flight): arming takes several tries at
+# ELRS 333 Hz and never works at 100 Hz, though INAV reports no arming blocker before.
+# The reporter's modes sit on CH13 to CH16, so their link is 16 channels at a Full rate: 333F and
+# 100F here (the ESP32-S3 model goes to 16 channels by itself). There CH5 comes in every second
+# packet. 150 Hz is the comparison: one rate we have armed at in every run so far.
+# Shows the defect: TC-118 FAILs at 333F or 100F on "attempt N: arms" and PASSes at 150. The
+# failed step names the blockers INAV reported; they are polled, so a very short one can be missed.
+# Every attempt that arms writes a short blackbox log: save and erase the flash afterwards.
+# FC: baseline + autoland-ge99 + gps-fix-estimation and the ESP32-S3 receiver.
+# X-Plane: GE99 runway 05.
+# Run: pixi run suite suites/inav-12262.toml --port COM11 --rx-port COM10 --check-config
+
+[suite]
+name = "inav-12262"
+run_timeout_s = 400
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0"]
+
+[[run]]
+test = "TC-118"
+repeat = 1
+args = ["--ground-checks", "--arm-cycles", "15", "--elrs-rate", "150"]
+graders = ["modes"]
+
+[[run]]
+test = "TC-118"
+repeat = 2
+args = ["--ground-checks", "--arm-cycles", "15", "--elrs-rate", "333F"]
+graders = ["modes"]
+
+[[run]]
+test = "TC-118"
+repeat = 2
+args = ["--ground-checks", "--arm-cycles", "15", "--elrs-rate", "100F"]
+graders = ["modes"]

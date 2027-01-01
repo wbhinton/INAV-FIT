@@ -5,7 +5,8 @@ their words fit what the rig can fly, and writes a short list. It only reads: no
 and no suite is made. A high place means "read this one", not "this is a defect". What was
 listed once, or stands in ``docs/inav-issues.md``, is not listed again.
 
-Run: ``pixi run inav-watch`` (``--days 14`` at first; ``--all`` lists again what was listed)
+Run: ``pixi run inav-watch`` (``--days 14`` at first; ``--all`` lists again what was listed).
+``--open`` is for the weekly Windows task: it opens the list if there is something on it.
 GitHub allows 60 questions an hour without a login; one run needs about 3.
 """
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -170,12 +172,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="New INAV issues that this rig could test.")
     parser.add_argument("--days", type=int, default=14, help="changed in the last N days")
     parser.add_argument("--all", action="store_true", help="also what was listed before")
+    parser.add_argument("--open", action="store_true", help="open the list if it is not empty")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     try:
         items = fetch(now - timedelta(days=args.days), _ask)
     except (OSError, ValueError) as exc:  # URLError, and an answer that is not JSON
         print(f"GitHub: {exc}", file=sys.stderr)
+        if args.open:  # nobody reads the output of a scheduled task
+            OUT_DIR.mkdir(parents=True, exist_ok=True)
+            failed = OUT_DIR / "failed.txt"
+            failed.write_text(f"{now:%Y-%m-%d}: inav-watch got no answer from GitHub: {exc}\n")
+            os.startfile(failed)
         return 1
     seen_file = OUT_DIR / "seen.json"
     seen: set[int] = set(json.loads(seen_file.read_text())) if seen_file.exists() else set()
@@ -193,6 +201,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     print(text)
     print(f"Saved {out}")
+    if args.open and listed:
+        os.startfile(out)
     return 0
 
 

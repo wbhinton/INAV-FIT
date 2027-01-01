@@ -89,6 +89,7 @@ The environment is managed by pixi (decision D-010). From PowerShell at the repo
 | `pixi run blackbox read --port COM11` | Copy the FC's blackbox log to `runs/blackbox/`; `info` shows how full the flash is, `check FILE...` says which flights in saved logs were cut short by a full flash (`read` does too), `erase` clears the logs (asks first; `--yes` needs the owner's word, like any FC write) |
 | `pixi run sitl-check OLD.exe NEW.exe SCRIPT.py` | Run a reproduction script from `docs/problem-reports/repro/` on two SITL builds of INAV, without and with a fix; no board needed, evidence only (D-069) |
 | `pixi run inav-watch` | List new INAV issues and pull requests the rig could test, sorted by words only; then follow "Finding new ones" in `docs/inav-issues.md` (D-070) |
+| `pixi run pr-check --words "..." --file src/main/... --code name` | Look for existing INAV fixes: issues and pull requests by words, all open pull requests by file and function, recent commits (D-071). Needs the INAV clone (`--repo`, default `../inav`) |
 | `pixi run takeoff --port COM11 --rx-port COM10` | Standard run sequence: X-Plane reset, runway takeoff through the ESP32-S3, handover, establish (TC-002, D-021, D-022). `--end land` lands with NAV RTH (TC-003, D-023); `--program slowflight` or `glide` flies E0/E0b; `--program link-loss` flies TC-101 |
 | `pixi run grade-landing runs/<run>` | Grade a landing run against the TC-003 envelope from truth (SYS-GRD-005); writes `landing-grade.json` |
 | `pixi run grade-link-loss runs/<run>` | Grade an RC link loss run (TC-101, `--program link-loss`); writes `link-loss-grade.json` |
@@ -121,6 +122,7 @@ CH1-4 AETR sticks; CH5 ARM; CH6 low ANGLE / mid ACRO / high MANUAL; CH7 NAV RTH;
 - Keep docs in step with code: when behaviour changes, update `docs/requirements.md` or `docs/decisions.md` in the same commit.
 - Fault injection lives in the bridge as pure, unit-tested transforms on the sensor stream. Never edit X-Plane truth to fake a sensor fault.
 - Nothing is posted to INAV without a tested fix, an evidence pack and the owner's go-ahead (D-055).
+- Before writing any fix for INAV, and again before it is posted, run `pixi run pr-check` and follow "Before writing a fix" in `docs/inav-issues.md` (D-071). If somebody is already on it, test theirs instead.
 - Log every run: scenario, seed, INAV version and `diff all`, harness commit, per-frame bridge log, truth log, verdicts.
 - Prefer small, reviewable commits with messages that reference requirement or test IDs.
 - Python: type hints (mypy strict), `pytest`, `ruff`; keep the bridge free of X-Plane or hardware calls in its core so it can be tested offline with recorded data.

@@ -26,6 +26,9 @@ INAV 10 rules the steps rely on (``fc/fc_core.c``, ``fc/rc_controls.c``,
 * ten ARM switch flips within 10 s force an emergency arm, so no step
   toggles ARM more than once.
 
+* :func:`arm_cycles` (``--ground-checks --arm-cycles N``, TC-118): the ARM switch on and off
+  again N times with nothing blocking, every attempt judged (INAV issue 12262).
+
 Each step ends with a verdict; ``judged`` False marks steps whose INAV
 behaviour is recorded rather than known (mode priority with MANUAL, for
 example). Pure logic like the run sequence; the results go into the run's
@@ -46,6 +49,7 @@ __all__ = [
     "ModeScript",
     "Step",
     "StepResult",
+    "arm_cycles",
     "flight_steps",
     "ground_steps",
 ]
@@ -194,6 +198,23 @@ def ground_steps() -> list[Step]:
         ),
         Step("normal disarm", "RX-B1", 1.5, _fixed(SAFE), armed(False), within_s=1.0),
     ]
+
+
+def arm_cycles(attempts: int) -> list[Step]:
+    """Arm and disarm again and again on the runway; INAV must arm at the first flip each time.
+
+    6 s off: past the 5 s in which INAV may re-arm in flight without its checks, and far
+    from the ten flips that force an emergency arm."""
+    steps: list[Step] = []
+    for i in range(1, attempts + 1):
+        steps += [
+            Step(f"attempt {i}: arms", "RX-B1", 2.0, _fixed(RcCommand(arm=True)), armed(True),
+                 within_s=1.0),
+            Step(f"attempt {i}: disarms, ready again", "RX-B1", 6.0, _fixed(SAFE),
+                 both(armed(False), lambda o: o.arming_flags is not None
+                      and not arming_blockers(o.arming_flags)), within_s=5.0),
+        ]  # fmt: skip
+    return steps
 
 
 def _nav(nav: NavMode | None, **kw: object) -> RcCommand:
@@ -366,6 +387,7 @@ class ModeScript:
     _broken: bool = False
     _first_seen: bool = False
     _saw_disarm: bool = False
+    _blockers: dict[str, None] = field(default_factory=dict)  # seen in this step, in order
 
     @property
     def link_on(self) -> bool:
@@ -383,6 +405,7 @@ class ModeScript:
             self._start_t = t
             self._met_at, self._broken, self._saw_disarm = None, False, False
             self._first_seen = False
+            self._blockers = {}
             self.stage = step.name
             self.events.append((obs.t_s, f"step {self._index + 1}: {step.name} ({step.catalog})"))
         since = t - self._start_t
@@ -391,6 +414,7 @@ class ModeScript:
         ok = self._first_seen and since >= step.from_s and step.expect(obs)
         if not obs.armed:
             self._saw_disarm = True
+            self._blockers |= dict.fromkeys(arming_blockers(obs.arming_flags or 0))
         if ok and self._met_at is None and since <= step.within_s:
             self._met_at = since
         if step.always and not ok and since > step.from_s + 0.3:  # allow one status poll to arrive
@@ -407,6 +431,9 @@ class ModeScript:
             passed = self._met_at is not None
             seconds = self._met_at if self._met_at is not None else float("inf")
         note = "disarmed during the step" if self._saw_disarm and step.catalog == "RX-B7" else ""
+        if not passed and self._blockers:
+            note = f"{note}, " if note else ""
+            note += f"blockers seen: {' '.join(self._blockers)}"
         self.results.append(StepResult(step.name, step.catalog, passed, seconds, step.judged, note))
         self.metrics[f"step{self._index + 1}_passed"] = float(passed)
         self.events.append(

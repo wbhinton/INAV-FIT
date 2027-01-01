@@ -79,7 +79,7 @@ from harness.mission import (
     upload,
 )
 from harness.mission_flight import MissionConfig, MissionFlight
-from harness.mode_tests import ModeScript, flight_steps, ground_steps
+from harness.mode_tests import ModeScript, arm_cycles, flight_steps, ground_steps
 from harness.provenance import harness_commit, last_applied_config
 from harness.rc_faults import check_rate
 from harness.rc_map import NavMode, RcCommand
@@ -428,6 +428,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="TC-107: arming checks on the runway (throttle high, ARM switch, nav mode,"
         " FAILSAFE switch, no RC link, normal arm), then end the run without flying",
     )
+    parser.add_argument("--arm-cycles", type=int, default=0, metavar="N",
+                        help="TC-118: with --ground-checks, arm N times only")  # fmt: skip
     outage_defaults = OutageConfig()
     parser.add_argument("--outage-ms", type=int, default=outage_defaults.outage_ms,
                         help="outage: length of each outage")  # fmt: skip
@@ -641,6 +643,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("faults are timed from T0: --mission-start aligned would move the mission")
     if args.reboot_fc and not args.ground_checks:
         parser.error("--reboot-fc goes with --ground-checks")
+    if args.arm_cycles and (not args.ground_checks or not 1 <= args.arm_cycles <= 50):
+        parser.error("--arm-cycles takes 1 to 50 and goes with --ground-checks")
     if args.soaring and args.program != "link-loss":
         parser.error("--soaring goes with --program link-loss")
     actuators: ActuatorFaults | None = None
@@ -659,7 +663,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("IMU faults (gyro-drift, acc-bias) need --use-imu")
     bridge_cfg = BridgeConfig(duration_s=args.max_seconds)
     mode_poll_s = 0.5  # longest gap between MSP2_INAV_STATUS replies
-    if args.program in ("link-loss", "outage"):
+    if args.program in ("link-loss", "outage") or args.arm_cycles:
         # Failsafe timing: modes at 15 Hz, never more than 0.1 s apart.
         bridge_cfg = replace(bridge_cfg, fc_poll_hz=20.0, nav_poll_every=4)
         mode_poll_s = 0.1
@@ -764,7 +768,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         else None
     )
     modes = ModeScript(flight_steps()) if args.program == "modes" else None
-    ground = ModeScript(ground_steps()) if args.ground_checks else None
+    ground_script = arm_cycles(args.arm_cycles) if args.arm_cycles else ground_steps()
+    ground = ModeScript(ground_script) if args.ground_checks else None
     if ground is not None and args.program != "hold":
         parser.error("--ground-checks ends the run on the runway: leave out --program")
     sequence = RunwaySequence(
