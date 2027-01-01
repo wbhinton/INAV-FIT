@@ -15,10 +15,11 @@ Newest first. One entry per working session: what was done, what was learned, wh
 - **`pixi run blackbox check`** (D-068), from a look through the INAV maintainer's [inav-claude](https://github.com/sensei-hacker/inav-claude): 24 of our 77 saved logs hold a flight that stops before INAV's end mark, always the last one in a full flash. No log named in a problem report or an issue page is among them.
 - **`pixi run sitl-check`** (D-069): a reproduction script on two SITL builds, without and with a fix. PR-004 shows in all eight rounds on INAV's nightly 594 and in none on 596, the merge of our #12415 ([output](problem-reports/repro/pr004-output-sitl.txt)).
 - **`pixi run inav-watch`** (D-070) lists new INAV issues the rig could test. First run, 30 days back: 14 listed, 6 read. One is worth a suite: [#12262](https://github.com/iNavFlight/inav/issues/12262), where INAV 9.1.1 often refuses to arm at ELRS 333 Hz and always at 100 Hz. The ESP32-S3 models both rates.
-- **Suite `inav-12262` and TC-118 written, not flown:** 15 arming attempts per run at ELRS 150, 333F and 100F.
+- **Suite `inav-12262` (TC-118) flown: [not reproduced](inav-issues/12262.md)**, 75 of 75 arming attempts at the first try at ELRS 150, 333F and 100F.
+- **Review of [#12416](https://github.com/iNavFlight/inav/pull/12416#pullrequestreview-6586137027) by b14ckyy:** limit 90 deg instead of 60, a flight with tracking off. Both done: the base leg is flown in 7 of 7 landings that needed it, and without the change lost in 2 of 2 with tracking off ([PR-005](problem-reports/PR-005-landing-skips-final-approach.md)). Changes, text and reply are drafts for the owner.
 - **`pixi run pr-check`** (D-071) looks for existing work before we write a fix for INAV.
 
-Next: #12262 on the bench; fly `baro-freeze` on both settings; reactions to #12416 and #12433, then PR-007.
+Next: fly `baro-freeze` on both settings; reactions to #12416 and #12433, then PR-007.
 
 ## 2026-12-31: INAV's fix for the freeze and our #12416, flown
 

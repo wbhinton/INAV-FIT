@@ -6,6 +6,8 @@ The aim is that you can explain the bug and the fix without help: what goes wron
 
 All flights and numbers are in [the report](PR-005-landing-skips-final-approach.md). The change is [`repro/pr005-fix.patch`](repro/pr005-fix.patch), the same as commit `b6581658c` on the local branch `fix-autoland-base-leg`.
 
+**Since INAV's review (1 Jan 2027)** the limit is 90 deg, not 60, and the function is `fwIsOnCourseForCornerCut()` in `navigation_fixedwing_turn_math`, with `wrap_18000()` in place of its own wrap ([patch](repro/pr005-fix-review.patch)). The text below describes the version before. The idea and the place are the same.
+
 ## 1. What goes wrong
 
 ### The landing pattern

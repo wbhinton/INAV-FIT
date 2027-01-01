@@ -15,6 +15,7 @@ What an INAV developer needs to see a defect and check its fix without our test 
 | `pr007-fix.patch` | Candidate fix for [PR-007](../PR-007-disarm-on-frozen-wind.md), same base, flown 28 Dec 2026: 3 of 3 landings without GPS disarmed after the stop, against 0 of 3 on rc2 the same day |
 | `pr007_replay.py`, `pr007-replay-output.txt` | Its landing rule replayed over our logged flights (needs our run logs, not in git) |
 | `pr005-fix.patch` | Fix for [PR-005](../PR-005-landing-skips-final-approach.md), same base, flown 26 Dec 2026: 7 of 7 landings that needed it. There is no bench script: it takes a landing in HITL |
+| `pr005-fix-review.patch` | The same fix after INAV's review (limit 90 deg, helper in `navigation_fixedwing_turn_math`), for `maintenance-10.x` at `ce266fa77`; flown 1 Jan 2027: 7 of 7 landings that needed it |
 
 ## Run the script
 

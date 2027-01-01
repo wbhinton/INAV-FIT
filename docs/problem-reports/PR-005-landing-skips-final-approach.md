@@ -255,6 +255,33 @@ For the reviewers of #12416: `maintenance-10.x` of that day (`ce266fa77`, with #
 - The merge commit on the pull request's branch has exactly the source that was flown. These builds do not count for a test case (D-056).
 - Configurations: `2027-01-01-skystarsf722hdpro.txt` and `-2.txt` (without, 60 and 30 deg), `-3.txt` and `-4.txt` (with). Logs: `runs/blackbox/20270101-06*.bbl` and `-07*.bbl` (not in git).
 
+## Flown after INAV's review, with the limit at 90 deg and tracking off, 1 Jan 2027
+
+b14ckyy's review of #12416 asked for a limit of 90 deg instead of 60 and for a flight with `nav_fw_wp_tracking_accuracy = 0`, INAV's default; ours was 1. Build `6a747f4a3` ([patch](repro/pr005-fix-review.patch)) against `ce266fa77`, same suites and wind as above. Variant `track-accuracy-off`.
+
+| Build | Accuracy | From | Run | FINAL became the target at | Course off the base leg | FINAL stayed the target for | Touchdown off the centreline |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| with | 0 | west | `takeoff-20270101-164915` | 239 m | 129 deg | 9.5 s | 78.3 m, toward 40 |
+| with | 0 | west | `takeoff-20270101-165336` | 239 m | 129 deg | 9.6 s | 79.6 m, toward 40 |
+| with | 0 | west | `takeoff-20270101-165848` | 150 m | 156 deg | 18.6 s | 39.1 m |
+| with | 0 | west | `takeoff-20270101-170258` | 157 m | 154 deg | 18.5 s | 40.2 m |
+| with | 0 | northwest | `takeoff-20270101-170828` | 125 m | 164 deg | 19.9 s | 37.8 m |
+| with | 0 | northwest | `takeoff-20270101-171258` | 125 m | 164 deg | 19.8 s | 35.2 m |
+| with | 1 | west | `takeoff-20270101-171916` | 296 m | 109 deg | 7.7 s | 7.3 m, toward 40 |
+| with | 1 | west | `takeoff-20270101-172328` | 177 m | 172 deg | 18.8 s | 5.4 m |
+| with | 1, 30 deg | northwest | `takeoff-20270101-173011` | 110 m | 157 deg | 18.7 s | 0.5 m |
+| with | 1, 30 deg | northwest | `takeoff-20270101-173458` | 110 m | 157 deg | 18.8 s | 0.3 m |
+| without | 0 | west | `takeoff-20270101-174315` | 239 m | 129 deg | 9.5 s | 79.4 m, toward 40 |
+| without | 0 | west | `takeoff-20270101-174735` | 239 m | 129 deg | 9.5 s | 78.4 m, toward 40 |
+| without | 0 | northwest | `takeoff-20270101-175249` | 126 m | 163 deg | **0.017 s** | **219.7 m** |
+| without | 0 | northwest | `takeoff-20270101-175701` | 125 m | 164 deg | **0.034 s** | **218.4 m** |
+
+- **The defect also shows with tracking off, and the miss is larger.** In the bad geometry the base leg was lost in 2 of 2 landings without the change and flown in 4 of 4 with it. With tracking on it was flown in 3 of 3.
+- **With tracking off every landing is 35 to 80 m beside the centreline**, also where the defect does not occur, and equally on both builds. That is a separate matter, not looked into. At 32 m/s with a 600 m approach only.
+- The two flights from the west without the change landed toward 40 deg, so that case with tracking off has no comparison.
+- It is an edge case: a simple geometry simulation with INAV's default pattern (loiter radius 75 m, approach 350 m, calm air) has no cases up to 26 m/s (94 km/h) and the first at 28 m/s (101 km/h). Our statement in the pull request that it happens at default settings was wrong.
+- These builds do not count for a test case (D-056). Configurations: `2027-01-01-skystarsf722hdpro-6.txt` to `-9.txt`. Logs: `runs/blackbox/20270101-165337.bbl` to `-175702.bbl` (not in git).
+
 ## Limits
 
 - The replay takes the turn angle at FINAL from the aircraft's position (about 125 deg), INAV from the leg (90 deg). At 32 m/s both hit the lead limit, so its results stand.
