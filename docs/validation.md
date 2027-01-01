@@ -4,12 +4,12 @@ Verification asks whether the rig meets its requirements; the test suites answer
 
 ## Status
 
-**None yet (29 Dec 2026).** Every run and every reproduction so far was made by the developer on one bench.
+**VAL-2 is met, VAL-1 is open (1 Jan 2027).** INAV merged our fix for PR-004. Nobody else has rebuilt the rig yet.
 
 | ID | Claim | Need | Evidence that counts | Status |
 | --- | --- | --- | --- | --- |
 | VAL-1 | A stranger can rebuild the rig | STK-007, gate G3 | Someone else flies [`first-green`](first-green-run.md) to PASS on their own hardware and reports it | Open. Guide written, not tried by anyone |
-| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | Open. PR-004's fix is open at INAV as [#12415](https://github.com/iNavFlight/inav/pull/12415), PR-005's as [#12416](https://github.com/iNavFlight/inav/pull/12416), PR-009's as [#12433](https://github.com/iNavFlight/inav/pull/12433), none merged |
+| VAL-2 | Our findings are real and can be reproduced | STK-011 | An INAV developer reproduces a finding from a problem report, or INAV merges our fix for it | **Met, 1 Jan 2027.** INAV merged PR-004's fix, [#12415](https://github.com/iNavFlight/inav/pull/12415). PR-005's ([#12416](https://github.com/iNavFlight/inav/pull/12416)) and PR-009's ([#12433](https://github.com/iNavFlight/inav/pull/12433)) are still open |
 
 One piece of evidence closes a claim. A failed attempt is evidence too: it is recorded below, and what stopped it becomes an issue.
 
@@ -43,12 +43,12 @@ PR-004 comes first because it is the only finding that can be checked without th
 
 1. Done, 30 Dec 2026: the owner reviewed the patch and the [pull request draft](problem-reports/PR-004-inav-pr-draft.md).
 2. Done, 30 Dec 2026: the owner posted it as [#12415](https://github.com/iNavFlight/inav/pull/12415) (D-055).
-3. A developer's reproduction, or the merge, is recorded below with its link.
+3. Done, 1 Jan 2027: INAV merged it, recorded below.
 
 ## Record
 
 | Date | Claim | Who | What they did | Result | Link |
 | --- | --- | --- | --- | --- | --- |
-| | | | Nothing yet | | |
+| 1 Jan 2027 | VAL-2 | @sensei-hacker | Merged our fix for PR-004 into `maintenance-10.x` (`c52e730b2`) | Met | [#12415](https://github.com/iNavFlight/inav/pull/12415) |
 
 Name people only as they name themselves in the public issue or pull request.

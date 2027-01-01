@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on two boards (28 and 30 Dec 2026) and in one flight (26 Dec 2026). Reviewed by the owner on 30 Dec 2026; open at INAV as [#12415](https://github.com/iNavFlight/inav/pull/12415) since then (D-055) |
+| Status | Worked around in the harness (D-038). Reproduced on the bench without a simulator, and fixed by our own patch, shown on two boards (28 and 30 Dec 2026) and in one flight (26 Dec 2026). Reviewed by the owner on 30 Dec 2026; **merged into INAV's `maintenance-10.x` on 1 Jan 2027** as [#12415](https://github.com/iNavFlight/inav/pull/12415) (`c52e730b2`) |
 | Found | 18 Dec 2026, `takeoff-20261218-171025` |
 | Firmware | INAV 10.0.0-rc2 (`f1cd5c6f`), baseline plus `autoland-ge99` (`configs/applied/2026-12-17-skystarsf722hdpro-7.txt`) |
 | Host | Windows 11, harness at `2ddd871` with uncommitted changes |
@@ -133,9 +133,10 @@ Read in their source on 30 Dec 2026, not run against an FC. "Since boot" counts 
 - 30 Dec 2026, review bot on #12415: a waypoint that arrives **too early** (3 before 2) is refused by `setWaypoint()`, but our function remembers it and then skips 2 and 3 when they come in order. Their mission can keep an old approach. Right: a unit test shows it. No tool we read sends waypoints out of order.
 - Fixed with one line: accept only waypoint 1 or the next number, as `setWaypoint()` does. Pushed to #12415 the same day as `f3544db2f`, with a fifth unit test. Both boards build without warnings and 48 unit test programs pass (566 tests). Not run on an FC; [`repro/pr004-fix.patch`](repro/pr004-fix.patch) is the fix without this line.
 - **Run on the Skystars later that day**, with an eighth round that sends waypoint 3 before 2: rc2 got 43 of 43 uploads wrong, `f3544db2f` 0 of 43 ([before](repro/pr004-output-rc2-8rounds.txt), [after](repro/pr004-output-f3544db2f.txt)). The Nexus-XR has not run this commit.
+- **1 Jan 2027: merged** by @sensei-hacker into `maintenance-10.x` as `c52e730b2`, without further questions.
 
 ## Next steps
 
 1. Done, 30 Dec 2026: the owner reviewed the patch. It is on `fix-mission-upload-autoland-approach` in the fork `wbhinton/inav`, rebased onto `91b42bb`. Both boards build there without warnings and 48 unit test programs pass; the five DroneCAN ones do not compile here.
 2. Done, 30 Dec 2026: the owner opened [#12415](https://github.com/iNavFlight/inav/pull/12415) with the text in [PR-004-inav-pr-draft.md](PR-004-inav-pr-draft.md). No existing report was found on 26 and 30 Dec 2026.
-3. Answer the review. Once a release has the fix, drop the harness workaround (D-038).
+3. Once a release has the fix, drop the harness workaround (D-038).

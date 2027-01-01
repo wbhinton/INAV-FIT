@@ -2,6 +2,14 @@
 
 Newest first. One entry per working session: what was done, what was learned, what comes next. Decisions themselves go in [decisions.md](decisions.md), defects in [problem-reports/](problem-reports/).
 
+## 2027-01-01: first fix merged at INAV
+
+- **[#12415](https://github.com/iNavFlight/inav/pull/12415), our fix for PR-004, was merged on 1 Jan 2027** into `maintenance-10.x`. That meets VAL-2 ([validation.md](validation.md)).
+- The merge gave [#12416](https://github.com/iNavFlight/inav/pull/12416) a conflict: both add code at the end of `navigation_waypoint_logic.h` and of its unit test.
+- [#12432](https://github.com/iNavFlight/inav/pull/12432): @MartinovEm confirmed the bug and the fix in SITL, and found that without #12391 it makes the dive above a ceiling start at once instead of after 30 s.
+
+Next: reactions to #12416 and #12433, then PR-007.
+
 ## 2026-12-31: INAV's fix for the freeze and our #12416, flown
 
 - **[#12428](https://github.com/iNavFlight/inav/pull/12428), someone else's fix for #12410: 5 of 5 flights without a freeze** on its own build, the same behaviour as our PR-008. PR-008 is closed (owner): our fix will not be posted, the result is there instead ([comment](problem-reports/PR-008-gps-failsafe-freezes-fc.md#comment-for-12428)).
