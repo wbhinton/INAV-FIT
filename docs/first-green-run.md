@@ -1,6 +1,6 @@
 # First green run
 
-From parts on the desk to a passing three-flight suite. This page only gives the order; each step links to the page with the details.
+From parts on the desk to a passing three-flight suite. This page only gives the order; each step links to the page with the details. To be guided through it, [use Claude Code](getting-started-with-claude-code.md).
 
 **Status:** written from the developer's own rig. Nobody else has followed it yet. If you do, please [tell us how it went](validation.md#val-1-how-to-report-a-rebuild), also if it failed.
 
@@ -15,7 +15,7 @@ From parts on the desk to a passing three-flight suite. This page only gives the
 | USB data cables | 2 | One per board |
 | Windows 11 PC that runs X-Plane 12 | 1 | X-Plane at 60 frames per second or so: the bridge reads one truth sample per frame |
 | X-Plane 12 | 1 | 12.1.4 or later: the harness uses version 2 of its Web API |
-| NK FPV Surfwing V2 | 1 | X-Plane aircraft, a separate download |
+| INAV Surfwing (NK FPV Surfwing V2, modified) | 1 | X-Plane aircraft: `Aircraft.zip` of release 1.5.0 of [RomanLut/INAV-X-Plane-HITL](https://github.com/RomanLut/INAV-X-Plane-HITL/releases). Do not connect the HITL plugin that comes with it |
 | Bench stand | optional | [Printable parts](../hardware/bench-stand/) |
 
 An ELRS receiver and a transmitter are only needed to fly by hand.
@@ -62,5 +62,4 @@ The landing after TC-101 is reported but does not count. INVALID or ERROR means 
 
 ## Known gaps
 
-- The download page and version of the Surfwing model are not recorded here yet.
 - Only the Skystars F722 HD Pro and the ESP32-S3 SuperMini have been flown.

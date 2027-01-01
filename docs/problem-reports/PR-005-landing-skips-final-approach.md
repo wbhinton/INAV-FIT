@@ -230,6 +230,31 @@ TC-101 in calm air on rc2 plus the commit of #12416 (build `aefd0988e`; it appli
 
 The landings are shorter, but not nearer to the centreline: that steady offset is a separate open question. The eight landings of the night have no INAV log, so their skipped base leg is inferred from the logged long landing in [inav-issues/11751.md](../inav-issues/11751.md). These runs are on a patched build and do not count for TC-101 (D-056).
 
+## Flown on today's INAV with and without the change, 1 Jan 2027
+
+For the reviewers of #12416: `maintenance-10.x` of that day (`ce266fa77`, with #12176 and #12415), then the same with #12416 (`8788c6b27`), on the Skystars. Suites `pr005-west` (INAV's default angle of 60 deg, twice) and `pr005-northwest` (30 deg), wind 5 m/s from 310 deg above 140 m AGL. Times and distances are from INAV's own log.
+
+| Build | From | Run | FINAL became the target at | Course off the base leg | FINAL stayed the target for | Touchdown off the centreline | Past the aim point |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| without | west | `takeoff-20270101-064631` | 151 m | 177 deg | **0.017 s** | 15.6 m | 246 m |
+| without | west | `takeoff-20270101-065054` | 297 m | 108 deg | 7.6 s | 7.3 m, toward 40 | 163 m |
+| without | west | `takeoff-20270101-065548` | 154 m | 176 deg | **0.017 s** | 15.0 m | 241 m |
+| without | west | `takeoff-20270101-065943` | 158 m | 174 deg | **0.025 s** | 12.7 m | 234 m |
+| without | northwest | `takeoff-20270101-070553` | 110 m | 157 deg | **0.017 s** | **108.2 m** | 188 m |
+| without | northwest | `takeoff-20270101-071008` | 110 m | 157 deg | **0.025 s** | **108.5 m** | 185 m |
+| with | west | `takeoff-20270101-071903` | 296 m | 109 deg | 7.6 s | 6.4 m, toward 40 | 162 m |
+| with | west | `takeoff-20270101-072317` | 161 m | 175 deg | 19.4 s | 5.5 m | 123 m |
+| with | west | `takeoff-20270101-072831` | 155 m | 176 deg | 19.6 s | 3.9 m | 126 m |
+| with | west | `takeoff-20270101-073243` | 166 m | 173 deg | 19.1 s | 5.5 m | 122 m |
+| with | northwest | `takeoff-20270101-073925` | 110 m | 157 deg | 18.8 s | 0.2 m | 76 m |
+| with | northwest | `takeoff-20270101-074412` | 110 m | 156 deg | 18.8 s | 0.4 m | 76 m |
+
+- **In the bad geometry (FINAL set at 166 m or less) the base leg was lost in 5 of 5 landings without the change and kept in 5 of 5 with it.**
+- One landing per build went the other way, toward 40 deg, where the bad geometry does not occur. The two are alike: 7.6 s each, 7.3 and 6.4 m off. The change did no harm there.
+- Both northwest landings with the change pass every landing check. The west ones still fail our centreline limits by up to 1.4 m at touchdown and 5.9 m at the stop: the steady offset in [autoland.md](../autoland.md), E9 and E10.
+- The merge commit on the pull request's branch has exactly the source that was flown. These builds do not count for a test case (D-056).
+- Configurations: `2027-01-01-skystarsf722hdpro.txt` and `-2.txt` (without, 60 and 30 deg), `-3.txt` and `-4.txt` (with). Logs: `runs/blackbox/20270101-06*.bbl` and `-07*.bbl` (not in git).
+
 ## Limits
 
 - The replay takes the turn angle at FINAL from the aircraft's position (about 125 deg), INAV from the leg (90 deg). At 32 m/s both hit the lead limit, so its results stand.

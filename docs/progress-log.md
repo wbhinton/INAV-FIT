@@ -5,7 +5,10 @@ Newest first. One entry per working session: what was done, what was learned, wh
 ## 2027-01-01: first fix merged at INAV
 
 - **[#12415](https://github.com/iNavFlight/inav/pull/12415), our fix for PR-004, was merged on 1 Jan 2027** into `maintenance-10.x`. That meets VAL-2 ([validation.md](validation.md)).
-- The merge gave [#12416](https://github.com/iNavFlight/inav/pull/12416) a conflict: both add code at the end of `navigation_waypoint_logic.h` and of its unit test.
+- **[#12416](https://github.com/iNavFlight/inav/pull/12416) flown on the day's INAV, with and without the change:** the base leg was lost in 5 of 5 landings without it and kept in 5 of 5 with it ([PR-005](problem-reports/PR-005-landing-skips-final-approach.md)). New suites `pr005-west` and `pr005-northwest`.
+- The merge of #12415 gave #12416 a conflict: both add code at the end of `navigation_waypoint_logic.h` and of its unit test. Resolved by merging `maintenance-10.x` into the branch (`88d46b353`), not by a force push.
+- **[Setup guide for Claude Code](getting-started-with-claude-code.md)** rewritten for people who build their own rig. The Surfwing's source is recorded: [RomanLut/INAV-X-Plane-HITL](https://github.com/RomanLut/INAV-X-Plane-HITL), same files as installed here.
+- The README says why the project exists.
 - [#12432](https://github.com/iNavFlight/inav/pull/12432): @MartinovEm confirmed the bug and the fix in SITL, and found that without #12391 it makes the dive above a ceiling start at once instead of after 30 s.
 
 Next: reactions to #12416 and #12433, then PR-007.

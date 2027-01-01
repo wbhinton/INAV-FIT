@@ -2,6 +2,8 @@
 
 Context for Claude Code working in this repository. Read this first, then `docs/requirements.md` and `docs/decisions.md`.
 
+Helping someone set up their own copy of the rig? Follow `docs/getting-started-with-claude-code.md` instead: the ports, boards and bench state below are the developer's.
+
 ## What this project is
 
 INAV-FIT (INAV Fault Injection Testbed). A headless hardware-in-the-loop (HITL) verification rig for INAV fixed-wing autopilots. A real flight controller flies inside X-Plane 12 through a bridge we write. A Python orchestrator runs scripted missions, injects faults (GPS loss and jumps, pitot failure, IMU drift, RC link loss, jammed elevon) and grades the failsafe response against pass/fail envelopes. Every test traces to a requirement, DO-178C style.
