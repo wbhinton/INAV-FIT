@@ -1,10 +1,12 @@
-# Variant: as geozone-circle, a circular geofence of 1000 m around the landing aim point at GE99, but with
-# the action POSHOLD, for INAV pull request 12447 (TC-119, D-066). Needs an INAV build with geozones.
-# Use one geozone variant at a time.
+# Variant: a circular geofence of 1500 m around the landing aim point at GE99, action POSHOLD, for INAV
+# pull request 12447 (TC-119, D-066). Needs an INAV build with geozones. Use one geozone variant at a time.
 feature GEOZONE
+# INAV starts the hold 1.5 loiter radii before the border. The baseline's 50 m is less than the aircraft can
+# turn in at 32 m/s (about 150 m at 35 deg of bank), and the hold ends up outside the zone.
+set nav_fw_loiter_radius = 20000
 # geozone <id> <0 circle> <1 inclusive> <min alt cm, 0 = none> <max alt cm, 0 = none> <0 relative>
 #         <action, 2 = position hold> <vertices>
 geozone 0 0 1 0 0 0 2 2
 # Centre, then the radius in cm.
 geozone vertex 0 0 349130632 -834605710
-geozone vertex 0 1 100000 0
+geozone vertex 0 1 150000 0

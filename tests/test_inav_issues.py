@@ -338,18 +338,20 @@ def test_the_ceiling_flight_needs_a_ceiling_and_a_climb() -> None:
     assert "above the ceiling" in fly_over_ceiling("angle", 0.0, climbs=False)[0].invalid_reason
 
 
-def end_a_hold(sinks_ms: float, obeys: bool = True, holds: bool = True) -> Geofence:
-    """INAV circles at the border, 950 m north of the centre, until the roll stick moves."""
+def end_a_hold(
+    sinks_ms: float, obeys: bool = True, holds: bool = True, hold_at_m: float = 900.0
+) -> Geofence:
+    """INAV circles ``hold_at_m`` north of the zone's centre until the roll stick moves."""
     program = Geofence(GeofenceConfig(mode="cruise", heading_deg=0.0, hold=True), FENCE)
     north, heading, height, nudged = 0.0, 0.0, 700.0, False
     for i in range(2000):
         t = i * 0.1
-        holding = holds and north >= 950.0 and not (nudged and obeys)
+        holding = holds and north >= hold_at_m and not (nudged and obeys)
         if holding:
             heading = (heading + 2.0) % 360.0
         elif nudged:
             height -= sinks_ms * 0.1
-        elif north < 950.0:
+        elif north < hold_at_m:
             north += 3.0
         o = replace(obs(t, heading=heading, modes={11 if holding else 53}, agl=200.0),
                     lat_deg=FENCE.lat_deg + north / 111195.0, lon_deg=FENCE.lon_deg,
@@ -370,6 +372,8 @@ def test_a_hold_is_ended_with_the_stick_and_the_height_watched() -> None:
     assert dive.events[-1][1].startswith("+80.")
     assert "did not end" in end_a_hold(0.0, obeys=False).invalid_reason
     assert "did not hold" in end_a_hold(0.0, holds=False).invalid_reason
+    # Outside, the return to the zone hides what the hold handed on (first flights, 1 Jan 2027)
+    assert "never inside" in end_a_hold(0.0, hold_at_m=1100.0).invalid_reason
 
 
 def test_the_hold_grade_fails_a_dive_and_allows_a_climb() -> None:

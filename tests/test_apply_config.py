@@ -131,7 +131,8 @@ def test_safehome_and_fwapproach_read_back() -> None:
 @pytest.mark.parametrize("variant", ["geozone-circle", "geozone-ceiling", "geozone-hold"])
 def test_a_fence_reads_back_corner_by_corner(variant: str) -> None:
     commands = load_cli_file(Path(f"configs/inav/variants/{variant}.txt"))
-    assert len(last_writes(commands)) == 4  # both corners, not just the last
+    fence = [c for c in last_writes(commands) if not c.startswith("set ")]
+    assert len(fence) == 4  # both corners, not just the last
     fake = FakeCli()
     fake.tables |= {"geozone": {}, "geozone vertex": {}}
     cli = session(fake)

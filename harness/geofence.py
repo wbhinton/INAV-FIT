@@ -99,7 +99,8 @@ class GeofenceConfig:
     hold: bool = False  # the zone holds position instead of turning the aircraft back
     min_hold_s: float = 4.0  # INAV ignores the sticks for the first 2.5 s
     inward_deg: float = 30.0  # the nose this near the zone's centre before the stick moves
-    hold_timeout_s: float = 60.0
+    inside_m: float = 50.0  # outside, INAV's return to the zone would overwrite the altitude target
+    hold_timeout_s: float = 90.0
     nudge_s: float = 0.5
     nudge_us: int = 150  # INAV wants 40 us over the three sticks together
     hold_watch_s: float = 25.0  # about 800 m: the far border is 1900 m away
@@ -161,9 +162,10 @@ class Geofence:
             self._active = self._active or nav.value in (obs.active_modes or frozenset())
             if not self._active and leg > c.active_timeout_s:
                 return self._stop(f"FC not in NAV {nav.name} on the way to the fence")
-            if outside > -c.near_m:
+            at_hold = c.hold and NavMode.POSHOLD.value in (obs.active_modes or frozenset())
+            if outside > -c.near_m or at_hold:
                 self._met = True
-                self.events.append((obs.t_s, f"{c.near_m:.0f} m from the fence"))
+                self.events.append((obs.t_s, f"{-outside:.0f} m from the fence"))
         elif c.hold:
             return self._end_the_hold(obs, t)
         elif c.switch != "none":
@@ -204,12 +206,13 @@ class Geofence:
             elif t - self._leg_start > c.leg_timeout_s:
                 return self._stop("INAV did not hold position at the fence")
         elif t - self._held > c.hold_timeout_s:
-            return self._stop("the nose never pointed back into the zone during the hold")
+            return self._stop("the hold was never inside the zone with the nose pointing back in")
         elif t - self._held > c.min_hold_s:
             f = self.fence
             east, north = _local(obs.lat_deg, obs.lon_deg, f.lat_deg, f.lon_deg)
             off = math.degrees(math.atan2(east, north)) - obs.heading_deg
-            if abs((off + 180.0) % 360.0 - 180.0) < c.inward_deg:
+            inside = f.outside_m(obs.lat_deg, obs.lon_deg) < -c.inside_m
+            if inside and abs((off + 180.0) % 360.0 - 180.0) < c.inward_deg:
                 self._nudged, self._height_m = t, obs.elevation_m
                 self.stage = "released"
                 self.events.append((obs.t_s, "roll stick moved to end the hold"))
