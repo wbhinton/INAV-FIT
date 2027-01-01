@@ -49,6 +49,7 @@ ABOUT = {
     "TC-115": "Flown straight at a geofence: INAV must turn the aircraft back",
     "TC-116": "Mode switch flipped outside a geofence: INAV must take it at once",
     "TC-117": "Just above a geofence's ceiling: INAV must descend a little, not dive",
+    "TC-119": "Geofence position hold ended with the stick: INAV must keep its height",
     "TC-118": "Armed and disarmed again and again on the runway: INAV must arm at the first try",
     "TC-201": "GPS lost for 30 s in a mission: INAV must return home",
     "TC-202": "GPS position jumps 50 m for 5 s in a mission",
@@ -159,6 +160,8 @@ def flight_detail(args: Sequence[str]) -> str:
         parts.append(switched[last.get("--fence-mode", "althold")])
         flip = {"rth": "then NAV RTH on", "off": "then the nav mode off"}
         parts += [flip[s] for s in (last.get("--fence-switch"),) if s in flip]
+        if "--fence-hold" in last:
+            parts.append("the zone holds position")
     if "--mission-stick" in last:
         when, _, us = last["--mission-stick"].partition(":")
         start, _, length = when.partition("+")

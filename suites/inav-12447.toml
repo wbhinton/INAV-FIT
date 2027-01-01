@@ -1,0 +1,29 @@
+# INAV pull request 12447 (docs/inav-issues.md, about 10 min): a geofence's position hold, ended
+# with the stick in NAV CRUISE or NAV ALTHOLD, hands on the altitude of the last "send to", which
+# is 0 m if there was none since power up.
+# Shows the defect: TC-119 FAILs on "sank after the hold" in both modes. With the change it PASSes.
+# The program stops after 80 m of descent, about 120 m above the runway.
+# Needs a build of INAV with geozones on (D-066): stock INAV has none on this board, so no result
+# of this suite counts for a test case.
+# FC: baseline + autoland-ge99 + gps-fix-estimation + geozone-hold (no other geozone variant) and the
+# ESP32-S3 receiver. X-Plane: GE99 runway 05; leave its window alone during the runs.
+# Run: pixi run suite suites/inav-12447.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "inav-12447"
+run_timeout_s = 600
+max_rig_errors = 1
+# Calm air (D-050).
+args = ["--wind", "0", "--program", "geofence", "--handover-agl", "200", "--fence-hold"]
+
+[[run]]
+test = "TC-119"
+repeat = 2
+args = ["--fence-mode", "cruise"]
+graders = ["geofence"]
+
+[[run]]
+test = "TC-119"
+repeat = 2
+args = ["--fence-mode", "althold"]
+graders = ["geofence"]

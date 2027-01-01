@@ -1,0 +1,4 @@
+# Variant: no tracking of the line between waypoints, INAV's default, instead of autoland-ge99's 1 m
+# (PR-005, asked for in the review of INAV pull request 12416). INAV then steers straight at the
+# waypoint, and nav_fw_wp_tracking_max_angle has no effect. Apply after autoland-ge99.
+set nav_fw_wp_tracking_accuracy = 0

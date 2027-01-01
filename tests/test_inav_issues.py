@@ -26,6 +26,7 @@ from harness.geofence import (
     Geofence,
     GeofenceConfig,
     decode_fence,
+    grade_hold,
     grade_switch,
 )
 from harness.geofence import grade as fence_grade
@@ -337,6 +338,46 @@ def test_the_ceiling_flight_needs_a_ceiling_and_a_climb() -> None:
     assert "above the ceiling" in fly_over_ceiling("angle", 0.0, climbs=False)[0].invalid_reason
 
 
+def end_a_hold(sinks_ms: float, obeys: bool = True, holds: bool = True) -> Geofence:
+    """INAV circles at the border, 950 m north of the centre, until the roll stick moves."""
+    program = Geofence(GeofenceConfig(mode="cruise", heading_deg=0.0, hold=True), FENCE)
+    north, heading, height, nudged = 0.0, 0.0, 700.0, False
+    for i in range(2000):
+        t = i * 0.1
+        holding = holds and north >= 950.0 and not (nudged and obeys)
+        if holding:
+            heading = (heading + 2.0) % 360.0
+        elif nudged:
+            height -= sinks_ms * 0.1
+        elif north < 950.0:
+            north += 3.0
+        o = replace(obs(t, heading=heading, modes={11 if holding else 53}, agl=200.0),
+                    lat_deg=FENCE.lat_deg + north / 111195.0, lon_deg=FENCE.lon_deg,
+                    elevation_m=height)  # fmt: skip
+        cmd = program.step(o, t)
+        if cmd is None:
+            return program
+        if cmd.roll != 1500 and program.stage == "released" and not nudged:
+            nudged = True
+            assert abs(heading - 180.0) <= 32.0  # back into the zone
+    raise AssertionError("the program never ended")
+
+
+def test_a_hold_is_ended_with_the_stick_and_the_height_watched() -> None:
+    level, dive = end_a_hold(0.0), end_a_hold(6.0)
+    assert not level.invalid_reason and not dive.invalid_reason
+    assert "+0.0 m lower 25." in level.events[-1][1]
+    assert dive.events[-1][1].startswith("+80.")
+    assert "did not end" in end_a_hold(0.0, obeys=False).invalid_reason
+    assert "did not hold" in end_a_hold(0.0, holds=False).invalid_reason
+
+
+def test_the_hold_grade_fails_a_dive_and_allows_a_climb() -> None:
+    assert grade_hold([700.0, 695.0, 702.0]).passed
+    assert grade_hold([700.0, 760.0]).facts["climbed_m"] == 60.0
+    assert not grade_hold([700.0, 690.0, 620.0]).passed
+
+
 def test_the_fence_is_read_from_the_fc() -> None:
     zone = struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 1, 2)
     vertex = struct.pack("<BBiiI", 0, 0, 349130632, -834605710, 100000)
@@ -347,6 +388,10 @@ def test_the_fence_is_read_from_the_fc() -> None:
         decode_fence(b"", b"")  # stock INAV on this board
     with pytest.raises(ValueError, match="AVOID"):
         decode_fence(struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 0, 2), vertex)
+    holding = struct.pack("<BBBiiBBB", 0, 1, 0, 0, 0, 0, 2, 2)
+    assert decode_fence(holding, vertex, hold=True) == FENCE
+    with pytest.raises(ValueError, match="POSHOLD"):
+        decode_fence(zone, vertex, hold=True)
 
 
 LAPS = [Wp(1, 34.900, -83.46, 80.0, True), Wp(2, 34.910, -83.46, 80.0, True),

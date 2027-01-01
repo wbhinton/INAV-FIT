@@ -1,4 +1,5 @@
-"""TC-115 and TC-116: a flight straight at an INAV geozone border (INAV pulls 12432 and 12394).
+"""TC-115, TC-116 and TC-119: a flight straight at an INAV geozone border (INAV pulls 12432,
+12394 and 12447).
 
 A test program for step 8 of the standard run sequence (``--program geofence``). After T0 it turns
 to ``heading_deg`` in NAV ALTHOLD, lets go of the sticks and flies at the border of a circular
@@ -11,8 +12,13 @@ NAV CRUISE, in which INAV is known to act.
 With ``--fence-switch`` (TC-116) the pilot flips a switch 100 m outside: NAV RTH on, or NAV ALTHOLD
 off. The FC must take it, whatever the geozone is doing.
 
+With ``--fence-hold`` (TC-119) the zone's action is a position hold. The pilot ends it with a short
+move of the roll stick while the nose points back into the zone, lets go, and INAV must keep the
+height it has.
+
 INAV leaves geozones out of boards with 512 KB of flash: this needs a build with them (D-066) and
-the ``geozone-circle`` variant. ``read_fence`` reads the zone back before the flight.
+the ``geozone-circle`` variant (``geozone-hold`` for TC-119). ``read_fence`` reads the zone back
+before the flight.
 """
 
 from __future__ import annotations
@@ -40,13 +46,14 @@ __all__ = [
     "Grade",
     "decode_fence",
     "grade",
+    "grade_hold",
     "grade_run",
     "grade_switch",
     "read_fence",
 ]
 
 MSP2_GEOZONE, MSP2_GEOZONE_VERTEX = 0x2210, 0x2212  # INAV msp_protocol_v2_inav.h
-INCLUSIVE, CIRCULAR, AVOID = 1, 0, 1
+INCLUSIVE, CIRCULAR, AVOID, POS_HOLD = 1, 0, 1, 2
 FENCE_MODES = {
     "althold": (NavMode.ALTHOLD, FlightMode.ANGLE),
     "althold-only": (NavMode.ALTHOLD, FlightMode.ACRO),
@@ -54,6 +61,7 @@ FENCE_MODES = {
 }
 FENCE_SWITCHES = ("none", "rth", "off")
 MAX_ANSWER_S = 2.0  # guess: the modes are polled every 0.5 s
+MAX_SINK_M = 20.0  # guess: INAV held its height within a few metres in every level run
 MAX_OUTSIDE_M = 200.0  # guess: INAV starts to turn 75 m before the border, and a turn takes ~130 m
 
 
@@ -88,6 +96,14 @@ class GeofenceConfig:
     switch: str = "none"
     switch_at_m: float = 100.0  # outside the border
     switch_watch_s: float = 20.0  # then the flight ends, 750 m outside if nothing happened
+    hold: bool = False  # the zone holds position instead of turning the aircraft back
+    min_hold_s: float = 4.0  # INAV ignores the sticks for the first 2.5 s
+    inward_deg: float = 30.0  # the nose this near the zone's centre before the stick moves
+    hold_timeout_s: float = 60.0
+    nudge_s: float = 0.5
+    nudge_us: int = 150  # INAV wants 40 us over the three sticks together
+    hold_watch_s: float = 25.0  # about 800 m: the far border is 1900 m away
+    max_drop_m: float = 80.0  # then INAV has shown what it does
     floor_agl_m: float = 100.0
     throttle_us: float = MID
 
@@ -107,6 +123,9 @@ class Geofence:
         self._met = False
         self._active = False
         self._flipped: float | None = None
+        self._held: float | None = None
+        self._nudged: float | None = None
+        self._height_m = 0.0
 
     def _stop(self, reason: str) -> RcCommand | None:
         self.invalid_reason = reason
@@ -145,6 +164,8 @@ class Geofence:
             if outside > -c.near_m:
                 self._met = True
                 self.events.append((obs.t_s, f"{c.near_m:.0f} m from the fence"))
+        elif c.hold:
+            return self._end_the_hold(obs, t)
         elif c.switch != "none":
             if self._flipped is not None or outside > c.switch_at_m:
                 return self._after_the_switch(obs, t)
@@ -156,6 +177,44 @@ class Geofence:
                 return None  # neither through nor back: the grade says how far out it got
             return self._stop("never met the fence")
         return RcCommand(arm=True, throttle=c.throttle_us, nav=nav, mode=switch)
+
+    def _end_the_hold(self, obs: Observation, t: float) -> RcCommand | None:
+        """Wait for INAV's hold, end it with the roll stick, then hands off."""
+        c = self.config
+        assert self.fence is not None and self._leg_start is not None
+        nav, mode = FENCE_MODES[c.mode]
+        holding = NavMode.POSHOLD.value in (obs.active_modes or frozenset())
+        roll: float = MID
+        if self._nudged is not None:
+            since = t - self._nudged
+            drop = self._height_m - obs.elevation_m
+            if not holding and "hold_ended_s" not in self.metrics:
+                self.metrics["hold_ended_s"] = since
+            if since > c.nudge_s + 2.0 and "hold_ended_s" not in self.metrics:
+                return self._stop("the roll stick did not end INAV's position hold")
+            if since > c.hold_watch_s or drop > c.max_drop_m:
+                self.events.append((obs.t_s, f"{drop:+.1f} m lower {since:.1f} s after the stick"))
+                return None
+            if since < c.nudge_s:
+                roll = MID + c.nudge_us
+        elif self._held is None:
+            if holding:
+                self._held = t
+                self.events.append((obs.t_s, "INAV holds position"))
+            elif t - self._leg_start > c.leg_timeout_s:
+                return self._stop("INAV did not hold position at the fence")
+        elif t - self._held > c.hold_timeout_s:
+            return self._stop("the nose never pointed back into the zone during the hold")
+        elif t - self._held > c.min_hold_s:
+            f = self.fence
+            east, north = _local(obs.lat_deg, obs.lon_deg, f.lat_deg, f.lon_deg)
+            off = math.degrees(math.atan2(east, north)) - obs.heading_deg
+            if abs((off + 180.0) % 360.0 - 180.0) < c.inward_deg:
+                self._nudged, self._height_m = t, obs.elevation_m
+                self.stage = "released"
+                self.events.append((obs.t_s, "roll stick moved to end the hold"))
+                roll = MID + c.nudge_us
+        return RcCommand(arm=True, throttle=c.throttle_us, nav=nav, mode=mode, roll=roll)
 
     def _after_the_switch(self, obs: Observation, t: float) -> RcCommand | None:
         """NAV RTH goes on on top of the mode switch, as a pilot would; "off" leaves ANGLE."""
@@ -181,30 +240,31 @@ class Geofence:
         return RcCommand(arm=True, throttle=c.throttle_us, mode=mode)
 
 
-def decode_fence(zone: bytes, vertex: bytes) -> Fence:
+def decode_fence(zone: bytes, vertex: bytes, hold: bool = False) -> Fence:
     """The FC's zone 0; ``ValueError`` unless it is the kind of fence this test needs."""
     if len(zone) < 14 or len(vertex) < 14:
         raise ValueError("the FC has no geozone 0")
     _, kind, shape, low, high, amsl, action, _ = struct.unpack_from("<BBBiiBBB", zone)
-    if (kind, shape, action) != (INCLUSIVE, CIRCULAR, AVOID) or low or high < 0 or amsl:
-        raise ValueError("geozone 0 is not an inclusive circle from the ground with action AVOID")
+    wanted, name = (POS_HOLD, "POSHOLD") if hold else (AVOID, "AVOID")
+    if (kind, shape, action) != (INCLUSIVE, CIRCULAR, wanted) or low or high < 0 or amsl:
+        raise ValueError(f"geozone 0 is not an inclusive circle from the ground with action {name}")
     _, _, lat, lon, radius_cm = struct.unpack_from("<BBiiI", vertex)
     return Fence(lat / 1e7, lon / 1e7, radius_cm / 100.0, high / 100.0)
 
 
-def read_fence(link: MspSerialLink, ceiling: bool = False) -> Fence:
-    """``ceiling``: whether the test needs one, or needs a fence without."""
+def read_fence(link: MspSerialLink, ceiling: bool = False, hold: bool = False) -> Fence:
+    """``ceiling``: whether the test needs one, or needs a fence without. ``hold``: its action."""
     zone = link.request(MSP2_GEOZONE, bytes([0]), timeout_s=1.0)
     vertex = link.request(MSP2_GEOZONE_VERTEX, bytes([0, 0]), timeout_s=1.0)
     try:
-        fence = decode_fence(zone.payload if zone else b"", vertex.payload if vertex else b"")
+        fence = decode_fence(zone.payload if zone else b"", vertex.payload if vertex else b"", hold)
         if bool(fence.ceiling_m) is not ceiling:
             raise ValueError(f"geozone 0 has {'no' if ceiling else 'a'} ceiling")
         return fence
     except ValueError as exc:
+        variant = "geozone-ceiling" if ceiling else "geozone-hold" if hold else "geozone-circle"
         raise RuntimeError(
-            f"{exc}: this needs a build with geozones and the"
-            f" {'geozone-ceiling' if ceiling else 'geozone-circle'} variant"
+            f"{exc}: this needs a build with geozones and the {variant} variant"
         ) from exc
 
 
@@ -240,6 +300,14 @@ def grade_switch(answered_s: float | None, watched_s: float) -> Grade:
     return Grade(ok, checks, {"answered": float(answered_s is not None)})
 
 
+def grade_hold(heights: list[float]) -> Grade:
+    """``heights``: truth altitude from the moment the stick ended the hold, in metres."""
+    sank = heights[0] - min(heights)
+    checks = [Check("sank after the hold (m)", sank, f"<= {MAX_SINK_M:g}", sank <= MAX_SINK_M)]
+    facts = {"climbed_m": max(heights) - heights[0], "end_change_m": heights[-1] - heights[0]}
+    return Grade(checks[0].passed, checks, facts)
+
+
 def grade_run(run: Path) -> Grade | None:
     """Whether INAV kept the aircraft in, or took the switch; None if it never got there."""
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
@@ -252,12 +320,18 @@ def grade_run(run: Path) -> Grade | None:
                 int(r["t_sched_ns"]) / 1e9,
                 float(r["lat_deg"]),
                 float(r["lon_deg"]),
+                float(r["elevation_m"]),
             )
             for r in csv.DictReader(f)
-            if r["program_stage"] in ("fence", "switched") and r["lat_deg"]
+            if r["program_stage"] in ("fence", "switched", "released") and r["lat_deg"]
         ]
     fence = Fence(**summary["fence"])
-    if summary.get("fence_switch", "none") != "none":
+    if summary.get("fence_hold"):
+        heights = [r[4] for r in rows if r[0] == "released"]
+        if not heights:
+            return None
+        result = grade_hold(heights)
+    elif summary.get("fence_switch", "none") != "none":
         after = [r for r in rows if r[0] == "switched"]
         if not after:
             return None
@@ -266,7 +340,7 @@ def grade_run(run: Path) -> Grade | None:
         )
         result.facts["end_outside_m"] = fence.outside_m(after[-1][2], after[-1][3])
     elif rows:
-        result = grade(fence, [r[1:] for r in rows])
+        result = grade(fence, [r[1:4] for r in rows])
     else:
         return None
     out = {

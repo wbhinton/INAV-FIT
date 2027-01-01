@@ -423,6 +423,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="geofence: flip this 100 m outside, NAV RTH on or the nav mode off (TC-116)",
     )
     parser.add_argument(
+        "--fence-hold",
+        action="store_true",
+        help="geofence: the zone holds position; end that with the roll stick (TC-119)",
+    )
+    parser.add_argument(
         "--ground-checks",
         action="store_true",
         help="TC-107: arming checks on the runway (throttle high, ARM switch, nav mode,"
@@ -763,7 +768,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     tune_log: dict[str, object] = {}
     ceiling = Ceiling(CeilingConfig(mode=args.ceiling_mode)) if args.program == "ceiling" else None
     fencing = (
-        Geofence(GeofenceConfig(mode=args.fence_mode, switch=args.fence_switch))
+        Geofence(
+            GeofenceConfig(mode=args.fence_mode, switch=args.fence_switch, hold=args.fence_hold)
+        )
         if args.program == "geofence"
         else None
     )
@@ -866,7 +873,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ceiling.home_elevation_m = start.rpos.elevation_m
                 print(f"The FC's fence: {ceiling.fence}")
             if fencing is not None:
-                fencing.fence = read_fence(link)
+                fencing.fence = read_fence(link, hold=args.fence_hold)
                 print(f"The FC's fence: {fencing.fence}")
             gains = read_gains(link) if tuning is not None else b""
             if tuning is not None:
@@ -946,6 +953,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "home_elevation_m": ceiling.home_elevation_m if ceiling else None,
         "fence_mode": args.fence_mode if fencing else None,
         "fence_switch": args.fence_switch if fencing else "none",
+        "fence_hold": bool(fencing and args.fence_hold),
         "mode_steps": len(script.steps) if script else 0,
         "mission": (
             {
