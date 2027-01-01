@@ -11,7 +11,17 @@ from bridge.msp import MspDirection, MspV2Parser, encode_frame
 from bridge.serial_link import MspSerialLink
 from harness import blackbox
 from harness.apply_config import CONFIG_DIR, load_cli_file
-from harness.blackbox import BlackboxError, Flash, erase, flash_info, main, read_log
+from harness.blackbox import (
+    LOG_END,
+    LOG_START,
+    BlackboxError,
+    Flash,
+    cut_short,
+    erase,
+    flash_info,
+    main,
+    read_log,
+)
 
 
 class FakeFlash:
@@ -129,3 +139,33 @@ def test_the_variant_sets_a_rate_that_fits_a_flight_and_the_turn_debugging() -> 
     assert load_cli_file(CONFIG_DIR / "variants" / "blackbox-log.txt") == [
         "set blackbox_rate_num = 1", "set blackbox_rate_denom = 16", "set debug_mode = FW_TURN",
     ]  # fmt: skip
+
+
+WHOLE = LOG_START + b" flight" + LOG_END + b" (disarm reason:4)\x00"
+CUT = LOG_START + b" flight"
+
+
+def test_finds_the_flights_that_stop_early() -> None:
+    assert cut_short(b"") == []
+    assert cut_short(WHOLE + b"\xff" * 300 + CUT) == [False, True]
+    assert cut_short(CUT + WHOLE) == [True, False]
+
+
+def test_check_fails_on_a_cut_or_empty_log(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = {"whole": WHOLE * 2, "cut": WHOLE + CUT, "empty": b""}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    assert main(["check", str(tmp_path / "whole")]) == 0
+    assert main(["check", *(str(tmp_path / name) for name in files)]) == 1
+    out = capsys.readouterr().out
+    assert "whole: 2 flight(s), all complete" in out
+    assert "cut: 2 flight(s), cut short: 2" in out
+    assert "empty: 0 flight(s), nothing logged" in out
+
+
+@pytest.mark.parametrize("args", [["check"], ["read"], ["info", "x.bbl", "--port", "COM1"]])
+def test_refuses_arguments_that_do_not_fit(args: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(args)

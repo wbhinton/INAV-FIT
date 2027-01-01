@@ -125,7 +125,7 @@ Twenty-six system requirements, grouped by subsystem, each tracing up to a stake
 | SYS-GRD-004 | Support repeated runs per test and an N-of-M pass rule, 5 of 5 unless the test says otherwise. | STK-009 | A |
 | SYS-GRD-005 | Grade a landing from truth: final approach direction, touchdown point along and across the runway, sink rate, bank and heading at touchdown, bounce, rollout on the runway, and disarm by INAV's landing detection. | STK-003 | T |
 | SYS-LOG-001 | Store per-run artefacts: scenario file, seed, firmware version and hash, CLI `diff all`, bridge log, truth log, verdicts. | STK-011 | I |
-| SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run. | STK-011 | D |
+| SYS-LOG-002 | Pull the FC blackbox log from onboard SPI flash after each run, and say which flights in it were cut short. | STK-011 | D |
 | SYS-TRC-001 | Keep requirements, tests and results in plain-text files in the repository, each with a stable ID. | STK-005 | I |
 | SYS-TRC-002 | Generate a traceability matrix and flag requirements with no test and tests with no requirement. | STK-005 | T |
 | SYS-RPT-001 | Generate an HTML report per suite run with summary, per-test plots and links to raw logs. | STK-006 | D |
