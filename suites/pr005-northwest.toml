@@ -1,0 +1,22 @@
+# PR-005 (INAV pull request 12416): an autoland coming home from the northwest, which can lose its
+# base leg right after TURN. About 13 min. Fly it on an INAV build with #12176, with and without
+# our change; results on such builds never count for a test case (D-056).
+# INAV's smallest tracking angle, 30 deg, where the miss is largest.
+# FC: the build under test with baseline + autoland-ge99 + gps-fix-estimation + blackbox-log + track-angle-30
+# and the ESP32-S3 receiver. X-Plane: GE99 runway 05. Save and erase the blackbox after each
+# suite: INAV's own log shows how long FINAL_APPROACH stayed the target.
+# Run: pixi run suite suites/pr005-northwest.toml --port COM11 --rx-port COM10
+
+[suite]
+name = "pr005-northwest"
+run_timeout_s = 900
+max_rig_errors = 1
+# The wind of every earlier PR-005 flight: 5 m/s from 310 deg above 140 m AGL.
+args = ["--wind", "5,310"]
+
+[[run]]
+test = "TC-003"
+repeat = 2
+args = ["--program", "mission", "--mission", "missions/pr005-ge99-northwest.mission",
+        "--handover-agl", "200", "--end", "land"]
+graders = ["landing"]
