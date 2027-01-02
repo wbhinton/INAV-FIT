@@ -1,0 +1,50 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "refNumber": "2022-CBO-00100-FRIA",
+    "title": "Macon Aero Modelers #3114 - Tessentee Rd",
+    "orgName": "Academy of Model Aeronautics",
+    "city": "Franklin",
+    "state": "NC",
+    "startDate": "2023-07-12T00:00:00+00:00",
+    "endDate": "2027-07-31T00:00:00+00:00",
+    "source": "FAA_Recognized_Identification_Areas, FAA Aeronautical Information Services (ArcGIS)",
+    "retrieved": "2027-01-01"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -83.38812,
+       35.0667
+      ],
+      [
+       -83.38801,
+       35.06273
+      ],
+      [
+       -83.38174,
+       35.063
+      ],
+      [
+       -83.38157,
+       35.06377
+      ],
+      [
+       -83.38173,
+       35.06675
+      ],
+      [
+       -83.38812,
+       35.0667
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+ <Document>
+  <name>MAM flying field</name>
+  <Style id="fria">
+   <LineStyle>
+    <color>ff00d4ff</color>
+    <width>4</width>
+   </LineStyle>
+   <PolyStyle>
+    <color>1a00d4ff</color>
+   </PolyStyle>
+  </Style>
+  <Style id="rwy">
+   <LineStyle>
+    <color>ffffffff</color>
+    <width>5</width>
+   </LineStyle>
+   <PolyStyle>
+    <color>00ffffff</color>
+   </PolyStyle>
+  </Style>
+  <Style id="trk">
+   <LineStyle>
+    <color>ffffe500</color>
+    <width>3</width>
+   </LineStyle>
+   <PolyStyle>
+    <color>00ffffff</color>
+   </PolyStyle>
+  </Style>
+  <Style id="nofly">
+   <LineStyle>
+    <color>ff0000ff</color>
+    <width>3</width>
+   </LineStyle>
+   <PolyStyle>
+    <color>660000ff</color>
+   </PolyStyle>
+  </Style>
+  <Folder>
+   <name>FRIA (FAA)</name>
+   <Placemark>
+    <name>Macon Aero Modelers #3114 - Tessentee Rd</name>
+    <description>2022-CBO-00100-FRIA, valid 2023-07-12 to 2027-07-31. Source: FAA, read 2027-01-01. Do not edit.</description>
+    <styleUrl>#fria</styleUrl>
+    <Polygon>
+     <tessellate>1</tessellate>
+     <outerBoundaryIs>
+      <LinearRing>
+       <coordinates>-83.3881200,35.0667000,0 -83.3817300,35.0667500,0 -83.3815700,35.0637700,0 -83.3817400,35.0630000,0 -83.3880100,35.0627300,0 -83.3881200,35.0667000,0</coordinates>
+      </LinearRing>
+     </outerBoundaryIs>
+    </Polygon>
+   </Placemark>
+  </Folder>
+  <Folder>
+   <name>Runway and landing</name>
+   <Placemark>
+    <name>Runway (estimate, please correct)</name>
+    <description>Read off an aerial image, about 085/265</description>
+    <styleUrl>#rwy</styleUrl>
+    <LineString>
+     <tessellate>1</tessellate>
+     <coordinates>-83.3837384,35.0632890,0 -83.3822222,35.0633969,0</coordinates>
+    </LineString>
+   </Placemark>
+   <Placemark>
+    <name>Landing spot given by the owner</name>
+    <description/>
+    <styleUrl>#</styleUrl>
+    <Point>
+     <coordinates>-83.3832440,35.0633250,0</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Landing target, draft (45 m west)</name>
+    <description>Drag this to where you want it</description>
+    <styleUrl>#</styleUrl>
+    <Point>
+     <coordinates>-83.3837365,35.0632897,0</coordinates>
+    </Point>
+   </Placemark>
+  </Folder>
+  <Folder>
+   <name>Autoland pattern, DRAFT, not for flight</name>
+   <Placemark>
+    <name>Track</name>
+    <description>300 m final, 200 m base leg, 50 m turns, calm air</description>
+    <styleUrl>#trk</styleUrl>
+    <LineString>
+     <tessellate>1</tessellate>
+     <coordinates>-83.3832713,35.0651286,0 -83.3866644,35.0648856,0 -83.3866644,35.0648856,0 -83.3867072,35.0648811,0 -83.3867494,35.0648739,0 -83.3867908,35.0648640,0 -83.3868312,35.0648515,0 -83.3868702,35.0648365,0 -83.3869076,35.0648190,0 -83.3869433,35.0647991,0 -83.3869769,35.0647770,0 -83.3870084,35.0647528,0 -83.3870374,35.0647267,0 -83.3870638,35.0646987,0 -83.3870874,35.0646692,0 -83.3871082,35.0646383,0 -83.3871259,35.0646061,0 -83.3871405,35.0645728,0 -83.3871518,35.0645388,0 -83.3871599,35.0645041,0 -83.3871645,35.0644690,0 -83.3871659,35.0644337,0 -83.3871638,35.0643984,0 -83.3870680,35.0635025,0 -83.3870626,35.0634675,0 -83.3870538,35.0634329,0 -83.3870417,35.0633990,0 -83.3870265,35.0633660,0 -83.3870081,35.0633341,0 -83.3869867,35.0633034,0 -83.3869624,35.0632743,0 -83.3869354,35.0632467,0 -83.3869058,35.0632210,0 -83.3868739,35.0631973,0 -83.3868398,35.0631756,0 -83.3868037,35.0631563,0 -83.3867659,35.0631393,0 -83.3867266,35.0631248,0 -83.3866860,35.0631129,0 -83.3866443,35.0631036,0 -83.3866020,35.0630970,0 -83.3865591,35.0630932,0 -83.3865160,35.0630921,0 -83.3864729,35.0630938,0 -83.3837365,35.0632897,0</coordinates>
+    </LineString>
+   </Placemark>
+   <Placemark>
+    <name>TURN</name>
+    <description/>
+    <styleUrl>#</styleUrl>
+    <Point>
+     <coordinates>-83.3872117,35.0648464,0</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>FINAL</name>
+    <description/>
+    <styleUrl>#</styleUrl>
+    <Point>
+     <coordinates>-83.3870202,35.0630546,0</coordinates>
+    </Point>
+   </Placemark>
+  </Folder>
+  <Folder>
+   <name>No-fly zones (draw here)</name>
+   <open>1</open>
+   <description>One polygon per zone, e.g. Pits, Spectators, Houses south.</description>
+  </Folder>
+ </Document>
+</kml>

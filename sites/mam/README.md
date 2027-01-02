@@ -1,0 +1,12 @@
+# Macon AeroModelers (MAM) flying field
+
+The owner's real flying field, for planning real test flights.
+
+| File | Contents |
+| --- | --- |
+| `fria.geojson` | The FAA's boundary of the FRIA (2022-CBO-00100-FRIA), read on 1 Jan 2027. Valid to 31 July 2027: read it again after that |
+| `mam-field.kml` | For Google Earth: the same boundary, runway (estimated from an image), landing target, a draft autoland pattern and a folder for no-fly zones |
+
+Owner's limits: plan below 400 ft above ground. The field's FAA authorization allows up to 1200 ft inside the FRIA, used only if a test needs it. The pit area is on the south side of the runway.
+
+The pattern is a draft and is not for flight.
