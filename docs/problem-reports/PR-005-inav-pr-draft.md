@@ -6,7 +6,7 @@ A pull request into `maintenance-10.x`, as a follow-up to #12176. The change is 
 
 **1 Jan 2027:** new, shorter text below, with flights on the day's `maintenance-10.x`. The text posted on 30 Dec 2026 is in this file's history.
 
-**1 Jan 2027, evening:** b14ckyy's review ([CHANGES_REQUESTED](https://github.com/iNavFlight/inav/pull/12416#pullrequestreview-6586137027)) is answered by [`repro/pr005-fix-review.patch`](repro/pr005-fix-review.patch) and the text and reply below. Status: drafts, not pushed and not posted. The text that is on the pull request now is in this file's history.
+**1 Jan 2027, evening:** b14ckyy's review ([CHANGES_REQUESTED](https://github.com/iNavFlight/inav/pull/12416#pullrequestreview-6586137027)) is answered by [`repro/pr005-fix-review.patch`](repro/pr005-fix-review.patch) and the text and reply below. Status: pushed (`6a747f4a3`); description and [reply](https://github.com/iNavFlight/inav/pull/12416#issuecomment-8295085311) posted by the owner on 1 Jan 2027. The earlier texts are in this file's history.
 
 **Title:** Fixed-wing autoland: do not skip the base leg while flying away from it
 
